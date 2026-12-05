@@ -1,6 +1,9 @@
 package pe.cevicherialourdes.avisos.domain.port.out;
 
+import java.util.Optional;
+
 import pe.cevicherialourdes.avisos.domain.model.AvisoInsumo;
+import pe.cevicherialourdes.avisos.domain.model.EstadoAviso;
 
 public interface AvisoRepositorio {
 
@@ -12,4 +15,14 @@ public interface AvisoRepositorio {
      * el adaptador lo traduce a 409 AVISO_YA_PENDIENTE.
      */
     AvisoInsumo guardar(AvisoInsumo aviso);
+
+    /** Con el nombre del insumo. */
+    Optional<AvisoInsumo> buscarPorId(Long id);
+
+    /**
+     * HU-29: guarda el nuevo estado solo si en la base sigue en {@code estadoLeido} (compare-and-set).
+     *
+     * @return false si otro lo cambio entre la lectura y esta escritura
+     */
+    boolean actualizarEstado(AvisoInsumo aviso, EstadoAviso estadoLeido);
 }

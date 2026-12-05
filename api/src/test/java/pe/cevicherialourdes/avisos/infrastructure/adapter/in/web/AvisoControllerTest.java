@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -26,7 +27,9 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import pe.cevicherialourdes.avisos.domain.model.AvisoInsumo;
 import pe.cevicherialourdes.avisos.domain.model.EstadoAviso;
 import pe.cevicherialourdes.avisos.domain.model.Prioridad;
+import pe.cevicherialourdes.avisos.domain.port.in.AtenderAvisoUseCase;
 import pe.cevicherialourdes.avisos.domain.port.in.EnviarAvisoUseCase;
+import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
 import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
 import pe.cevicherialourdes.support.ConfigWebPrueba;
@@ -40,6 +43,7 @@ class AvisoControllerTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean EnviarAvisoUseCase enviar;
+    @MockitoBean AtenderAvisoUseCase atender;
 
     private ResultActions enviar(RequestPostProcessor usuario, String cuerpo) throws Exception {
         var peticion = post(URL).contentType(MediaType.APPLICATION_JSON).content(cuerpo);
@@ -120,5 +124,82 @@ class AvisoControllerTest {
         enviar(mozo(), CUERPO)
            .andExpect(status().isUnprocessableEntity())
            .andExpect(jsonPath("$.code").value("INSUMO_NO_ENCONTRADO"));
+    }
+
+    // ---- HU-29: PATCH /avisos/{id}/estado --------------------------------------------------
+
+    private static final String URL_ESTADO = "/api/v1/avisos/70/estado";
+
+    private ResultActions cambiar(String url, RequestPostProcessor usuario, String cuerpo) throws Exception {
+        var peticion = patch(url).contentType(MediaType.APPLICATION_JSON).content(cuerpo);
+        return mvc.perform(usuario == null ? peticion : peticion.with(usuario));
+    }
+
+    @Test
+    void atender_comoCocina_200() throws Exception {
+        when(atender.avanzar(70L, EstadoAviso.PREPARANDO)).thenReturn(AvisoInsumo.reconstituir(70L, 4L, "Cebolla",
+                2L, Prioridad.URGENTE, EstadoAviso.PREPARANDO, Instant.parse("2026-12-06T15:30:00Z"),
+                Instant.parse("2026-12-06T15:31:00Z"), null));
+
+        cambiar(URL_ESTADO, cocina(), "{\"estado\":\"PREPARANDO\"}")
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.estado").value("PREPARANDO"))
+           .andExpect(jsonPath("$.preparandoEn").value("2026-12-06T15:31:00Z"));
+    }
+
+    @Test
+    void atender_sinEstado_400() throws Exception {
+        cambiar(URL_ESTADO, cocina(), "{}")
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.fields[?(@.campo == 'estado')]").exists());
+        verifyNoInteractions(atender);
+    }
+
+    @Test
+    void atender_estadoDesconocido_400() throws Exception {
+        cambiar(URL_ESTADO, cocina(), "{\"estado\":\"HECHO\"}")
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.code").value("CUERPO_INVALIDO"));
+        verifyNoInteractions(atender);
+    }
+
+    @Test
+    void atender_idNoNumerico_400() throws Exception {
+        cambiar("/api/v1/avisos/abc/estado", cocina(), "{\"estado\":\"LISTO\"}")
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.code").value("PARAMETRO_INVALIDO"));
+    }
+
+    @Test
+    void atender_sinToken_401() throws Exception {
+        cambiar(URL_ESTADO, null, "{\"estado\":\"LISTO\"}").andExpect(status().isUnauthorized());
+        verifyNoInteractions(atender);
+    }
+
+    @Test
+    void atender_comoMozoOAdmin_403() throws Exception {
+        cambiar(URL_ESTADO, mozo(), "{\"estado\":\"LISTO\"}").andExpect(status().isForbidden());
+        cambiar(URL_ESTADO, admin(), "{\"estado\":\"LISTO\"}").andExpect(status().isForbidden());
+        verifyNoInteractions(atender);
+    }
+
+    @Test
+    void atender_inexistente_404() throws Exception {
+        when(atender.avanzar(70L, EstadoAviso.LISTO))
+                .thenThrow(new RecursoNoEncontradoException("AVISO_NO_ENCONTRADO", "No existe"));
+
+        cambiar(URL_ESTADO, cocina(), "{\"estado\":\"LISTO\"}")
+           .andExpect(status().isNotFound())
+           .andExpect(jsonPath("$.code").value("AVISO_NO_ENCONTRADO"));
+    }
+
+    @Test
+    void atender_transicionInvalida_409() throws Exception {
+        when(atender.avanzar(70L, EstadoAviso.LISTO))
+                .thenThrow(new ConflictoNegocioException("AVISO_TRANSICION_INVALIDA", "Salto"));
+
+        cambiar(URL_ESTADO, cocina(), "{\"estado\":\"LISTO\"}")
+           .andExpect(status().isConflict())
+           .andExpect(jsonPath("$.code").value("AVISO_TRANSICION_INVALIDA"));
     }
 }

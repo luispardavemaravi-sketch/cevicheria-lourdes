@@ -235,6 +235,28 @@ class WebSocketIT extends IntegracionBase {
         borrarInsumo(insumo);
     }
 
+    @Test
+    void cambioDeEstadoDelAviso_llegaACocina_hu29() throws Exception {
+        long insumo = crearInsumo(unico("Cancha"), true);
+        var aviso = llamar(HttpMethod.POST, "/api/v1/avisos", tokenDe("MOZO"),
+                Map.of("insumoId", insumo, "prioridad", "NORMAL"), Map.class);
+        long avisoId = ((Number) aviso.getBody().get("id")).longValue();
+        String cocina = tokenDe("COCINA");
+        abrir(null);
+        connect(cocina);
+        assertThat(siguiente()).startsWith("CONNECTED");
+        subscribe("/topic/avisos");
+        sinRespuesta(500);
+
+        var r = llamar(HttpMethod.PATCH, "/api/v1/avisos/" + avisoId + "/estado", cocina,
+                Map.of("estado", "PREPARANDO"), Map.class);
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        assertThat(siguiente()).startsWith("MESSAGE").contains("\"id\":" + avisoId)
+                .contains("\"estado\":\"PREPARANDO\"");
+        borrarInsumo(insumo);
+    }
+
     // ---- HU-08: para llevar no va a cocina hasta pagarse (RN-03) --------------------------
 
     private void cocinaEscuchando() throws Exception {

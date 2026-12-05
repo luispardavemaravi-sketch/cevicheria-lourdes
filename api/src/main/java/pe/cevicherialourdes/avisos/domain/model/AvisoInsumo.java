@@ -3,6 +3,7 @@ package pe.cevicherialourdes.avisos.domain.model;
 import java.time.Instant;
 import java.util.Objects;
 
+import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
 import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
 
 /**
@@ -50,6 +51,26 @@ public final class AvisoInsumo {
                                            Instant preparandoEn, Instant listoEn) {
         return new AvisoInsumo(Objects.requireNonNull(id, "id"), insumoId, insumoNombre, creadoPor, prioridad,
                 estado, creadoEn, preparandoEn, listoEn);
+    }
+
+    /**
+     * HU-29: cocina avanza el aviso un paso: PENDIENTE -> PREPARANDO -> LISTO. Saltar (PENDIENTE -> LISTO),
+     * retroceder o repetir el estado actual -> 409 AVISO_TRANSICION_INVALIDA. Al llegar a LISTO el insumo
+     * queda libre para un aviso nuevo (RN-15).
+     */
+    public void avanzarA(EstadoAviso destino, Instant ahora) {
+        Objects.requireNonNull(destino, "destino");
+        Objects.requireNonNull(ahora, "ahora");
+        if (destino != estado.siguiente()) {
+            throw new ConflictoNegocioException("AVISO_TRANSICION_INVALIDA", "El aviso " + id + " esta " + estado
+                    + (estado.siguiente() == null ? " y ya no cambia" : "; solo puede pasar a " + estado.siguiente()));
+        }
+        estado = destino;
+        if (destino == EstadoAviso.PREPARANDO) {
+            preparandoEn = ahora;
+        } else {
+            listoEn = ahora;
+        }
     }
 
     public Long getId() {

@@ -4,6 +4,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -15,6 +17,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import pe.cevicherialourdes.avisos.domain.port.in.AtenderAvisoUseCase;
 import pe.cevicherialourdes.avisos.domain.port.in.EnviarAvisoUseCase;
 
 @RestController
@@ -23,9 +26,11 @@ import pe.cevicherialourdes.avisos.domain.port.in.EnviarAvisoUseCase;
 public class AvisoController {
 
     private final EnviarAvisoUseCase enviar;
+    private final AtenderAvisoUseCase atender;
 
-    public AvisoController(EnviarAvisoUseCase enviar) {
+    public AvisoController(EnviarAvisoUseCase enviar, AtenderAvisoUseCase atender) {
         this.enviar = enviar;
+        this.atender = atender;
     }
 
     @PostMapping
@@ -44,5 +49,21 @@ public class AvisoController {
                                 @Parameter(hidden = true) @AuthenticationPrincipal Jwt usuario) {
         return AvisoResponse.de(enviar.enviar(request.insumoId(), Long.valueOf(usuario.getSubject()),
                 request.prioridad()));
+    }
+
+    @PatchMapping("/{id}/estado")
+    @PreAuthorize("hasRole('COCINA')")
+    @Operation(summary = "Atender un aviso: PENDIENTE -> PREPARANDO -> LISTO [HU-29]",
+            description = "Rol: COCINA. Avanza un paso por vez (no se salta PREPARANDO ni se retrocede). El cambio se "
+                    + "publica en /topic/avisos despues del commit. Al quedar LISTO, el insumo admite un aviso nuevo "
+                    + "(RN-15). Si dos pantallas lo cambian a la vez, gana una y la otra recibe 409.")
+    @ApiResponse(responseCode = "200", description = "Aviso con su nuevo estado")
+    @ApiResponse(responseCode = "400", description = "VALIDACION_FALLIDA, CUERPO_INVALIDO, PARAMETRO_INVALIDO")
+    @ApiResponse(responseCode = "401", description = "NO_AUTENTICADO")
+    @ApiResponse(responseCode = "403", description = "ACCESO_DENEGADO (solo COCINA)")
+    @ApiResponse(responseCode = "404", description = "AVISO_NO_ENCONTRADO")
+    @ApiResponse(responseCode = "409", description = "AVISO_TRANSICION_INVALIDA, CONFLICTO_CONCURRENTE")
+    public AvisoResponse cambiarEstado(@PathVariable Long id, @Valid @RequestBody CambioEstadoAvisoRequest request) {
+        return AvisoResponse.de(atender.avanzar(id, request.estado()));
     }
 }

@@ -1,5 +1,7 @@
 package pe.cevicherialourdes.avisos.infrastructure.adapter.out.persistence;
 
+import java.util.Optional;
+
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,9 +20,28 @@ class AvisoPersistenceAdapter implements AvisoRepositorio {
     static final String INDICE_AVISO_PENDIENTE = "ux_aviso_pendiente";
 
     private final AvisoInsumoJpaRepository jpa;
+    private final InsumoJpaRepository insumos;
 
-    AvisoPersistenceAdapter(AvisoInsumoJpaRepository jpa) {
+    AvisoPersistenceAdapter(AvisoInsumoJpaRepository jpa, InsumoJpaRepository insumos) {
         this.jpa = jpa;
+        this.insumos = insumos;
+    }
+
+    @Override
+    public Optional<AvisoInsumo> buscarPorId(Long id) {
+        return jpa.findById(id).map(e -> e.aDominio(
+                insumos.findById(e.getInsumoId()).map(InsumoEntity::getNombre).orElse(null)));
+    }
+
+    /**
+     * {@code UPDATE ... WHERE id = ? AND estado = ?}: si dos pantallas de cocina avanzan el mismo aviso a la vez,
+     * PostgreSQL hace esperar al segundo UPDATE, reevalua el WHERE con el estado ya confirmado y no toca filas.
+     * La tabla no tiene columna de version: el propio estado hace de version (solo avanza).
+     */
+    @Override
+    public boolean actualizarEstado(AvisoInsumo aviso, EstadoAviso estadoLeido) {
+        return jpa.cambiarEstado(aviso.getId(), estadoLeido, aviso.getEstado(), aviso.getPreparandoEn(),
+                aviso.getListoEn()) == 1;
     }
 
     @Override

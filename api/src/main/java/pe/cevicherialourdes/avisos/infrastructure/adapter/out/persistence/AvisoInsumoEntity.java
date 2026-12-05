@@ -62,6 +62,10 @@ class AvisoInsumoEntity {
         return e;
     }
 
+    Long getInsumoId() {
+        return insumoId;
+    }
+
     AvisoInsumo aDominio(String insumoNombre) {
         return AvisoInsumo.reconstituir(id, insumoId, insumoNombre, creadoPor, prioridad, estado, creadoEn,
                 preparandoEn, listoEn);

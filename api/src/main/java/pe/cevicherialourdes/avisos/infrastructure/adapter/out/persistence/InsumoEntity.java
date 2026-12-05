@@ -28,6 +28,10 @@ class InsumoEntity {
     protected InsumoEntity() {
     }
 
+    String getNombre() {
+        return nombre;
+    }
+
     Insumo aDominio() {
         return Insumo.reconstituir(id, nombre, orden, activo);
     }

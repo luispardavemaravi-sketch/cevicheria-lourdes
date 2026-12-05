@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -79,11 +80,22 @@ public class RegistrarPedidoService implements RegistrarPedidoUseCase {
             throw new ReglaNegocioException("PEDIDO_DEMASIADO_GRANDE",
                     "Un pedido admite como maximo " + Pedido.MAX_LINEAS + " items");
         }
-        List<ProductoVendible> productos = catalogo.cotizar(lineas);
+        List<Optional<ProductoVendible>> productos = catalogo.cotizar(lineas);
         List<DetallePedido> detalles = new ArrayList<>(lineas.size());
         for (int i = 0; i < lineas.size(); i++) {
-            detalles.add(DetallePedido.nuevo(productos.get(i), lineas.get(i).cantidad()));
+            LineaSolicitada linea = lineas.get(i);
+            ProductoVendible producto = productos.get(i).orElseThrow(() -> productoNoEncontrado(linea));
+            detalles.add(DetallePedido.nuevo(producto, linea.cantidad()));
         }
         return detalles;
+    }
+
+    /**
+     * 422 y no 404: el producto viene en el cuerpo, no en la URL. El recurso pedido (la mesa) existe; lo que
+     * falla es una referencia dentro de los datos enviados.
+     */
+    private static ReglaNegocioException productoNoEncontrado(LineaSolicitada linea) {
+        return new ReglaNegocioException("PRODUCTO_NO_ENCONTRADO",
+                "El producto " + linea.productoId() + " no existe en la carta");
     }
 }

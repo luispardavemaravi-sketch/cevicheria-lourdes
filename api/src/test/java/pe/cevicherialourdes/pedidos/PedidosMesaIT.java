@@ -11,16 +11,20 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
 
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
 import pe.cevicherialourdes.pedidos.domain.port.out.CuentaRepositorio;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
+import pe.cevicherialourdes.shared.domain.model.Dinero;
 import pe.cevicherialourdes.support.IntegracionBase;
+import pe.cevicherialourdes.support.TokensDePrueba;
 
 /** HU-07 contra PostgreSQL real: cuenta, pedido, detalles con precio congelado, mesa ocupada y rollback. */
 @SuppressWarnings({"rawtypes", "unchecked"})
@@ -30,6 +34,7 @@ class PedidosMesaIT extends IntegracionBase {
 
     @Autowired CuentaRepositorio cuentas;
     @Autowired JwtDecoder jwtDecoder;
+    @Autowired JwtEncoder encoder;
 
     private ResponseEntity<Map> pedir(String token, int mesa, List<Map<String, Object>> items) {
         return llamar(HttpMethod.POST, URL, token, Map.of("mesa", mesa, "items", items), Map.class);
@@ -143,13 +148,15 @@ class PedidosMesaIT extends IntegracionBase {
     }
 
     @Test
-    void productoInexistente_404() {
+    void productoInexistenteEnElCuerpo_422() {
         liberarMesa(7);
 
         ResponseEntity<Map> r = pedir(tokenDe("MOZO"), 7, List.of(Map.of("productoId", 999999, "cantidad", 1)));
 
-        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
         assertThat(r.getBody()).containsEntry("code", "PRODUCTO_NO_ENCONTRADO");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cuenta WHERE mesa_numero = 7", Integer.class))
+                .isZero();
     }
 
     @Test
@@ -168,5 +175,39 @@ class PedidosMesaIT extends IntegracionBase {
                 .isInstanceOf(ConflictoNegocioException.class)
                 .hasFieldOrPropertyWithValue("codigo", "MESA_OCUPADA");
         liberarMesa(9);
+    }
+
+    /** Otra violacion de integridad (CHECK total >= 0 de V1) no debe disfrazarse de MESA_OCUPADA. */
+    @Test
+    void otraViolacionDeIntegridad_noSeTraduceAMesaOcupada() {
+        liberarMesa(10);
+        Cuenta abierta = cuentas.guardar(Cuenta.abrirEnMesa(new NumeroMesa(10), Instant.parse("2026-12-06T15:30:00Z")));
+        Cuenta totalNegativo = Cuenta.reconstituir(abierta.getId(), abierta.getTipo(), abierta.getMesa(), null,
+                abierta.getEstado(), Dinero.de("-5.00"), abierta.getAbiertaEn(), abierta.getVersion());
+
+        assertThatThrownBy(() -> cuentas.guardar(totalNegativo))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .isNotInstanceOf(ConflictoNegocioException.class)
+                .hasMessageContaining("cuenta_total_check");
+        liberarMesa(10);
+    }
+
+    @Test
+    void otraViolacionDeIntegridad_porHttpEsRestriccionVioladaNoMesaOcupada() {
+        liberarMesa(11);
+        String token = tokenDe("MOZO");
+        // Token valido de un usuario que no existe en "usuario": el INSERT del pedido viola la FK
+        // pedido.creado_por. Es otra violacion de integridad en el mismo caso de uso: no debe salir MESA_OCUPADA.
+        String tokenFantasma = TokensDePrueba.emitir(encoder, 987654321L, "MOZO",
+                Instant.now().minusSeconds(60), Instant.now().plusSeconds(3600));
+
+        ResponseEntity<Map> r = pedir(tokenFantasma, 11, List.of(ceviche(1)));
+
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(r.getBody()).containsEntry("code", "RESTRICCION_VIOLADA");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cuenta WHERE mesa_numero = 11", Integer.class))
+                .as("rollback").isZero();
+        assertThat(pedir(token, 11, List.of(ceviche(1))).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        liberarMesa(11);
     }
 }

@@ -36,7 +36,6 @@ import pe.cevicherialourdes.pedidos.domain.port.in.RegistrarPedidoUseCase;
 import pe.cevicherialourdes.pedidos.domain.port.in.RegistrarPedidoUseCase.LineaSolicitada;
 import pe.cevicherialourdes.pedidos.domain.port.in.RegistrarPedidoUseCase.PedidoRegistrado;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
-import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
 import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
 import pe.cevicherialourdes.shared.domain.model.Dinero;
 import pe.cevicherialourdes.support.ConfigWebPrueba;
@@ -139,12 +138,12 @@ class PedidoControllerTest {
     }
 
     @Test
-    void productoInexistente_404() throws Exception {
+    void productoInexistenteEnElCuerpo_422_no404() throws Exception {
         when(registrar.enMesa(anyInt(), any(), any()))
-                .thenThrow(new RecursoNoEncontradoException("PRODUCTO_NO_ENCONTRADO", "No existe"));
+                .thenThrow(new ReglaNegocioException("PRODUCTO_NO_ENCONTRADO", "No existe en la carta"));
 
         enviar(mozo(), CUERPO)
-           .andExpect(status().isNotFound())
+           .andExpect(status().isUnprocessableEntity())
            .andExpect(jsonPath("$.code").value("PRODUCTO_NO_ENCONTRADO"));
     }
 

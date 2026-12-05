@@ -1,5 +1,6 @@
 package pe.cevicherialourdes.pedidos.infrastructure.adapter.out.persistence;
 
+import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -30,19 +31,33 @@ class CuentaPersistenceAdapter implements CuentaRepositorio {
     /**
      * saveAndFlush: el INSERT se ejecuta aqui, asi la carrera de dos mozos abriendo la misma mesa
      * (los dos pasaron el chequeo previo) se convierte en 409 MESA_OCUPADA y no en un error generico al commit.
+     * Solo se traduce la violacion de {@value #INDICE_MESA_ABIERTA}; cualquier otra (CHECK, FK...) se relanza
+     * tal cual y termina en el 409 RESTRICCION_VIOLADA generico del GlobalExceptionHandler.
      */
     @Override
     public Cuenta guardar(Cuenta cuenta) {
         try {
             return jpa.saveAndFlush(CuentaEntity.desde(cuenta)).aDominio();
         } catch (DataIntegrityViolationException ex) {
-            String causa = String.valueOf(ex.getMostSpecificCause().getMessage());
-            if (cuenta.getMesa() != null && causa.contains(INDICE_MESA_ABIERTA)) {
+            if (INDICE_MESA_ABIERTA.equals(nombreDeConstraint(ex))) {
                 log.info("Carrera al abrir la mesa {}: otra cuenta la abrio primero", cuenta.getMesa());
                 throw new ConflictoNegocioException("MESA_OCUPADA",
                         "La mesa " + cuenta.getMesa() + " ya tiene una cuenta abierta");
             }
             throw ex;
         }
+    }
+
+    /**
+     * Nombre exacto de la constraint violada, tal como lo reporta el driver (SQLState 23xxx) y lo expone
+     * Hibernate; null si la causa no es una violacion de constraint. No depende del texto del mensaje.
+     */
+    static String nombreDeConstraint(DataIntegrityViolationException ex) {
+        for (Throwable causa = ex; causa != null; causa = causa.getCause()) {
+            if (causa instanceof ConstraintViolationException violacion) {
+                return violacion.getConstraintName();
+            }
+        }
+        return null;
     }
 }

@@ -14,6 +14,7 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -88,7 +89,7 @@ class RegistrarPedidoServiceTest {
     void mesaLibre_abreCuenta_registraPedido_yEnviaComanda_hu07() {
         List<LineaSolicitada> lineas = List.of(new LineaSolicitada(1L, null, 2), new LineaSolicitada(7L, 3L, 1));
         when(cuentas.existeAbiertaEnMesa(new NumeroMesa(5))).thenReturn(false);
-        when(catalogo.cotizar(lineas)).thenReturn(List.of(CEVICHE, INCA_KOLA));
+        when(catalogo.cotizar(lineas)).thenReturn(List.of(Optional.of(CEVICHE), Optional.of(INCA_KOLA)));
         persistenciaSimulada();
 
         PedidoRegistrado r = servicio.enMesa(5, 2L, lineas);
@@ -111,7 +112,7 @@ class RegistrarPedidoServiceTest {
     @Test
     void soloBebidas_noEnviaComanda_yElPedidoNaceEntregado_rn17() {
         List<LineaSolicitada> lineas = List.of(new LineaSolicitada(7L, 3L, 2));
-        when(catalogo.cotizar(lineas)).thenReturn(List.of(INCA_KOLA));
+        when(catalogo.cotizar(lineas)).thenReturn(List.of(Optional.of(INCA_KOLA)));
         persistenciaSimulada();
 
         PedidoRegistrado r = servicio.enMesa(3, 2L, lineas);
@@ -142,12 +143,25 @@ class RegistrarPedidoServiceTest {
     @Test
     void productoAgotado_422_yNoAbreLaCuenta() {
         List<LineaSolicitada> lineas = List.of(new LineaSolicitada(1L, null, 1));
-        when(catalogo.cotizar(lineas)).thenReturn(List.of(
-                new ProductoVendible(1L, null, "Ceviche de pescado", Dinero.de("15"), true, false, false)));
+        when(catalogo.cotizar(lineas)).thenReturn(List.of(Optional.of(
+                new ProductoVendible(1L, null, "Ceviche de pescado", Dinero.de("15"), true, false, false))));
 
         assertThatThrownBy(() -> servicio.enMesa(5, 2L, lineas))
                 .isInstanceOf(ReglaNegocioException.class)
                 .hasFieldOrPropertyWithValue("codigo", "PRODUCTO_NO_DISPONIBLE");
+        verify(cuentas, never()).guardar(any());
+        verifyNoInteractions(pedidos, cocina);
+    }
+
+    @Test
+    void productoInexistenteEnElCuerpo_422_no404_yNoAbreLaCuenta() {
+        List<LineaSolicitada> lineas = List.of(new LineaSolicitada(1L, null, 1), new LineaSolicitada(999L, null, 1));
+        when(catalogo.cotizar(lineas)).thenReturn(List.of(Optional.of(CEVICHE), Optional.empty()));
+
+        assertThatThrownBy(() -> servicio.enMesa(5, 2L, lineas))
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasFieldOrPropertyWithValue("codigo", "PRODUCTO_NO_ENCONTRADO")
+                .hasMessageContaining("999");
         verify(cuentas, never()).guardar(any());
         verifyNoInteractions(pedidos, cocina);
     }

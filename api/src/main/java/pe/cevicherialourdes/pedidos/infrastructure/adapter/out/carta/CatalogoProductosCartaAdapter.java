@@ -2,6 +2,7 @@ package pe.cevicherialourdes.pedidos.infrastructure.adapter.out.carta;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -15,7 +16,6 @@ import pe.cevicherialourdes.carta.domain.port.in.ConsultarProductosUseCase;
 import pe.cevicherialourdes.pedidos.domain.model.ProductoVendible;
 import pe.cevicherialourdes.pedidos.domain.port.in.RegistrarPedidoUseCase.LineaSolicitada;
 import pe.cevicherialourdes.pedidos.domain.port.out.CatalogoProductos;
-import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
 import pe.cevicherialourdes.shared.domain.model.Dinero;
 
 /**
@@ -33,18 +33,16 @@ class CatalogoProductosCartaAdapter implements CatalogoProductos {
     }
 
     @Override
-    public List<ProductoVendible> cotizar(List<LineaSolicitada> lineas) {
+    public List<Optional<ProductoVendible>> cotizar(List<LineaSolicitada> lineas) {
         Set<Long> ids = lineas.stream().map(LineaSolicitada::productoId).collect(Collectors.toSet());
         Map<Long, Producto> porId = carta.buscarPorIds(ids).stream()
                 .collect(Collectors.toMap(Producto::getId, Function.identity()));
-        return lineas.stream().map(linea -> vendible(porId.get(linea.productoId()), linea)).toList();
+        return lineas.stream()
+                .map(linea -> Optional.ofNullable(porId.get(linea.productoId())).map(p -> vendible(p, linea)))
+                .toList();
     }
 
     private static ProductoVendible vendible(Producto producto, LineaSolicitada linea) {
-        if (producto == null) {
-            throw new RecursoNoEncontradoException("PRODUCTO_NO_ENCONTRADO",
-                    "El producto " + linea.productoId() + " no existe");
-        }
         Dinero precio = producto.precioPara(linea.presentacionId());
         return new ProductoVendible(producto.getId(), linea.presentacionId(), descripcion(producto, linea), precio,
                 producto.isRequiereCocina(), producto.getCategoria() == Categoria.TAPER,

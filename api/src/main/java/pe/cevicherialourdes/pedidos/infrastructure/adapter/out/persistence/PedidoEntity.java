@@ -14,6 +14,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import pe.cevicherialourdes.pedidos.domain.model.DetallePedido;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoPedido;
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
@@ -46,6 +47,10 @@ class PedidoEntity {
     @Column(name = "entregado_en")
     private Instant entregadoEn;
 
+    /** HU-15: bloqueo optimista (V6). */
+    @Version
+    private Long version;
+
     @OneToMany(mappedBy = "pedido", cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     private List<DetallePedidoEntity> detalles = new ArrayList<>();
 
@@ -75,6 +80,23 @@ class PedidoEntity {
         for (int i = 0; i < detalles.size(); i++) {
             resultado.add(detalles.get(i).aDominio(fuente.get(i)));
         }
-        return Pedido.reconstituir(id, cuentaId, creadoPor, estado, creadoEn, listoEn, entregadoEn, resultado);
+        return Pedido.reconstituir(id, cuentaId, creadoPor, estado, creadoEn, listoEn, entregadoEn, resultado,
+                version);
+    }
+
+    /** Pedido con las lineas ya leidas aparte (con descripcion de la carta). */
+    Pedido aDominio(List<DetallePedido> lineas) {
+        return Pedido.reconstituir(id, cuentaId, creadoPor, estado, creadoEn, listoEn, entregadoEn, lineas, version);
+    }
+
+    Long getVersion() {
+        return version;
+    }
+
+    /** HU-15: solo los campos que cambian con el estado; Hibernate sube la version al hacer flush. */
+    void copiarEstado(Pedido p) {
+        estado = p.getEstado();
+        listoEn = p.getListoEn();
+        entregadoEn = p.getEntregadoEn();
     }
 }

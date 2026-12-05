@@ -11,12 +11,13 @@ import pe.cevicherialourdes.caja.domain.port.in.CobrarCuentaUseCase.CobroRegistr
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record CobroResponse(Long pagoId, Long cuentaId, Integer mesa, String cliente, String metodo,
                             BigDecimal total, BigDecimal recibido, BigDecimal vuelto, String nroOperacion,
-                            Instant registradoEn) {
+                            Long cobradoPor, Instant registradoEn) {
 
     static CobroResponse de(CobroRegistrado c) {
         var p = c.pago();
         return new CobroResponse(p.getId(), p.getCuentaId(), c.cuenta().mesa(), c.cuenta().cliente(),
                 p.getMetodo().name(), p.getMonto().monto(), p.getRecibido() == null ? null : p.getRecibido().monto(),
-                p.getVuelto() == null ? null : p.getVuelto().monto(), p.getNroOperacion(), p.getRegistradoEn());
+                p.getVuelto() == null ? null : p.getVuelto().monto(), p.getNroOperacion(), p.getCobradoPor(),
+                p.getRegistradoEn());
     }
 }

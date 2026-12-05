@@ -152,7 +152,7 @@ class DocumentacionOpenApiIT extends IntegracionBase {
                     .isEqualTo(REF_PROBLEM);
         }
         assertThat(respuesta(doc, ruta, "post", "409").path("description").asText()).contains("CAJA_NO_ABIERTA")
-                .contains("SOLICITUD_EN_PROCESO");
+                .doesNotContain("SOLICITUD_EN_PROCESO");
     }
 
     @Test
@@ -182,7 +182,9 @@ class DocumentacionOpenApiIT extends IntegracionBase {
             assertThat(header.path("in").asText()).isEqualTo("header");
             assertThat(header.path("required").asBoolean()).isTrue();
             assertThat(header.path("schema").path("format").asText()).isEqualTo("uuid");
-            for (String codigo : new String[] {"400", "409", "422"}) {
+            assertThat(doc.path("paths").path(ruta).path("post").toString()).as("POST %s", ruta)
+                    .doesNotContain("SOLICITUD_EN_PROCESO");
+            for (String codigo : new String[] {"400", "422"}) {
                 assertThat(refProblem(respuesta(doc, ruta, "post", codigo))).as("POST %s %s", ruta, codigo)
                         .isEqualTo(REF_PROBLEM);
             }

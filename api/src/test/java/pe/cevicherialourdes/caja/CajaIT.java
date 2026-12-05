@@ -1,6 +1,7 @@
 package pe.cevicherialourdes.caja;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -44,6 +45,33 @@ class CajaIT extends IntegracionBase {
                 hoyEnLima())).isEqualByComparingTo("50.50");
     }
 
+    /** Auditoria (V9): quien abrio sale del JWT; un "abiertaPor" en el cuerpo se ignora. */
+    @Test
+    void abiertaPor_esElUsuarioDelToken_nuncaElDelCuerpo() {
+        ResponseEntity<Map> r = llamar(HttpMethod.POST, "/api/v1/cajas/apertura", tokenAdmin(),
+                Map.of("montoInicial", 10, "abiertaPor", 999999), Map.class);
+
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(((Number) r.getBody().get("abiertaPor")).longValue()).isEqualTo(idAdmin());
+        Map<String, Object> fila = jdbc.queryForMap(
+                "SELECT abierta_por, abierta_en, cerrada_por FROM caja WHERE fecha = ?", hoyEnLima());
+        assertThat(((Number) fila.get("abierta_por")).longValue()).isEqualTo(idAdmin());
+        assertThat(fila.get("abierta_en")).isNotNull();
+        assertThat(fila.get("cerrada_por")).isNull();
+    }
+
+    /** V9: la base exige quien abre y, al quedar CERRADA, quien cierra (para HU-21). */
+    @Test
+    void laBaseExigeQuienAbreYQuienCierra_v9() {
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO caja (fecha, monto_inicial, estado, abierta_en) VALUES (?, 0, 'ABIERTA', now())",
+                hoyEnLima())).hasMessageContaining("ck_caja_abierta_por");
+        abrir(tokenAdmin(), 0);
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE caja SET estado = 'CERRADA', cerrada_en = now() WHERE fecha = ?", hoyEnLima()))
+                .hasMessageContaining("ck_caja_cerrada_por");
+    }
+
     @Test
     void conCero_sePermite() {
         assertThat(abrir(tokenAdmin(), 0).getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -66,7 +94,8 @@ class CajaIT extends IntegracionBase {
     void cerradaHoy_noSeReabre_409() {
         String admin = tokenAdmin();
         abrir(admin, 50);
-        jdbc.update("UPDATE caja SET estado = 'CERRADA', cerrada_en = now() WHERE fecha = ?", hoyEnLima());
+        jdbc.update("UPDATE caja SET estado = 'CERRADA', cerrada_en = now(), cerrada_por = abierta_por "
+                + "WHERE fecha = ?", hoyEnLima());
 
         ResponseEntity<Map> r = abrir(admin, 50);
 

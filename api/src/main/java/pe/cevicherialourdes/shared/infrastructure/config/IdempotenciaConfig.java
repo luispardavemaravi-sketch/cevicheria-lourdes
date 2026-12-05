@@ -49,12 +49,11 @@ public class IdempotenciaConfig {
                     .schema(new StringSchema().format("uuid"))
                     .description("UUID nuevo por operacion; el MISMO al reintentar. Misma clave y mismo cuerpo: "
                             + "devuelve la respuesta guardada sin crear nada (header " + IdempotenciaFilter.REPETIDA
-                            + ": true). Vence a las 24 h."));
+                            + ": true); si la primera aun no termina, espera su resultado. Vence a las 24 h."));
             if (post.getResponses() == null) {
                 post.setResponses(new ApiResponses());
             }
             agregarCodigo(post.getResponses(), "400", "IDEMPOTENCY_KEY_REQUERIDA, IDEMPOTENCY_KEY_INVALIDA");
-            agregarCodigo(post.getResponses(), "409", "SOLICITUD_EN_PROCESO (misma Idempotency-Key aun en curso)");
             agregarCodigo(post.getResponses(), "422", "IDEMPOTENCY_KEY_REUTILIZADA (misma clave, otro cuerpo)");
         });
     }

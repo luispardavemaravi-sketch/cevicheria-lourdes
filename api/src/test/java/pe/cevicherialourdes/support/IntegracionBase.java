@@ -86,10 +86,16 @@ public abstract class IntegracionBase {
     /** RN-11: deja abierta la caja de hoy (la crea o la reabre directo en la base) para poder cobrar. */
     protected long abrirCajaDeHoy() {
         return jdbc.queryForObject("""
-                INSERT INTO caja (fecha, monto_inicial, estado, abierta_en) VALUES (?, 0, 'ABIERTA', now())
-                ON CONFLICT (fecha) DO UPDATE SET estado = 'ABIERTA', cerrada_en = NULL, efectivo_contado = NULL,
-                  diferencia = NULL, observacion = NULL
-                RETURNING id""", Long.class, hoyEnLima());
+                INSERT INTO caja (fecha, monto_inicial, estado, abierta_en, abierta_por)
+                VALUES (?, 0, 'ABIERTA', now(), ?)
+                ON CONFLICT (fecha) DO UPDATE SET estado = 'ABIERTA', cerrada_en = NULL, cerrada_por = NULL,
+                  efectivo_contado = NULL, diferencia = NULL, observacion = NULL
+                RETURNING id""", Long.class, hoyEnLima(), idAdmin());
+    }
+
+    /** Id del ADMIN inicial (el de {@link #tokenAdmin()}). */
+    protected long idAdmin() {
+        return jdbc.queryForObject("SELECT id FROM usuario WHERE username = ?", Long.class, ADMIN_USERNAME);
     }
 
     /** Borra la caja de hoy (y sus pagos) para que una prueba pueda abrirla. */

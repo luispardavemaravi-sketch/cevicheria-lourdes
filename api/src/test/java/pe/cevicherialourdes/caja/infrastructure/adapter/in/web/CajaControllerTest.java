@@ -50,16 +50,27 @@ class CajaControllerTest {
 
     @Test
     void comoAdmin_201() throws Exception {
-        when(abrir.abrir(Dinero.de("50.00"))).thenReturn(Caja.reconstituir(3L, LocalDate.of(2026, 12, 6),
-                Dinero.de("50.00"), EstadoCaja.ABIERTA, Instant.parse("2026-12-06T12:30:00Z"), null));
+        when(abrir.abrir(Dinero.de("50.00"), 1L)).thenReturn(Caja.reconstituir(3L, LocalDate.of(2026, 12, 6),
+                Dinero.de("50.00"), EstadoCaja.ABIERTA, 1L, Instant.parse("2026-12-06T12:30:00Z"), null, null));
 
         enviar(admin(), "{\"montoInicial\":50}")
            .andExpect(status().isCreated())
            .andExpect(jsonPath("$.id").value(3))
            .andExpect(jsonPath("$.fecha").value("2026-12-06"))
            .andExpect(jsonPath("$.montoInicial").value(50.00))
-           .andExpect(jsonPath("$.estado").value("ABIERTA"));
-        verify(abrir).abrir(Dinero.de("50.00"));
+           .andExpect(jsonPath("$.estado").value("ABIERTA"))
+           .andExpect(jsonPath("$.abiertaPor").value(1));
+        verify(abrir).abrir(Dinero.de("50.00"), 1L);
+    }
+
+    @Test
+    void abiertaPor_saleDelJwt_nuncaDelCuerpo() throws Exception {
+        when(abrir.abrir(any(), any())).thenReturn(Caja.reconstituir(3L, LocalDate.of(2026, 12, 6),
+                Dinero.de("50.00"), EstadoCaja.ABIERTA, 1L, Instant.parse("2026-12-06T12:30:00Z"), null, null));
+
+        enviar(admin(), "{\"montoInicial\":50,\"abiertaPor\":999}").andExpect(status().isCreated());
+
+        verify(abrir).abrir(Dinero.de("50.00"), 1L);
     }
 
     @Test
@@ -94,7 +105,7 @@ class CajaControllerTest {
 
     @Test
     void yaAbierta_409() throws Exception {
-        when(abrir.abrir(any())).thenThrow(new ConflictoNegocioException("CAJA_YA_ABIERTA", "Ya"));
+        when(abrir.abrir(any(), any())).thenThrow(new ConflictoNegocioException("CAJA_YA_ABIERTA", "Ya"));
 
         enviar(admin(), "{\"montoInicial\":0}")
            .andExpect(status().isConflict())
@@ -103,7 +114,7 @@ class CajaControllerTest {
 
     @Test
     void negativoDesdeElDominio_422() throws Exception {
-        when(abrir.abrir(any())).thenThrow(new ReglaNegocioException("MONTO_INICIAL_INVALIDO", "Negativo"));
+        when(abrir.abrir(any(), any())).thenThrow(new ReglaNegocioException("MONTO_INICIAL_INVALIDO", "Negativo"));
 
         enviar(admin(), "{\"montoInicial\":0}")
            .andExpect(status().isUnprocessableEntity())

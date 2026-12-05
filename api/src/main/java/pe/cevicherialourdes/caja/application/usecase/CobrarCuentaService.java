@@ -44,14 +44,15 @@ public class CobrarCuentaService implements CobrarCuentaUseCase {
 
     @Override
     @Transactional
-    public CobroRegistrado cobrar(Long cuentaId, MetodoPago metodo, Dinero recibido, String nroOperacion) {
+    public CobroRegistrado cobrar(Long cuentaId, MetodoPago metodo, Dinero recibido, String nroOperacion,
+                                  Long cobradoPor) {
         Instant ahora = clock.instant();
         LocalDate hoy = LocalDate.now(clock);
         Caja caja = cajas.buscarPorFecha(hoy).filter(Caja::estaAbierta)
                 .orElseThrow(() -> new ConflictoNegocioException("CAJA_NO_ABIERTA",
                         "No hay caja abierta hoy (" + hoy + "): abre la caja antes de cobrar (RN-11)"));
         CuentaPorCobrar cuenta = cuentas.buscar(cuentaId);
-        Pago pago = Pago.registrar(cuenta, caja.getId(), metodo, recibido, nroOperacion, ahora);
+        Pago pago = Pago.registrar(cuenta, caja.getId(), metodo, recibido, nroOperacion, cobradoPor, ahora);
         cuentas.marcarPagada(cuenta, ahora);
         Pago guardado = pagos.guardar(pago);
         log.info("Cuenta {} cobrada: S/ {} en {} (caja {})", cuentaId, pago.getMonto(), metodo, caja.getId());

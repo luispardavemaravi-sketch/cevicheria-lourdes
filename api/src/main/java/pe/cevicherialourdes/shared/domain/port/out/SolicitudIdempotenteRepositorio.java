@@ -9,15 +9,19 @@ import pe.cevicherialourdes.shared.domain.model.SolicitudIdempotente;
 
 public interface SolicitudIdempotenteRepositorio {
 
-    /** @return false si la clave ya existe (otra solicitud la reservo, aunque sea al mismo tiempo) */
+    /**
+     * Si otra transaccion inserto la misma clave y no termina, espera a que termine.
+     *
+     * @return false si la clave ya existe (confirmada)
+     */
     boolean insertarSiNoExiste(SolicitudIdempotente solicitud);
 
     Optional<SolicitudIdempotente> buscar(UUID clave);
 
+    /** @throws IllegalStateException si la clave no esta (nunca deja la operacion sin respuesta) */
     void completar(UUID clave, RespuestaGuardada respuesta);
 
-    /** Borra la clave si sigue EN_PROCESO. */
-    void borrarEnProceso(UUID clave);
+    void borrarSiVencida(UUID clave, Instant ahora);
 
     /** @return cuantas borro */
     int borrarVencidas(Instant ahora);

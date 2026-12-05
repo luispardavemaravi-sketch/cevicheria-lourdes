@@ -1,6 +1,7 @@
 package pe.cevicherialourdes.caja;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -207,6 +208,68 @@ class CobroIT extends IntegracionBase {
         } finally {
             hilos.shutdownNow();
         }
+    }
+
+    /** Auditoria (V9): quien cobro sale del JWT; un "cobradoPor" en el cuerpo se ignora. La base lo exige. */
+    @Test
+    void cobradoPor_esElUsuarioDelToken_nuncaElDelCuerpo() {
+        long cuentaId = abrirMesa();
+
+        ResponseEntity<Map> r = pagar(cuentaId, Map.of("metodo", "YAPE", "cobradoPor", 999999));
+
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(((Number) r.getBody().get("cobradoPor")).longValue()).isEqualTo(idAdmin());
+        Map<String, Object> fila = jdbc.queryForMap(
+                "SELECT cobrado_por, registrado_en FROM pago WHERE cuenta_id = ?", cuentaId);
+        assertThat(((Number) fila.get("cobrado_por")).longValue()).isEqualTo(idAdmin());
+        assertThat(fila.get("registrado_en")).isNotNull();
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO pago (cuenta_id, caja_id, metodo, monto, registrado_en)
+                SELECT ?, id, 'YAPE', 1, now() FROM caja WHERE fecha = ?""", cuentaId, hoyEnLima()))
+                .hasMessageContaining("ck_pago_cobrado_por");
+    }
+
+    /**
+     * Idempotency-Key en la MISMA transaccion que el cobro: si falla guardar la respuesta, el cobro se revierte
+     * (ni pago, ni cuenta pagada, ni clave) y el reintento con la misma clave cobra una sola vez.
+     */
+    @Test
+    void fallaGuardarLaRespuesta_seRevierteElCobro_yElReintentoCobraUnaSolaVez() {
+        long cuentaId = abrirMesa();
+        String clave = UUID.randomUUID().toString();
+        String url = "/api/v1/cuentas/" + cuentaId + "/pagos";
+        Map<String, Object> cuerpo = Map.of("metodo", "EFECTIVO", "recibido", 50);
+        jdbc.execute("""
+                CREATE OR REPLACE FUNCTION prueba_fallar_respuesta() RETURNS trigger LANGUAGE plpgsql AS $$
+                BEGIN RAISE EXCEPTION 'falla simulada al guardar la respuesta idempotente'; END $$""");
+        jdbc.execute("CREATE TRIGGER prueba_fallar_respuesta BEFORE UPDATE ON solicitud_idempotente FOR EACH ROW "
+                + "WHEN (NEW.clave = '" + UUID.fromString(clave) + "'::uuid) EXECUTE FUNCTION prueba_fallar_respuesta()");
+        ResponseEntity<Map> fallido;
+        try {
+            fallido = llamar(HttpMethod.POST, url, admin, cuerpo, Map.class, clave);
+        } finally {
+            jdbc.execute("DROP TRIGGER IF EXISTS prueba_fallar_respuesta ON solicitud_idempotente");
+            jdbc.execute("DROP FUNCTION IF EXISTS prueba_fallar_respuesta()");
+        }
+
+        assertThat(fallido.getStatusCode()).as("nunca el 201 que no se confirmo")
+                .isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+        assertThat(fallido.getBody()).containsEntry("code", "ERROR_INTERNO");
+        assertThat(pagosDe(cuentaId)).as("cobro revertido").isZero();
+        assertThat(estadoDe(cuentaId)).isEqualTo("ABIERTA");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM solicitud_idempotente WHERE clave = ?::uuid",
+                Integer.class, clave)).as("ni la clave").isZero();
+
+        ResponseEntity<Map> reintento = llamar(HttpMethod.POST, url, admin, cuerpo, Map.class, clave);
+        ResponseEntity<Map> otraVez = llamar(HttpMethod.POST, url, admin, cuerpo, Map.class, clave);
+
+        assertThat(reintento.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(reintento.getHeaders().getFirst("Idempotency-Replayed")).isNull();
+        assertThat(otraVez.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(otraVez.getHeaders().getFirst("Idempotency-Replayed")).isEqualTo("true");
+        assertThat(otraVez.getBody()).isEqualTo(reintento.getBody());
+        assertThat(pagosDe(cuentaId)).as("cobra una sola vez").isEqualTo(1);
+        assertThat(estadoDe(cuentaId)).isEqualTo("PAGADA");
     }
 
     /** Issue #14 en el cobro: el reintento con la misma Idempotency-Key no cobra dos veces. */

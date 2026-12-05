@@ -56,13 +56,13 @@ class CobroControllerTest {
 
     private static CobroRegistrado cobroEnEfectivo() {
         return new CobroRegistrado(Pago.reconstituir(90L, 20L, 7L, MetodoPago.EFECTIVO, Dinero.de("45.00"),
-                Dinero.de("50.00"), Dinero.de("5.00"), null, AHORA),
+                Dinero.de("50.00"), Dinero.de("5.00"), null, 1L, AHORA),
                 new CuentaPorCobrar(20L, 5, null, Dinero.de("45.00"), 3L));
     }
 
     @Test
     void efectivo_201_conVueltoDelBackend() throws Exception {
-        when(cobrar.cobrar(20L, MetodoPago.EFECTIVO, Dinero.de("50.00"), null)).thenReturn(cobroEnEfectivo());
+        when(cobrar.cobrar(20L, MetodoPago.EFECTIVO, Dinero.de("50.00"), null, 1L)).thenReturn(cobroEnEfectivo());
 
         enviar(admin(), "{\"metodo\":\"EFECTIVO\",\"recibido\":50}")
            .andExpect(status().isCreated())
@@ -77,8 +77,8 @@ class CobroControllerTest {
 
     @Test
     void yape_201_sinRecibidoNiVuelto() throws Exception {
-        when(cobrar.cobrar(20L, MetodoPago.YAPE, null, "12345678")).thenReturn(new CobroRegistrado(
-                Pago.reconstituir(91L, 20L, 7L, MetodoPago.YAPE, Dinero.de("45.00"), null, null, "12345678", AHORA),
+        when(cobrar.cobrar(20L, MetodoPago.YAPE, null, "12345678", 1L)).thenReturn(new CobroRegistrado(
+                Pago.reconstituir(91L, 20L, 7L, MetodoPago.YAPE, Dinero.de("45.00"), null, null, "12345678", 1L, AHORA),
                 new CuentaPorCobrar(20L, null, "Rosa", Dinero.de("45.00"), 3L)));
 
         enviar(admin(), "{\"metodo\":\"YAPE\",\"nroOperacion\":\"12345678\"}")
@@ -87,7 +87,18 @@ class CobroControllerTest {
            .andExpect(jsonPath("$.nroOperacion").value("12345678"))
            .andExpect(jsonPath("$.cliente").value("Rosa"))
            .andExpect(jsonPath("$.vuelto").doesNotExist());
-        verify(cobrar).cobrar(20L, MetodoPago.YAPE, null, "12345678");
+        verify(cobrar).cobrar(20L, MetodoPago.YAPE, null, "12345678", 1L);
+    }
+
+    @Test
+    void cobradoPor_saleDelJwt_nuncaDelCuerpo() throws Exception {
+        when(cobrar.cobrar(anyLong(), any(), any(), any(), any())).thenReturn(cobroEnEfectivo());
+
+        enviar(admin(), "{\"metodo\":\"EFECTIVO\",\"recibido\":50,\"cobradoPor\":999}")
+           .andExpect(status().isCreated())
+           .andExpect(jsonPath("$.cobradoPor").value(1));
+
+        verify(cobrar).cobrar(20L, MetodoPago.EFECTIVO, Dinero.de("50.00"), null, 1L);
     }
 
     @Test
@@ -127,7 +138,7 @@ class CobroControllerTest {
 
     @Test
     void cuentaInexistente_404() throws Exception {
-        when(cobrar.cobrar(anyLong(), any(), any(), isNull()))
+        when(cobrar.cobrar(anyLong(), any(), any(), isNull(), any()))
                 .thenThrow(new RecursoNoEncontradoException("CUENTA_NO_ENCONTRADA", "No"));
 
         enviar(admin(), "{\"metodo\":\"YAPE\"}")
@@ -137,7 +148,7 @@ class CobroControllerTest {
 
     @Test
     void sinCaja_409() throws Exception {
-        when(cobrar.cobrar(anyLong(), any(), any(), any()))
+        when(cobrar.cobrar(anyLong(), any(), any(), any(), any()))
                 .thenThrow(new ConflictoNegocioException("CAJA_NO_ABIERTA", "Sin caja"));
 
         enviar(admin(), "{\"metodo\":\"YAPE\"}")
@@ -147,7 +158,7 @@ class CobroControllerTest {
 
     @Test
     void carreraDetectadaPorHibernate_409() throws Exception {
-        when(cobrar.cobrar(anyLong(), any(), any(), any()))
+        when(cobrar.cobrar(anyLong(), any(), any(), any(), any()))
                 .thenThrow(new ObjectOptimisticLockingFailureException("CuentaEntity", 20L));
 
         enviar(admin(), "{\"metodo\":\"YAPE\"}")
@@ -157,7 +168,7 @@ class CobroControllerTest {
 
     @Test
     void efectivoInsuficiente_422() throws Exception {
-        when(cobrar.cobrar(anyLong(), any(), any(), any()))
+        when(cobrar.cobrar(anyLong(), any(), any(), any(), any()))
                 .thenThrow(new ReglaNegocioException("EFECTIVO_INSUFICIENTE", "Falta"));
 
         enviar(admin(), "{\"metodo\":\"EFECTIVO\",\"recibido\":10}")

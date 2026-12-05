@@ -20,7 +20,7 @@ class PagoTest {
 
     private static Pago efectivo(String recibido) {
         return Pago.registrar(CUENTA, 7L, MetodoPago.EFECTIVO, recibido == null ? null : Dinero.de(recibido), null,
-                AHORA);
+                1L, AHORA);
     }
 
     @Test
@@ -34,6 +34,13 @@ class PagoTest {
         assertThat(p.getCuentaId()).isEqualTo(20L);
         assertThat(p.getNroOperacion()).isNull();
         assertThat(p.getRegistradoEn()).isEqualTo(AHORA);
+        assertThat(p.getCobradoPor()).isEqualTo(1L);
+    }
+
+    @Test
+    void sinUsuarioQueCobra_noSeRegistra() {
+        assertThatThrownBy(() -> Pago.registrar(CUENTA, 7L, MetodoPago.YAPE, null, null, null, AHORA))
+                .isInstanceOf(NullPointerException.class).hasMessageContaining("cobradoPor");
     }
 
     @Test
@@ -44,7 +51,7 @@ class PagoTest {
     @Test
     void efectivo_vueltoSinErroresDeComaFlotante() {
         CuentaPorCobrar cuenta = new CuentaPorCobrar(21L, 6, null, Dinero.de("0.30"), 1L);
-        Pago p = Pago.registrar(cuenta, 7L, MetodoPago.EFECTIVO, Dinero.de("0.50"), null, AHORA);
+        Pago p = Pago.registrar(cuenta, 7L, MetodoPago.EFECTIVO, Dinero.de("0.50"), null, 1L, AHORA);
 
         assertThat(p.getVuelto().monto()).isEqualByComparingTo("0.20").hasScaleOf(2);
     }
@@ -63,13 +70,13 @@ class PagoTest {
 
     @Test
     void efectivo_conNroOperacion_422() {
-        assertThatThrownBy(() -> Pago.registrar(CUENTA, 7L, MetodoPago.EFECTIVO, Dinero.de("50"), "123", AHORA))
+        assertThatThrownBy(() -> Pago.registrar(CUENTA, 7L, MetodoPago.EFECTIVO, Dinero.de("50"), "123", 1L, AHORA))
                 .hasFieldOrPropertyWithValue("codigo", "NRO_OPERACION_SOLO_YAPE");
     }
 
     @Test
     void yape_conNro_porElTotal() {
-        Pago p = Pago.registrar(CUENTA, 7L, MetodoPago.YAPE, null, " 12345678 ", AHORA);
+        Pago p = Pago.registrar(CUENTA, 7L, MetodoPago.YAPE, null, " 12345678 ", 1L, AHORA);
 
         assertThat(p.getMetodo()).isEqualTo(MetodoPago.YAPE);
         assertThat(p.getMonto()).isEqualTo(Dinero.de("47.50"));
@@ -81,27 +88,27 @@ class PagoTest {
     @ParameterizedTest
     @ValueSource(strings = {"", "   "})
     void yape_nroOpcional(String nro) {
-        assertThat(Pago.registrar(CUENTA, 7L, MetodoPago.YAPE, null, nro, AHORA).getNroOperacion()).isNull();
-        assertThat(Pago.registrar(CUENTA, 7L, MetodoPago.YAPE, null, null, AHORA).getNroOperacion()).isNull();
+        assertThat(Pago.registrar(CUENTA, 7L, MetodoPago.YAPE, null, nro, 1L, AHORA).getNroOperacion()).isNull();
+        assertThat(Pago.registrar(CUENTA, 7L, MetodoPago.YAPE, null, null, 1L, AHORA).getNroOperacion()).isNull();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"12ab", "123456789012345678901"})
     void yape_nroInvalido_422(String nro) {
-        assertThatThrownBy(() -> Pago.registrar(CUENTA, 7L, MetodoPago.YAPE, null, nro, AHORA))
+        assertThatThrownBy(() -> Pago.registrar(CUENTA, 7L, MetodoPago.YAPE, null, nro, 1L, AHORA))
                 .hasFieldOrPropertyWithValue("codigo", "NRO_OPERACION_INVALIDO");
     }
 
     @Test
     void yape_conRecibido_422() {
-        assertThatThrownBy(() -> Pago.registrar(CUENTA, 7L, MetodoPago.YAPE, Dinero.de("50"), null, AHORA))
+        assertThatThrownBy(() -> Pago.registrar(CUENTA, 7L, MetodoPago.YAPE, Dinero.de("50"), null, 1L, AHORA))
                 .hasFieldOrPropertyWithValue("codigo", "RECIBIDO_SOLO_EFECTIVO");
     }
 
     @Test
     void cuentaSinConsumo_422() {
         CuentaPorCobrar vacia = new CuentaPorCobrar(22L, 7, null, Dinero.CERO, 1L);
-        assertThatThrownBy(() -> Pago.registrar(vacia, 7L, MetodoPago.YAPE, null, null, AHORA))
+        assertThatThrownBy(() -> Pago.registrar(vacia, 7L, MetodoPago.YAPE, null, null, 1L, AHORA))
                 .hasFieldOrPropertyWithValue("codigo", "CUENTA_SIN_CONSUMO");
     }
 }

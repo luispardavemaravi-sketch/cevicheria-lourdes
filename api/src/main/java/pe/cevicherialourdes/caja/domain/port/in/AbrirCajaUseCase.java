@@ -9,5 +9,6 @@ import pe.cevicherialourdes.shared.domain.model.Dinero;
  */
 public interface AbrirCajaUseCase {
 
-    Caja abrir(Dinero montoInicial);
+    /** @param abiertaPor usuario autenticado (JWT) */
+    Caja abrir(Dinero montoInicial, Long abiertaPor);
 }

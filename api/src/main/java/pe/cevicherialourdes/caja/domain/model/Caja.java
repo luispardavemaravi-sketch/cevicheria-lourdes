@@ -18,16 +18,20 @@ public final class Caja {
     private final LocalDate fecha;
     private final Dinero montoInicial;
     private final EstadoCaja estado;
+    private final Long abiertaPor;
     private final Instant abiertaEn;
+    private final Long cerradaPor;
     private final Instant cerradaEn;
 
-    private Caja(Long id, LocalDate fecha, Dinero montoInicial, EstadoCaja estado, Instant abiertaEn,
-                 Instant cerradaEn) {
+    private Caja(Long id, LocalDate fecha, Dinero montoInicial, EstadoCaja estado, Long abiertaPor,
+                 Instant abiertaEn, Long cerradaPor, Instant cerradaEn) {
         this.id = id;
         this.fecha = Objects.requireNonNull(fecha, "fecha");
         this.montoInicial = Objects.requireNonNull(montoInicial, "montoInicial");
         this.estado = Objects.requireNonNull(estado, "estado");
+        this.abiertaPor = abiertaPor;
         this.abiertaEn = Objects.requireNonNull(abiertaEn, "abiertaEn");
+        this.cerradaPor = cerradaPor;
         this.cerradaEn = cerradaEn;
     }
 
@@ -36,18 +40,22 @@ public final class Caja {
      *
      * @param fecha        dia operativo en Lima (RN-14)
      * @param montoInicial sencillo con el que arranca; puede ser 0
+     * @param abiertaPor   usuario autenticado (del JWT, nunca del cuerpo)
      */
-    public static Caja abrir(LocalDate fecha, Dinero montoInicial, Instant ahora) {
+    public static Caja abrir(LocalDate fecha, Dinero montoInicial, Long abiertaPor, Instant ahora) {
+        Objects.requireNonNull(abiertaPor, "abiertaPor");
         Objects.requireNonNull(montoInicial, "montoInicial");
         if (montoInicial.compareTo(Dinero.CERO) < 0) {
             throw new ReglaNegocioException("MONTO_INICIAL_INVALIDO", "El sencillo inicial no puede ser negativo");
         }
-        return new Caja(null, fecha, montoInicial, EstadoCaja.ABIERTA, ahora, null);
+        return new Caja(null, fecha, montoInicial, EstadoCaja.ABIERTA, abiertaPor, ahora, null, null);
     }
 
+    /** @param abiertaPor null solo en cajas anteriores a V9; @param cerradaPor null mientras esta abierta */
     public static Caja reconstituir(Long id, LocalDate fecha, Dinero montoInicial, EstadoCaja estado,
-                                    Instant abiertaEn, Instant cerradaEn) {
-        return new Caja(Objects.requireNonNull(id, "id"), fecha, montoInicial, estado, abiertaEn, cerradaEn);
+                                    Long abiertaPor, Instant abiertaEn, Long cerradaPor, Instant cerradaEn) {
+        return new Caja(Objects.requireNonNull(id, "id"), fecha, montoInicial, estado, abiertaPor, abiertaEn,
+                cerradaPor, cerradaEn);
     }
 
     /**
@@ -81,6 +89,15 @@ public final class Caja {
 
     public EstadoCaja getEstado() {
         return estado;
+    }
+
+    public Long getAbiertaPor() {
+        return abiertaPor;
+    }
+
+    /** null mientras esta abierta (HU-21 la llena). */
+    public Long getCerradaPor() {
+        return cerradaPor;
     }
 
     public Instant getAbiertaEn() {

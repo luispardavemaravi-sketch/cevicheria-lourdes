@@ -25,10 +25,11 @@ public final class Pago {
     private final Dinero recibido;
     private final Dinero vuelto;
     private final String nroOperacion;
+    private final Long cobradoPor;
     private final Instant registradoEn;
 
     private Pago(Long id, Long cuentaId, Long cajaId, MetodoPago metodo, Dinero monto, Dinero recibido,
-                 Dinero vuelto, String nroOperacion, Instant registradoEn) {
+                 Dinero vuelto, String nroOperacion, Long cobradoPor, Instant registradoEn) {
         this.id = id;
         this.cuentaId = Objects.requireNonNull(cuentaId, "cuentaId");
         this.cajaId = Objects.requireNonNull(cajaId, "cajaId");
@@ -37,29 +38,32 @@ public final class Pago {
         this.recibido = recibido;
         this.vuelto = vuelto;
         this.nroOperacion = nroOperacion;
+        this.cobradoPor = cobradoPor;
         this.registradoEn = Objects.requireNonNull(registradoEn, "registradoEn");
     }
 
     /**
      * @param recibido     solo en EFECTIVO
      * @param nroOperacion solo en YAPE (opcional); en blanco = sin numero
+     * @param cobradoPor   usuario autenticado (del JWT, nunca del cuerpo)
      */
     public static Pago registrar(CuentaPorCobrar cuenta, Long cajaId, MetodoPago metodo, Dinero recibido,
-                                 String nroOperacion, Instant ahora) {
+                                 String nroOperacion, Long cobradoPor, Instant ahora) {
         Objects.requireNonNull(cuenta, "cuenta");
         Objects.requireNonNull(metodo, "metodo");
+        Objects.requireNonNull(cobradoPor, "cobradoPor");
         Dinero total = cuenta.total();
         if (!total.esPositivo()) {
             throw new ReglaNegocioException("CUENTA_SIN_CONSUMO", "La cuenta " + cuenta.id() + " no tiene nada que cobrar");
         }
         return switch (metodo) {
-            case EFECTIVO -> enEfectivo(cuenta.id(), cajaId, total, recibido, nroOperacion, ahora);
-            case YAPE -> conYape(cuenta.id(), cajaId, total, recibido, nroOperacion, ahora);
+            case EFECTIVO -> enEfectivo(cuenta.id(), cajaId, total, recibido, nroOperacion, cobradoPor, ahora);
+            case YAPE -> conYape(cuenta.id(), cajaId, total, recibido, nroOperacion, cobradoPor, ahora);
         };
     }
 
     private static Pago enEfectivo(Long cuentaId, Long cajaId, Dinero total, Dinero recibido, String nroOperacion,
-                                   Instant ahora) {
+                                   Long cobradoPor, Instant ahora) {
         if (nroOperacion != null && !nroOperacion.isBlank()) {
             throw new ReglaNegocioException("NRO_OPERACION_SOLO_YAPE",
                     "El numero de operacion solo se registra en pagos con Yape");
@@ -73,11 +77,11 @@ public final class Pago {
                     "Recibido S/ " + recibido + " es menor que el total S/ " + total + " (RN-08)");
         }
         return new Pago(null, cuentaId, cajaId, MetodoPago.EFECTIVO, total, recibido, recibido.restar(total), null,
-                ahora);
+                cobradoPor, ahora);
     }
 
     private static Pago conYape(Long cuentaId, Long cajaId, Dinero total, Dinero recibido, String nroOperacion,
-                                Instant ahora) {
+                                Long cobradoPor, Instant ahora) {
         if (recibido != null) {
             throw new ReglaNegocioException("RECIBIDO_SOLO_EFECTIVO",
                     "Con Yape se cobra el total exacto: no se indica monto recibido");
@@ -87,13 +91,14 @@ public final class Pago {
             throw new ReglaNegocioException("NRO_OPERACION_INVALIDO",
                     "El numero de operacion de Yape tiene solo digitos (maximo " + NRO_OPERACION_MAX + ")");
         }
-        return new Pago(null, cuentaId, cajaId, MetodoPago.YAPE, total, null, null, nro, ahora);
+        return new Pago(null, cuentaId, cajaId, MetodoPago.YAPE, total, null, null, nro, cobradoPor, ahora);
     }
 
     public static Pago reconstituir(Long id, Long cuentaId, Long cajaId, MetodoPago metodo, Dinero monto,
-                                    Dinero recibido, Dinero vuelto, String nroOperacion, Instant registradoEn) {
+                                    Dinero recibido, Dinero vuelto, String nroOperacion, Long cobradoPor,
+                                    Instant registradoEn) {
         return new Pago(Objects.requireNonNull(id, "id"), cuentaId, cajaId, metodo, monto, recibido, vuelto,
-                nroOperacion, registradoEn);
+                nroOperacion, cobradoPor, registradoEn);
     }
 
     public Long getId() {
@@ -132,6 +137,11 @@ public final class Pago {
         return nroOperacion;
     }
 
+    public Long getCobradoPor() {
+        return cobradoPor;
+    }
+
+    /** Cobrado en (del Clock). */
     public Instant getRegistradoEn() {
         return registradoEn;
     }

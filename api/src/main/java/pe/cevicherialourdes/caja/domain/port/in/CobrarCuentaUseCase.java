@@ -15,8 +15,9 @@ public interface CobrarCuentaUseCase {
     /**
      * @param recibido     solo EFECTIVO
      * @param nroOperacion solo YAPE, opcional
+     * @param cobradoPor   usuario autenticado (JWT)
      */
-    CobroRegistrado cobrar(Long cuentaId, MetodoPago metodo, Dinero recibido, String nroOperacion);
+    CobroRegistrado cobrar(Long cuentaId, MetodoPago metodo, Dinero recibido, String nroOperacion, Long cobradoPor);
 
     record CobroRegistrado(Pago pago, CuentaPorCobrar cuenta) {
     }

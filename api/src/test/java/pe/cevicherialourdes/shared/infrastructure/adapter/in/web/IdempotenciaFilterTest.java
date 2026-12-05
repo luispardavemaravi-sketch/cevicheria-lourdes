@@ -11,7 +11,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Optional;
 import java.util.UUID;
 
 import jakarta.servlet.http.HttpServletResponse;
@@ -30,8 +29,10 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 
 import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
-import pe.cevicherialourdes.shared.domain.model.RespuestaGuardada;
+import pe.cevicherialourdes.shared.domain.model.RespuestaHttp;
 import pe.cevicherialourdes.shared.domain.port.in.IdempotenciaUseCase;
+import pe.cevicherialourdes.shared.domain.port.in.IdempotenciaUseCase.Ejecucion;
+import pe.cevicherialourdes.shared.domain.port.in.IdempotenciaUseCase.RespuestaSinExito;
 
 @ExtendWith(MockitoExtension.class)
 class IdempotenciaFilterTest {
@@ -81,28 +82,35 @@ class IdempotenciaFilterTest {
         assertThat(RutasIdempotentes.aplica("POST", "/api/v1/auth/login")).isFalse();
     }
 
+    /** Simula el caso de uso: ejecuta la operacion (la cadena) y, si es 2xx, la "confirma". */
+    private void ejecutaLaCadena() {
+        when(idempotencia.ejecutar(eq(UUID.fromString(CLAVE)), anyString(), any())).thenAnswer(i -> {
+            RespuestaHttp r = i.<IdempotenciaUseCase.Operacion>getArgument(2).ejecutar();
+            if (!r.esExito()) {
+                throw new RespuestaSinExito(r);
+            }
+            return new Ejecucion(r, false);
+        });
+    }
+
     @Test
-    void primeraVez_ejecuta_elControllerLeeElCuerpo_yGuardaLa2xx() throws Exception {
-        when(idempotencia.reservar(eq(UUID.fromString(CLAVE)), anyString())).thenReturn(Optional.empty());
+    void primeraVez_ejecutaDentroDelCasoDeUso_yEnviaLaRespuestaConfirmada() throws Exception {
+        ejecutaLaCadena();
         StringBuilder leido = new StringBuilder();
         MockHttpServletResponse res = new MockHttpServletResponse();
 
         filtro().doFilter(post("/api/v1/pedidos/mesa", CLAVE), res, controller(201, leido));
 
-        assertThat(leido).hasToString(CUERPO);
+        assertThat(leido).as("el controller lee el cuerpo").hasToString(CUERPO);
         assertThat(res.getStatus()).isEqualTo(201);
         assertThat(res.getContentAsString()).isEqualTo("{\"cuentaId\":20}");
-        ArgumentCaptor<RespuestaGuardada> guardada = ArgumentCaptor.forClass(RespuestaGuardada.class);
-        verify(idempotencia).completar(eq(UUID.fromString(CLAVE)), guardada.capture());
-        assertThat(guardada.getValue().status()).isEqualTo(201);
-        assertThat(guardada.getValue().cuerpo()).isEqualTo("{\"cuentaId\":20}");
-        verify(idempotencia, never()).liberar(any());
+        assertThat(res.getHeader(IdempotenciaFilter.REPETIDA)).isNull();
     }
 
     @Test
     void reintento_devuelveLaGuardada_sinEjecutar() throws Exception {
-        when(idempotencia.reservar(any(), anyString())).thenReturn(Optional.of(
-                new RespuestaGuardada(201, "application/json", "{\"cuentaId\":20}")));
+        when(idempotencia.ejecutar(any(), anyString(), any())).thenReturn(new Ejecucion(
+                new RespuestaHttp(201, "application/json", "{\"cuentaId\":20}"), true));
         StringBuilder leido = new StringBuilder();
         MockHttpServletResponse res = new MockHttpServletResponse();
 
@@ -115,15 +123,33 @@ class IdempotenciaFilterTest {
     }
 
     @Test
-    void respuestaDeError_liberaLaClave_sinGuardar() throws Exception {
-        when(idempotencia.reservar(any(), anyString())).thenReturn(Optional.empty());
+    void respuestaDeError_seEnviaTalCual_yaRevertida() throws Exception {
+        ejecutaLaCadena();
         MockHttpServletResponse res = new MockHttpServletResponse();
 
         filtro().doFilter(post("/api/v1/pedidos/mesa", CLAVE), res, controller(409, new StringBuilder()));
 
         assertThat(res.getStatus()).isEqualTo(409);
-        verify(idempotencia).liberar(UUID.fromString(CLAVE));
-        verify(idempotencia, never()).completar(any(), any());
+        assertThat(res.getContentAsString()).isEqualTo("{\"cuentaId\":20}");
+        verifyNoInteractions(errores);
+    }
+
+    /** El 201 que armo el controller no se envia si guardar la respuesta (o el commit) fallo: se revirtio. */
+    @Test
+    void fallaAlConfirmar_noSeEnviaEl2xx_sinoElError() throws Exception {
+        IllegalStateException falla = new IllegalStateException("no se pudo guardar la respuesta");
+        when(idempotencia.ejecutar(any(), anyString(), any())).thenAnswer(i -> {
+            i.<IdempotenciaUseCase.Operacion>getArgument(2).ejecutar();
+            throw falla;
+        });
+        MockHttpServletRequest req = post("/api/v1/pedidos/mesa", CLAVE);
+        MockHttpServletResponse res = new MockHttpServletResponse();
+
+        filtro().doFilter(req, res, controller(201, new StringBuilder()));
+
+        verify(errores).resolveException(eq(req), eq(res), isNull(), eq(falla));
+        assertThat(res.getContentAsString()).as("el cuerpo del 201 no se envia").isEmpty();
+        assertThat(res.getStatus()).isNotEqualTo(201);
     }
 
     @Test
@@ -156,7 +182,7 @@ class IdempotenciaFilterTest {
     @Test
     void cuerpoDistinto_422_porElHandler() throws Exception {
         ReglaNegocioException reutilizada = new ReglaNegocioException("IDEMPOTENCY_KEY_REUTILIZADA", "Otra");
-        when(idempotencia.reservar(any(), anyString())).thenThrow(reutilizada);
+        when(idempotencia.ejecutar(any(), anyString(), any())).thenThrow(reutilizada);
         StringBuilder leido = new StringBuilder();
 
         filtro().doFilter(post("/api/v1/pedidos/mesa", CLAVE), new MockHttpServletResponse(), controller(201, leido));

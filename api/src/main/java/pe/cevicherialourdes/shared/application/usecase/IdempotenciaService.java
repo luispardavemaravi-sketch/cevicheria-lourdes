@@ -2,7 +2,6 @@ package pe.cevicherialourdes.shared.application.usecase;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Optional;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -10,15 +9,15 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
 import pe.cevicherialourdes.shared.domain.model.RespuestaGuardada;
+import pe.cevicherialourdes.shared.domain.model.RespuestaHttp;
 import pe.cevicherialourdes.shared.domain.model.SolicitudIdempotente;
 import pe.cevicherialourdes.shared.domain.port.in.IdempotenciaUseCase;
 import pe.cevicherialourdes.shared.domain.port.out.SolicitudIdempotenteRepositorio;
 
 /**
- * Cada metodo es su propia transaccion, separada de la del caso de uso protegido: la reserva se confirma antes de
- * ejecutarlo (asi un reintento simultaneo la ve) y la respuesta se guarda despues de su commit.
+ * Una sola transaccion envuelve clave + operacion + respuesta. El caso de uso protegido (cobrar, registrar pedido)
+ * corre dentro, en el mismo hilo, y se une a ella (propagacion REQUIRED).
  */
 @Service
 public class IdempotenciaService implements IdempotenciaUseCase {
@@ -35,35 +34,25 @@ public class IdempotenciaService implements IdempotenciaUseCase {
 
     @Override
     @Transactional
-    public Optional<RespuestaGuardada> reservar(UUID clave, String huella) {
+    public Ejecucion ejecutar(UUID clave, String huella, Operacion operacion) {
         Instant ahora = clock.instant();
-        Optional<SolicitudIdempotente> existente = solicitudes.buscar(clave);
-        if (existente.isPresent() && existente.get().estaVencida(ahora)) {
-            solicitudes.borrarVencidas(ahora);
-            existente = Optional.empty();
+        solicitudes.borrarSiVencida(clave, ahora);
+        // Si otra solicitud con esta clave sigue en curso, el INSERT espera su commit o rollback.
+        if (!solicitudes.insertarSiNoExiste(SolicitudIdempotente.enProceso(clave, huella, ahora))) {
+            RespuestaGuardada guardada = solicitudes.buscar(clave)
+                    .orElseThrow(() -> new IllegalStateException("La clave existia y ya no esta"))
+                    .repetir(huella);
+            log.info("Idempotency-Key repetida: se devuelve la respuesta guardada ({})", guardada.status());
+            return new Ejecucion(guardada.aHttp(), true);
         }
-        if (existente.isEmpty() && solicitudes.insertarSiNoExiste(SolicitudIdempotente.enProceso(clave, huella, ahora))) {
-            return Optional.empty();
+        RespuestaHttp respuesta = operacion.ejecutar();
+        if (!respuesta.esExito()) {
+            // Revierte la clave y lo que haya hecho la operacion: se puede reintentar con la misma clave.
+            throw new RespuestaSinExito(respuesta);
         }
-        // Ya existia, o la reservo otra solicitud entre la lectura y el insert.
-        SolicitudIdempotente previa = existente.or(() -> solicitudes.buscar(clave))
-                .orElseThrow(() -> new ConflictoNegocioException("SOLICITUD_EN_PROCESO",
-                        "La solicitud con esta Idempotency-Key aun se esta procesando; espera unos segundos"));
-        RespuestaGuardada respuesta = previa.repetir(huella);
-        log.info("Idempotency-Key repetida: se devuelve la respuesta guardada ({})", respuesta.status());
-        return Optional.of(respuesta);
-    }
-
-    @Override
-    @Transactional
-    public void completar(UUID clave, RespuestaGuardada respuesta) {
-        solicitudes.completar(clave, respuesta);
-    }
-
-    @Override
-    @Transactional
-    public void liberar(UUID clave) {
-        solicitudes.borrarEnProceso(clave);
+        // Si esto falla, se revierte tambien la operacion: nunca "confirmada sin respuesta".
+        solicitudes.completar(clave, RespuestaGuardada.de(respuesta));
+        return new Ejecucion(respuesta, false);
     }
 
     @Override

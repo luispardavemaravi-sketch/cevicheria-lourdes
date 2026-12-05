@@ -5,7 +5,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -23,19 +22,24 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 import org.springframework.web.util.ContentCachingResponseWrapper;
 
-import pe.cevicherialourdes.shared.domain.model.RespuestaGuardada;
+import pe.cevicherialourdes.shared.domain.model.RespuestaHttp;
 import pe.cevicherialourdes.shared.domain.port.in.IdempotenciaUseCase;
+import pe.cevicherialourdes.shared.domain.port.in.IdempotenciaUseCase.Ejecucion;
+import pe.cevicherialourdes.shared.domain.port.in.IdempotenciaUseCase.RespuestaSinExito;
 
 /**
- * Issue #14. En los POST de {@link RutasIdempotentes} exige el header {@value #ENCABEZADO} (UUID):
+ * Issue #14. En los POST de {@link RutasIdempotentes} exige el header {@value #ENCABEZADO} (UUID) y ejecuta la
+ * solicitud dentro de {@link IdempotenciaUseCase#ejecutar}: clave, operacion y respuesta en UNA transaccion.
  * <ol>
- *   <li>Reserva la clave con la huella de la solicitud (metodo, ruta, usuario y cuerpo).</li>
- *   <li>Misma clave y misma huella ya completada: devuelve la respuesta guardada sin ejecutar nada
- *       (con {@value #REPETIDA}: true). Huella distinta: 422. Todavia en proceso: 409.</li>
- *   <li>Respuesta 2xx: se guarda. Cualquier otra (no creo nada): se libera la clave para poder reintentar.</li>
+ *   <li>Misma clave y misma huella (metodo, ruta, usuario y cuerpo) ya confirmada: devuelve la respuesta guardada
+ *       sin ejecutar nada (con {@value #REPETIDA}: true). Huella distinta: 422.</li>
+ *   <li>Respuesta 2xx: se confirma junto con la operacion. Si guardar la respuesta (o el commit) falla, se revierte
+ *       todo y el cliente recibe el error, nunca el 2xx que no quedo confirmado.</li>
+ *   <li>Cualquier otra respuesta: se revierte todo (no queda la clave) y se devuelve tal cual.</li>
  * </ol>
- * Corre despues de Spring Security: un 401 no consume la clave. Los errores salen por el
- * {@code GlobalExceptionHandler} (ProblemDetail) a traves del {@link HandlerExceptionResolver}.
+ * La respuesta se arma en memoria ({@link ContentCachingResponseWrapper}) y solo se envia despues del commit.
+ * Corre despues de Spring Security: un 401 no llega aqui. Los errores salen por el {@code GlobalExceptionHandler}
+ * (ProblemDetail) a traves del {@link HandlerExceptionResolver}.
  */
 public class IdempotenciaFilter extends OncePerRequestFilter {
 
@@ -64,35 +68,58 @@ public class IdempotenciaFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        UUID clave;
-        CuerpoReleible solicitud;
-        Optional<RespuestaGuardada> guardada;
-        try {
-            clave = clave(request);
-            solicitud = CuerpoReleible.de(request, CUERPO_MAXIMO);
-            guardada = idempotencia.reservar(clave, huella(request, solicitud.cuerpo()));
-        } catch (RuntimeException e) {
-            errores.resolveException(request, response, null, e);
-            return;
-        }
-        if (guardada.isPresent()) {
-            repetir(response, guardada.get());
-            return;
-        }
-
         ContentCachingResponseWrapper respuesta = new ContentCachingResponseWrapper(response);
-        boolean ejecutada = false;
+        try {
+            UUID clave = clave(request);
+            CuerpoReleible solicitud = CuerpoReleible.de(request, CUERPO_MAXIMO);
+            Ejecucion ejecucion = idempotencia.ejecutar(clave, huella(request, solicitud.cuerpo()),
+                    () -> ejecutarCadena(chain, solicitud, respuesta));
+            if (ejecucion.repetida()) {
+                repetir(response, ejecucion.respuesta());
+            } else {
+                respuesta.copyBodyToResponse();
+            }
+        } catch (RespuestaSinExito e) {
+            // Ya revertida: el error tal como lo armo el GlobalExceptionHandler.
+            respuesta.copyBodyToResponse();
+        } catch (FalloDeLaCadena e) {
+            descartar(response);
+            if (e.getCause() instanceof IOException io) {
+                throw io;
+            }
+            throw (ServletException) e.getCause();
+        } catch (RuntimeException e) {
+            // 400/413/422 de la clave, o fallo al guardar la respuesta o al confirmar: lo cacheado NO se envia.
+            descartar(response);
+            errores.resolveException(request, response, null, e);
+        }
+    }
+
+    private static RespuestaHttp ejecutarCadena(FilterChain chain, CuerpoReleible solicitud,
+                                                ContentCachingResponseWrapper respuesta) {
         try {
             chain.doFilter(solicitud, respuesta);
-            ejecutada = esExito(respuesta.getStatus());
-            if (ejecutada) {
-                guardar(clave, respuesta);
-            }
-        } finally {
-            if (!ejecutada) {
-                idempotencia.liberar(clave);
-            }
-            respuesta.copyBodyToResponse();
+        } catch (IOException | ServletException e) {
+            throw new FalloDeLaCadena(e);
+        }
+        return new RespuestaHttp(respuesta.getStatus(), respuesta.getContentType(),
+                new String(respuesta.getContentAsByteArray(), StandardCharsets.UTF_8));
+    }
+
+    /** Status y headers pasan directo a la respuesta real; el cuerpo quedo solo en memoria y se pierde. */
+    private static void descartar(HttpServletResponse response) {
+        if (response.isCommitted()) {
+            log.error("Idempotency-Key: la respuesta ya se habia enviado y no se puede reemplazar");
+            return;
+        }
+        response.reset();
+    }
+
+    /** Una IOException/ServletException de la cadena, para atravesar la transaccion (y revertirla). */
+    private static final class FalloDeLaCadena extends RuntimeException {
+
+        FalloDeLaCadena(Exception causa) {
+            super(causa);
         }
     }
 
@@ -124,17 +151,7 @@ public class IdempotenciaFilter extends OncePerRequestFilter {
         }
     }
 
-    private void guardar(UUID clave, ContentCachingResponseWrapper respuesta) {
-        try {
-            idempotencia.completar(clave, new RespuestaGuardada(respuesta.getStatus(), respuesta.getContentType(),
-                    new String(respuesta.getContentAsByteArray(), StandardCharsets.UTF_8)));
-        } catch (RuntimeException e) {
-            // La operacion ya se confirmo: no se libera la clave (un reintento recibira 409, nunca un duplicado).
-            log.error("Idempotency-Key: no se pudo guardar la respuesta; la clave queda EN_PROCESO hasta vencer", e);
-        }
-    }
-
-    private static void repetir(HttpServletResponse response, RespuestaGuardada guardada) throws IOException {
+    private static void repetir(HttpServletResponse response, RespuestaHttp guardada) throws IOException {
         response.setStatus(guardada.status());
         if (guardada.contentType() != null) {
             response.setContentType(guardada.contentType());
@@ -143,9 +160,5 @@ public class IdempotenciaFilter extends OncePerRequestFilter {
         byte[] cuerpo = guardada.cuerpo().getBytes(StandardCharsets.UTF_8);
         response.setContentLength(cuerpo.length);
         response.getOutputStream().write(cuerpo);
-    }
-
-    private static boolean esExito(int status) {
-        return status >= 200 && status < 300;
     }
 }

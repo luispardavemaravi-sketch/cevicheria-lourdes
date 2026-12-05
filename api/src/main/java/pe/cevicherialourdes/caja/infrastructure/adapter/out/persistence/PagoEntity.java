@@ -46,6 +46,9 @@ public class PagoEntity {
     @Column(name = "nro_operacion", length = 20)
     private String nroOperacion;
 
+    @Column(name = "cobrado_por")
+    private Long cobradoPor;
+
     @Column(name = "registrado_en", nullable = false)
     private Instant registradoEn;
 
@@ -61,6 +64,7 @@ public class PagoEntity {
         e.recibido = p.getRecibido() == null ? null : p.getRecibido().monto();
         e.vuelto = p.getVuelto() == null ? null : p.getVuelto().monto();
         e.nroOperacion = p.getNroOperacion();
+        e.cobradoPor = p.getCobradoPor();
         e.registradoEn = p.getRegistradoEn();
         return e;
     }
@@ -68,6 +72,6 @@ public class PagoEntity {
     Pago aDominio() {
         return Pago.reconstituir(id, cuentaId, cajaId, metodo, Dinero.de(monto),
                 recibido == null ? null : Dinero.de(recibido), vuelto == null ? null : Dinero.de(vuelto),
-                nroOperacion, registradoEn);
+                nroOperacion, cobradoPor, registradoEn);
     }
 }

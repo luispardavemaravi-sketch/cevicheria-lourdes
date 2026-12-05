@@ -49,7 +49,7 @@ class CobrarCuentaServiceTest {
 
     private void cajaHoy(EstadoCaja estado) {
         when(cajas.buscarPorFecha(HOY)).thenReturn(Optional.of(Caja.reconstituir(7L, HOY, Dinero.de("50"), estado,
-                AHORA.minusSeconds(3600), estado == EstadoCaja.CERRADA ? AHORA : null)));
+                1L, AHORA.minusSeconds(3600), estado == EstadoCaja.CERRADA ? 1L : null, estado == EstadoCaja.CERRADA ? AHORA : null)));
     }
 
     @Test
@@ -59,10 +59,10 @@ class CobrarCuentaServiceTest {
         when(pagos.guardar(any())).thenAnswer(i -> {
             Pago p = i.getArgument(0);
             return Pago.reconstituir(90L, p.getCuentaId(), p.getCajaId(), p.getMetodo(), p.getMonto(),
-                    p.getRecibido(), p.getVuelto(), p.getNroOperacion(), p.getRegistradoEn());
+                    p.getRecibido(), p.getVuelto(), p.getNroOperacion(), 1L, p.getRegistradoEn());
         });
 
-        var r = servicio().cobrar(20L, MetodoPago.EFECTIVO, Dinero.de("50.00"), null);
+        var r = servicio().cobrar(20L, MetodoPago.EFECTIVO, Dinero.de("50.00"), null, 1L);
 
         assertThat(r.pago().getId()).isEqualTo(90L);
         assertThat(r.pago().getVuelto()).isEqualTo(Dinero.de("5.00"));
@@ -77,7 +77,7 @@ class CobrarCuentaServiceTest {
     void sinCajaHoy_409_sinTocarLaCuenta_rn11() {
         when(cajas.buscarPorFecha(HOY)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> servicio().cobrar(20L, MetodoPago.YAPE, null, null))
+        assertThatThrownBy(() -> servicio().cobrar(20L, MetodoPago.YAPE, null, null, 1L))
                 .isInstanceOf(ConflictoNegocioException.class)
                 .hasFieldOrPropertyWithValue("codigo", "CAJA_NO_ABIERTA");
         verifyNoInteractions(cuentas, pagos);
@@ -87,7 +87,7 @@ class CobrarCuentaServiceTest {
     void cajaDeHoyCerrada_409_rn11() {
         cajaHoy(EstadoCaja.CERRADA);
 
-        assertThatThrownBy(() -> servicio().cobrar(20L, MetodoPago.YAPE, null, null))
+        assertThatThrownBy(() -> servicio().cobrar(20L, MetodoPago.YAPE, null, null, 1L))
                 .hasFieldOrPropertyWithValue("codigo", "CAJA_NO_ABIERTA");
         verifyNoInteractions(cuentas, pagos);
     }
@@ -97,7 +97,7 @@ class CobrarCuentaServiceTest {
         cajaHoy(EstadoCaja.ABIERTA);
         when(cuentas.buscar(20L)).thenReturn(CUENTA);
 
-        assertThatThrownBy(() -> servicio().cobrar(20L, MetodoPago.EFECTIVO, Dinero.de("44.99"), null))
+        assertThatThrownBy(() -> servicio().cobrar(20L, MetodoPago.EFECTIVO, Dinero.de("44.99"), null, 1L))
                 .hasFieldOrPropertyWithValue("codigo", "EFECTIVO_INSUFICIENTE");
         verify(cuentas, never()).marcarPagada(any(), any());
         verifyNoInteractions(pagos);
@@ -108,7 +108,7 @@ class CobrarCuentaServiceTest {
         cajaHoy(EstadoCaja.ABIERTA);
         when(cuentas.buscar(20L)).thenThrow(new ConflictoNegocioException("CUENTA_PAGADA", "Pagada"));
 
-        assertThatThrownBy(() -> servicio().cobrar(20L, MetodoPago.YAPE, null, null))
+        assertThatThrownBy(() -> servicio().cobrar(20L, MetodoPago.YAPE, null, null, 1L))
                 .hasFieldOrPropertyWithValue("codigo", "CUENTA_PAGADA");
         verifyNoInteractions(pagos);
     }
@@ -120,7 +120,7 @@ class CobrarCuentaServiceTest {
         org.mockito.Mockito.doThrow(new ConflictoNegocioException("CONFLICTO_CONCURRENTE", "Cambio"))
                 .when(cuentas).marcarPagada(CUENTA, AHORA);
 
-        assertThatThrownBy(() -> servicio().cobrar(20L, MetodoPago.YAPE, null, null))
+        assertThatThrownBy(() -> servicio().cobrar(20L, MetodoPago.YAPE, null, null, 1L))
                 .hasFieldOrPropertyWithValue("codigo", "CONFLICTO_CONCURRENTE");
         verifyNoInteractions(pagos);
     }

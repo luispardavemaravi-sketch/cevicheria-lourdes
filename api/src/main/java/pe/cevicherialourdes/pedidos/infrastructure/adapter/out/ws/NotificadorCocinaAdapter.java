@@ -1,0 +1,26 @@
+package pe.cevicherialourdes.pedidos.infrastructure.adapter.out.ws;
+
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Component;
+
+import pe.cevicherialourdes.pedidos.domain.model.ComandaRegistrada;
+import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorCocina;
+
+/**
+ * No envia nada todavia: deja el evento en la transaccion. {@link ComandaStompPublisher} lo entrega
+ * solo si la transaccion hace commit (regla 10); si hay rollback, la cocina nunca ve la comanda.
+ */
+@Component
+class NotificadorCocinaAdapter implements NotificadorCocina {
+
+    private final ApplicationEventPublisher eventos;
+
+    NotificadorCocinaAdapter(ApplicationEventPublisher eventos) {
+        this.eventos = eventos;
+    }
+
+    @Override
+    public void comandaRegistrada(ComandaRegistrada comanda) {
+        eventos.publishEvent(comanda);
+    }
+}

@@ -29,6 +29,8 @@ app:
   jwt:
     secret: ${JWT_SECRET:}        # obligatorio, >= 32 bytes; sin el la app no arranca
     expiracion: 8h
+  ws:                             # origenes del handshake /ws; obligatoria, nunca "*"
+    origenes-permitidos: ${WS_ALLOWED_ORIGINS:}
   admin:                          # solo se usan si no existe ningun ADMIN (HU-01)
     username: ${ADMIN_USERNAME:}
     pin: ${ADMIN_PIN:}

@@ -2,3 +2,5 @@
 app:
   jwt:
     secret: secreto-de-pruebas-con-mas-de-32-bytes-0123456789
+  ws:
+    origenes-permitidos: http://localhost:4200

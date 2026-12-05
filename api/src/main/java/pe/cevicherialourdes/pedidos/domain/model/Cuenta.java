@@ -78,9 +78,7 @@ public final class Cuenta {
         if (id == null) {
             throw new IllegalStateException("La cuenta debe guardarse antes de registrar pedidos");
         }
-        if (estado != EstadoCuenta.ABIERTA) {
-            throw new ConflictoNegocioException("CUENTA_PAGADA", "La cuenta " + id + " ya esta pagada");
-        }
+        exigirAbierta();
         if (tipo == TipoCuenta.PARA_LLEVAR && detalles != null && detalles.stream().anyMatch(DetallePedido::esTaper)) {
             throw new ReglaNegocioException("TAPER_SOLO_EN_MESA",
                     "El taper solo se cobra en cuentas de mesa; para llevar ya va incluido");
@@ -88,6 +86,30 @@ public final class Cuenta {
         Pedido pedido = Pedido.nuevo(id, creadoPor, detalles, ahora);
         total = total.sumar(pedido.subtotal());
         return pedido;
+    }
+
+    /**
+     * HU-10: la cuenta puede recibir un pedido nuevo. RN-18: solo cuentas de MESA (para llevar se hace un pedido
+     * aparte); RN-09: no si ya esta pagada. Se llama antes de consultar la carta para fallar rapido.
+     */
+    public void exigirQueAdmitaNuevosPedidos() {
+        if (tipo != TipoCuenta.MESA) {
+            throw new ReglaNegocioException("CUENTA_NO_ES_DE_MESA",
+                    "Solo las cuentas de mesa admiten nuevos pedidos; para llevar registra un pedido nuevo");
+        }
+        exigirAbierta();
+    }
+
+    /** HU-10: nuevo pedido en una cuenta de mesa ya abierta (misma cuenta, el total se acumula). */
+    public Pedido agregarPedido(Long creadoPor, List<DetallePedido> detalles, Instant ahora) {
+        exigirQueAdmitaNuevosPedidos();
+        return registrarPedido(creadoPor, detalles, ahora);
+    }
+
+    private void exigirAbierta() {
+        if (estado != EstadoCuenta.ABIERTA) {
+            throw new ConflictoNegocioException("CUENTA_PAGADA", "La cuenta " + id + " ya esta pagada");
+        }
     }
 
     /**

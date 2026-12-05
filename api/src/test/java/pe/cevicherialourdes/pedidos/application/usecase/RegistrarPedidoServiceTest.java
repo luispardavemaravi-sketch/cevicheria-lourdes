@@ -27,6 +27,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import pe.cevicherialourdes.pedidos.domain.model.ComandaRegistrada;
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.DetallePedido;
+import pe.cevicherialourdes.pedidos.domain.model.EstadoCuenta;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoPedido;
 import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
@@ -39,6 +40,7 @@ import pe.cevicherialourdes.pedidos.domain.port.out.CuentaRepositorio;
 import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorCocina;
 import pe.cevicherialourdes.pedidos.domain.port.out.PedidoRepositorio;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
+import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
 import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
 import pe.cevicherialourdes.shared.domain.model.Dinero;
 
@@ -252,6 +254,76 @@ class RegistrarPedidoServiceTest {
         assertThatThrownBy(() -> servicio.enMesa(5, 2L, lineas))
                 .hasFieldOrPropertyWithValue("codigo", "ACOMPANAMIENTO_NO_PERTENECE");
         verify(cuentas, never()).guardar(any());
+    }
+
+    // ---- HU-10 ------------------------------------------------------------------------------
+
+    private static Cuenta mesa5Abierta(String total) {
+        return Cuenta.reconstituir(20L, TipoCuenta.MESA, new NumeroMesa(5), null, EstadoCuenta.ABIERTA,
+                Dinero.de(total), AHORA, 4L);
+    }
+
+    @Test
+    void agregarACuenta_mismaCuenta_totalAcumulado_yComanda_hu10() {
+        List<LineaSolicitada> lineas = List.of(new LineaSolicitada(1L, null, 1));
+        when(cuentas.buscarPorId(20L)).thenReturn(Optional.of(mesa5Abierta("30.00")));
+        when(catalogo.cotizar(lineas)).thenReturn(List.of(Optional.of(CEVICHE)));
+        persistenciaSimulada();
+
+        PedidoRegistrado r = servicio.agregarACuenta(20L, 2L, lineas);
+
+        assertThat(r.cuenta().getId()).isEqualTo(20L);
+        assertThat(r.cuenta().getTotal()).isEqualTo(Dinero.de("45.00"));
+        assertThat(r.pedido().getCuentaId()).isEqualTo(20L);
+        ArgumentCaptor<Cuenta> guardada = ArgumentCaptor.forClass(Cuenta.class);
+        verify(cuentas).guardar(guardada.capture());
+        assertThat(guardada.getValue().getVersion()).as("regla 11: se guarda con la version leida").isEqualTo(4L);
+        verify(cocina).comandaRegistrada(any());
+        verify(cuentas, never()).existeAbiertaEnMesa(any());
+    }
+
+    @Test
+    void agregarACuenta_soloBebidas_noNotifica_rn17() {
+        List<LineaSolicitada> lineas = List.of(new LineaSolicitada(7L, 3L, 1));
+        when(cuentas.buscarPorId(20L)).thenReturn(Optional.of(mesa5Abierta("30.00")));
+        when(catalogo.cotizar(lineas)).thenReturn(List.of(Optional.of(INCA_KOLA)));
+        persistenciaSimulada();
+
+        assertThat(servicio.agregarACuenta(20L, 2L, lineas).pedido().getEstado()).isEqualTo(EstadoPedido.ENTREGADO);
+        verifyNoInteractions(cocina);
+    }
+
+    @Test
+    void agregarACuenta_inexistente_404() {
+        when(cuentas.buscarPorId(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> servicio.agregarACuenta(99L, 2L, List.of(new LineaSolicitada(1L, null, 1))))
+                .isInstanceOf(RecursoNoEncontradoException.class)
+                .hasFieldOrPropertyWithValue("codigo", "CUENTA_NO_ENCONTRADA");
+        verifyNoInteractions(catalogo, pedidos, cocina);
+    }
+
+    @Test
+    void agregarACuenta_paraLlevar_422_sinConsultarLaCarta_rn18() {
+        when(cuentas.buscarPorId(30L)).thenReturn(Optional.of(Cuenta.reconstituir(30L, TipoCuenta.PARA_LLEVAR, null,
+                "Rosa", EstadoCuenta.ABIERTA, Dinero.de("15"), AHORA, 1L)));
+
+        assertThatThrownBy(() -> servicio.agregarACuenta(30L, 2L, List.of(new LineaSolicitada(1L, null, 1))))
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasFieldOrPropertyWithValue("codigo", "CUENTA_NO_ES_DE_MESA");
+        verifyNoInteractions(catalogo, pedidos, cocina);
+        verify(cuentas, never()).guardar(any());
+    }
+
+    @Test
+    void agregarACuenta_pagada_409_rn09() {
+        when(cuentas.buscarPorId(20L)).thenReturn(Optional.of(Cuenta.reconstituir(20L, TipoCuenta.MESA,
+                new NumeroMesa(5), null, EstadoCuenta.PAGADA, Dinero.de("30"), AHORA, 5L)));
+
+        assertThatThrownBy(() -> servicio.agregarACuenta(20L, 2L, List.of(new LineaSolicitada(1L, null, 1))))
+                .isInstanceOf(ConflictoNegocioException.class)
+                .hasFieldOrPropertyWithValue("codigo", "CUENTA_PAGADA");
+        verifyNoInteractions(catalogo, pedidos, cocina);
     }
 
     @Test

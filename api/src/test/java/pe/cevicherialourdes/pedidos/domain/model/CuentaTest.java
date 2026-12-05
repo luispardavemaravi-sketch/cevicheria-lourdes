@@ -110,6 +110,47 @@ class CuentaTest {
         assertThat(pedido.getCuentaId()).isEqualTo(30L);
     }
 
+    // ---- HU-10: agregar pedidos a una cuenta de mesa abierta -----------------------------
+
+    @Test
+    void agregarPedido_enMesaAbierta_acumulaElTotal_hu10() {
+        Cuenta cuenta = abiertaEnMesa5(Dinero.de("30.00"));
+
+        Pedido segundo = cuenta.agregarPedido(2L, List.of(incaKola(2)), AHORA);
+
+        assertThat(cuenta.getTotal()).isEqualTo(Dinero.de("42.00"));
+        assertThat(segundo.getCuentaId()).isEqualTo(20L);
+    }
+
+    @Test
+    void agregarPedido_aParaLlevar_422_rn18() {
+        Cuenta cuenta = paraLlevarGuardada();
+
+        assertThatThrownBy(() -> cuenta.agregarPedido(2L, List.of(ceviche(1)), AHORA))
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasFieldOrPropertyWithValue("codigo", "CUENTA_NO_ES_DE_MESA");
+        assertThat(cuenta.getTotal()).isEqualTo(Dinero.CERO);
+    }
+
+    @Test
+    void agregarPedido_aParaLlevarPagada_tambienEs422_rn18AntesQueRn09() {
+        Cuenta pagada = Cuenta.reconstituir(30L, TipoCuenta.PARA_LLEVAR, null, "Rosa", EstadoCuenta.PAGADA,
+                Dinero.de("15"), AHORA, 2L);
+
+        assertThatThrownBy(pagada::exigirQueAdmitaNuevosPedidos)
+                .hasFieldOrPropertyWithValue("codigo", "CUENTA_NO_ES_DE_MESA");
+    }
+
+    @Test
+    void agregarPedido_aMesaPagada_409_rn09() {
+        Cuenta pagada = Cuenta.reconstituir(20L, TipoCuenta.MESA, new NumeroMesa(5), null, EstadoCuenta.PAGADA,
+                Dinero.de("15"), AHORA, 3L);
+
+        assertThatThrownBy(() -> pagada.agregarPedido(2L, List.of(ceviche(1)), AHORA))
+                .isInstanceOf(ConflictoNegocioException.class)
+                .hasFieldOrPropertyWithValue("codigo", "CUENTA_PAGADA");
+    }
+
     @Test
     void registrarPedido_enCuentaSinGuardar_esUnErrorDeProgramacion() {
         Cuenta nueva = Cuenta.abrirEnMesa(new NumeroMesa(5), AHORA);

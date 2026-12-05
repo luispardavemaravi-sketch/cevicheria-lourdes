@@ -5,7 +5,10 @@ import java.util.List;
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
 
-/** HU-07: pedido de mesa (abre la cuenta si la mesa esta libre). HU-08: pedido para llevar. */
+/**
+ * HU-07: pedido de mesa (abre la cuenta si la mesa esta libre). HU-08: pedido para llevar.
+ * HU-10: pedido nuevo en una cuenta de mesa abierta.
+ */
 public interface RegistrarPedidoUseCase {
 
     /**
@@ -33,4 +36,10 @@ public interface RegistrarPedidoUseCase {
 
     /** Abre una cuenta PARA_LLEVAR pendiente de pago; el pedido no va a cocina hasta pagarse (RN-03). */
     PedidoRegistrado paraLlevar(String cliente, Long creadoPor, List<LineaSolicitada> lineas);
+
+    /**
+     * 404 CUENTA_NO_ENCONTRADA; 422 CUENTA_NO_ES_DE_MESA (RN-18); 409 CUENTA_PAGADA (RN-09);
+     * 409 CONFLICTO_CONCURRENTE si la cuenta cambio mientras tanto (regla 11).
+     */
+    PedidoRegistrado agregarACuenta(Long cuentaId, Long creadoPor, List<LineaSolicitada> lineas);
 }

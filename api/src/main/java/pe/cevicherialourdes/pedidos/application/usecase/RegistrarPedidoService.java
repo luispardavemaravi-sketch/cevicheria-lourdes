@@ -23,6 +23,7 @@ import pe.cevicherialourdes.pedidos.domain.port.out.CuentaRepositorio;
 import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorCocina;
 import pe.cevicherialourdes.pedidos.domain.port.out.PedidoRepositorio;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
+import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
 import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
 
 @Service
@@ -73,9 +74,31 @@ public class RegistrarPedidoService implements RegistrarPedidoUseCase {
         return registrar(nueva, creadoPor, detalles(lineas), ahora);
     }
 
+    /**
+     * HU-10. La cuenta se valida (existe, es de mesa, esta abierta) antes de consultar la carta. Al guardar,
+     * la version de la cuenta protege contra un cobro o pedido simultaneo (regla 11).
+     */
+    @Override
+    @Transactional
+    public PedidoRegistrado agregarACuenta(Long cuentaId, Long creadoPor, List<LineaSolicitada> lineas) {
+        Cuenta cuenta = cuentas.buscarPorId(cuentaId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("CUENTA_NO_ENCONTRADA",
+                        "La cuenta " + cuentaId + " no existe"));
+        cuenta.exigirQueAdmitaNuevosPedidos();
+        List<DetallePedido> detalles = detalles(lineas);
+        Instant ahora = clock.instant();
+
+        Pedido pedido = cuenta.agregarPedido(creadoPor, detalles, ahora);
+        return guardarYNotificar(cuenta, pedido, detalles.size());
+    }
+
     private PedidoRegistrado registrar(Cuenta nueva, Long creadoPor, List<DetallePedido> detalles, Instant ahora) {
         Cuenta cuenta = cuentas.guardar(nueva);
         Pedido pedido = cuenta.registrarPedido(creadoPor, detalles, ahora);
+        return guardarYNotificar(cuenta, pedido, detalles.size());
+    }
+
+    private PedidoRegistrado guardarYNotificar(Cuenta cuenta, Pedido pedido, int items) {
         Cuenta actualizada = cuentas.guardar(cuenta);
         Pedido guardado = pedidos.guardar(pedido);
 
@@ -84,7 +107,7 @@ public class RegistrarPedidoService implements RegistrarPedidoUseCase {
         }
         // Sin el nombre del cliente: es un dato personal (regla 12).
         log.info("Pedido {} registrado: cuenta {} {} ({} items, {})", guardado.getId(), actualizada.getId(),
-                actualizada.getTipo(), detalles.size(), guardado.getEstado());
+                actualizada.getTipo(), items, guardado.getEstado());
         return new PedidoRegistrado(actualizada, guardado);
     }
 

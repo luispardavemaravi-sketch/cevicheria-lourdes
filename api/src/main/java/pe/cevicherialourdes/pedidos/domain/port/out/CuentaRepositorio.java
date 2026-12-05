@@ -1,11 +1,15 @@
 package pe.cevicherialourdes.pedidos.domain.port.out;
 
+import java.util.Optional;
+
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
 
 public interface CuentaRepositorio {
 
     boolean existeAbiertaEnMesa(NumeroMesa mesa);
+
+    Optional<Cuenta> buscarPorId(Long id);
 
     /**
      * Guarda y sincroniza con la base en el acto. Si otra cuenta abierta gano la mesa en paralelo, el indice

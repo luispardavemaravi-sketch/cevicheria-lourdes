@@ -1,0 +1,124 @@
+package pe.cevicherialourdes.avisos.infrastructure.adapter.in.web;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static pe.cevicherialourdes.support.ComoUsuario.admin;
+import static pe.cevicherialourdes.support.ComoUsuario.cocina;
+import static pe.cevicherialourdes.support.ComoUsuario.mozo;
+
+import java.time.Instant;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+import pe.cevicherialourdes.avisos.domain.model.AvisoInsumo;
+import pe.cevicherialourdes.avisos.domain.model.EstadoAviso;
+import pe.cevicherialourdes.avisos.domain.model.Prioridad;
+import pe.cevicherialourdes.avisos.domain.port.in.EnviarAvisoUseCase;
+import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
+import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
+import pe.cevicherialourdes.support.ConfigWebPrueba;
+
+@WebMvcTest(controllers = AvisoController.class)
+@Import(ConfigWebPrueba.class)
+class AvisoControllerTest {
+
+    private static final String URL = "/api/v1/avisos";
+    private static final String CUERPO = "{\"insumoId\":4,\"prioridad\":\"URGENTE\"}";
+
+    @Autowired MockMvc mvc;
+    @MockitoBean EnviarAvisoUseCase enviar;
+
+    private ResultActions enviar(RequestPostProcessor usuario, String cuerpo) throws Exception {
+        var peticion = post(URL).contentType(MediaType.APPLICATION_JSON).content(cuerpo);
+        return mvc.perform(usuario == null ? peticion : peticion.with(usuario));
+    }
+
+    private static AvisoInsumo creado() {
+        return AvisoInsumo.reconstituir(70L, 4L, "Cebolla", 2L, Prioridad.URGENTE, EstadoAviso.PENDIENTE,
+                Instant.parse("2026-12-06T15:30:00Z"), null, null);
+    }
+
+    @Test
+    void comoMozo_201() throws Exception {
+        when(enviar.enviar(4L, 2L, Prioridad.URGENTE)).thenReturn(creado());
+
+        enviar(mozo(), CUERPO)
+           .andExpect(status().isCreated())
+           .andExpect(jsonPath("$.id").value(70))
+           .andExpect(jsonPath("$.insumo").value("Cebolla"))
+           .andExpect(jsonPath("$.prioridad").value("URGENTE"))
+           .andExpect(jsonPath("$.estado").value("PENDIENTE"))
+           .andExpect(jsonPath("$.listoEn").doesNotExist());
+        verify(enviar).enviar(4L, 2L, Prioridad.URGENTE);
+    }
+
+    @Test
+    void comoAdmin_201_rn16() throws Exception {
+        when(enviar.enviar(any(), any(), any())).thenReturn(creado());
+
+        enviar(admin(), CUERPO).andExpect(status().isCreated());
+    }
+
+    @Test
+    void sinPrioridad_400() throws Exception {
+        enviar(mozo(), "{\"insumoId\":4}")
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.fields[?(@.campo == 'prioridad')]").exists());
+        verifyNoInteractions(enviar);
+    }
+
+    @Test
+    void prioridadDesconocida_400() throws Exception {
+        enviar(mozo(), "{\"insumoId\":4,\"prioridad\":\"YA\"}")
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.code").value("CUERPO_INVALIDO"));
+        verifyNoInteractions(enviar);
+    }
+
+    @Test
+    void sinToken_401() throws Exception {
+        enviar(null, CUERPO).andExpect(status().isUnauthorized());
+        verifyNoInteractions(enviar);
+    }
+
+    @Test
+    void comoCocina_403() throws Exception {
+        enviar(cocina(), CUERPO)
+           .andExpect(status().isForbidden())
+           .andExpect(jsonPath("$.code").value("ACCESO_DENEGADO"));
+        verifyNoInteractions(enviar);
+    }
+
+    @Test
+    void yaPendiente_409() throws Exception {
+        when(enviar.enviar(any(), any(), any()))
+                .thenThrow(new ConflictoNegocioException("AVISO_YA_PENDIENTE", "Ya hay uno"));
+
+        enviar(mozo(), CUERPO)
+           .andExpect(status().isConflict())
+           .andExpect(jsonPath("$.code").value("AVISO_YA_PENDIENTE"));
+    }
+
+    @Test
+    void insumoInexistente_422_no404() throws Exception {
+        when(enviar.enviar(any(), any(), any()))
+                .thenThrow(new ReglaNegocioException("INSUMO_NO_ENCONTRADO", "No existe"));
+
+        enviar(mozo(), CUERPO)
+           .andExpect(status().isUnprocessableEntity())
+           .andExpect(jsonPath("$.code").value("INSUMO_NO_ENCONTRADO"));
+    }
+}

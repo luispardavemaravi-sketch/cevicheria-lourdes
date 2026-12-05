@@ -91,6 +91,17 @@ public abstract class IntegracionBase {
         jdbc.update("DELETE FROM cuenta WHERE cliente_nombre = ?", cliente);
     }
 
+    /** Insumo propio de la prueba (nombre unico), para no chocar con RN-15 en los de la semilla. */
+    protected long crearInsumo(String nombre, boolean activo) {
+        return jdbc.queryForObject("INSERT INTO insumo (nombre, orden, activo) VALUES (?, 99, ?) RETURNING id",
+                Long.class, nombre, activo);
+    }
+
+    protected void borrarInsumo(long insumoId) {
+        jdbc.update("DELETE FROM aviso_insumo WHERE insumo_id = ?", insumoId);
+        jdbc.update("DELETE FROM insumo WHERE id = ?", insumoId);
+    }
+
     /** Id de un producto de la carta inicial (V2). */
     protected long productoId(String nombre) {
         return jdbc.queryForObject("SELECT id FROM producto WHERE nombre = ?", Long.class, nombre);

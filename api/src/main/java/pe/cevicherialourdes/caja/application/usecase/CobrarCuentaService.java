@@ -48,7 +48,8 @@ public class CobrarCuentaService implements CobrarCuentaUseCase {
                                   Long cobradoPor) {
         Instant ahora = clock.instant();
         LocalDate hoy = LocalDate.now(clock);
-        Caja caja = cajas.buscarPorFecha(hoy).filter(Caja::estaAbierta)
+        // Bloqueo compartido: un cierre simultaneo espera a este cobro (o este cobro ve la caja ya cerrada).
+        Caja caja = cajas.buscarPorFechaParaCobrar(hoy).filter(Caja::estaAbierta)
                 .orElseThrow(() -> new ConflictoNegocioException("CAJA_NO_ABIERTA",
                         "No hay caja abierta hoy (" + hoy + "): abre la caja antes de cobrar (RN-11)"));
         CuentaPorCobrar cuenta = cuentas.buscar(cuentaId);

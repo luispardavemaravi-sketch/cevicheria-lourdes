@@ -28,6 +28,24 @@ public class CajaPersistenceAdapter implements CajaRepositorio {
     }
 
     @Override
+    public Optional<Caja> buscarPorFechaParaCobrar(LocalDate fecha) {
+        return jpa.buscarPorFechaCompartida(fecha).map(CajaEntity::aDominio);
+    }
+
+    @Override
+    public Optional<Caja> buscarParaCerrar(Long id) {
+        return jpa.buscarPorIdExclusiva(id).map(CajaEntity::aDominio);
+    }
+
+    @Override
+    public Caja guardarCierre(Caja caja) {
+        CajaEntity entidad = jpa.findById(caja.getId())
+                .orElseThrow(() -> new IllegalStateException("La caja " + caja.getId() + " ya no existe"));
+        entidad.registrarCierre(caja);
+        return jpa.saveAndFlush(entidad).aDominio();
+    }
+
+    @Override
     public Caja guardarNueva(Caja caja) {
         try {
             return jpa.saveAndFlush(CajaEntity.nueva(caja)).aDominio();

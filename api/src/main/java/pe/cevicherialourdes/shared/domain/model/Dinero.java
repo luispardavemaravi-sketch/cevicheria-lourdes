@@ -42,6 +42,14 @@ public record Dinero(BigDecimal monto) implements Comparable<Dinero> {
         return monto.signum() > 0;
     }
 
+    public boolean esCero() {
+        return monto.signum() == 0;
+    }
+
+    public boolean esNegativo() {
+        return monto.signum() < 0;
+    }
+
     public boolean esMayorOIgualQue(Dinero otro) {
         return compareTo(otro) >= 0;
     }

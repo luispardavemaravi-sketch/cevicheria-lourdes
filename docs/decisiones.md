@@ -113,3 +113,15 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
   - No se agregaron columnas de fecha porque ya existen desde V1 y salen del `Clock`: `caja.abierta_en`, `caja.cerrada_en` y `pago.registrado_en` (= cobrado en).
   - CHECKs `NOT VALID` (no revisan filas previas a V9, que no tienen de quién tomar el usuario): `abierta_por` obligatorio; `cerrada_por` obligatorio si y solo si la caja está CERRADA (lo llenará HU-21); `cobrado_por` obligatorio.
   - Las respuestas de apertura y cobro exponen `abiertaPor`/`cobradoPor` (id).
+- [HU-21] `POST /cajas/{id}/cierre` (ADMIN) responde **200** con el arqueo, porque cierra una caja que ya existe y no crea un recurso. Cuerpo: `{efectivoContado, observacion?}`. El usuario que cierra (`cerrada_por`, V9) sale del JWT. No lleva Idempotency-Key: un segundo cierre responde 409 `CAJA_YA_CERRADA` y no cambia nada. Se cierra por id, así que una caja de un día anterior que quedó abierta también se puede cerrar. No hace falta migración: se usan `efectivo_contado`, `diferencia`, `observacion` y `cerrada_en` de V1, más `cerrada_por` de V9.
+- [HU-21] Arqueo, todo con `Dinero` (BigDecimal escala 2, HALF_UP):
+  - Ventas por método = suma de `pago.monto` de esa caja (EFECTIVO y YAPE siempre aparecen, en 0.00 si no hubo cobros).
+  - Efectivo esperado = sencillo inicial + cobros en EFECTIVO. Se suma el **monto** y no lo recibido, porque el vuelto ya salió de la caja.
+  - Diferencia = contado − esperado (negativa = falta).
+  - Si la diferencia ≠ 0 y la observación falta o está en blanco → 422 `OBSERVACION_REQUERIDA`. La observación se recorta (máx. 200, el largo de V1).
+- [HU-21] RN-11 "no se cierra con cuentas abiertas": cuenta **todas** las cuentas ABIERTAS, de mesa o para llevar y de cualquier día → 409 `CUENTAS_ABIERTAS` con la cantidad. `caja` consulta a `pedidos` por `LiquidarCuentaUseCase.contarAbiertas()`. **Pendiente de decisión del negocio:** un PARA_LLEVAR que el cliente nunca pagó bloquea el cierre, y hoy no hay forma de anular una cuenta entera (HU-12 anula ítems).
+- [HU-21] Carrera cobro/cierre con bloqueo pesimista de la fila de la caja:
+  - El cobro la lee con `FOR SHARE`; el cierre, con `FOR UPDATE`. Varios cobros no se esperan entre sí, pero el cierre espera a los cobros en curso, y esos pagos entran a sus ventas.
+  - Un cobro que llega durante el cierre espera y ve la caja CERRADA → 409 `CAJA_NO_ABIERTA`.
+  - La IT `cobroYCierreALaVez_ningunPagoQuedaFueraDelArqueo` lo prueba en 5 rondas.
+  - Abrir una cuenta nueva (pedido) no se bloquea durante el cierre: se cobra con la caja del día siguiente.

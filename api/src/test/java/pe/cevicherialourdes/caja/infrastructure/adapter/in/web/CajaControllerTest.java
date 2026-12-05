@@ -42,6 +42,7 @@ class CajaControllerTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean AbrirCajaUseCase abrir;
+    @MockitoBean pe.cevicherialourdes.caja.domain.port.in.CerrarCajaUseCase cerrar;
 
     private ResultActions enviar(RequestPostProcessor usuario, String cuerpo) throws Exception {
         var peticion = post(URL).contentType(MediaType.APPLICATION_JSON).content(cuerpo);

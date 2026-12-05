@@ -28,4 +28,9 @@ class CuentasPorCobrarAdapter implements CuentasPorCobrar {
     public void marcarPagada(CuentaPorCobrar cuenta, Instant ahora) {
         liquidar.marcarPagada(cuenta.id(), cuenta.version(), ahora);
     }
+
+    @Override
+    public long contarAbiertas() {
+        return liquidar.contarAbiertas();
+    }
 }

@@ -48,7 +48,7 @@ class CobrarCuentaServiceTest {
     }
 
     private void cajaHoy(EstadoCaja estado) {
-        when(cajas.buscarPorFecha(HOY)).thenReturn(Optional.of(Caja.reconstituir(7L, HOY, Dinero.de("50"), estado,
+        when(cajas.buscarPorFechaParaCobrar(HOY)).thenReturn(Optional.of(Caja.reconstituir(7L, HOY, Dinero.de("50"), estado,
                 1L, AHORA.minusSeconds(3600), estado == EstadoCaja.CERRADA ? 1L : null, estado == EstadoCaja.CERRADA ? AHORA : null)));
     }
 
@@ -75,7 +75,7 @@ class CobrarCuentaServiceTest {
 
     @Test
     void sinCajaHoy_409_sinTocarLaCuenta_rn11() {
-        when(cajas.buscarPorFecha(HOY)).thenReturn(Optional.empty());
+        when(cajas.buscarPorFechaParaCobrar(HOY)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> servicio().cobrar(20L, MetodoPago.YAPE, null, null, 1L))
                 .isInstanceOf(ConflictoNegocioException.class)

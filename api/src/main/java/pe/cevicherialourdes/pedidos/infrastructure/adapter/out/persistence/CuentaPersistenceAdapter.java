@@ -9,6 +9,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
+import pe.cevicherialourdes.pedidos.domain.model.EstadoCuenta;
 import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
 import pe.cevicherialourdes.pedidos.domain.port.out.CuentaRepositorio;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
@@ -28,6 +29,11 @@ class CuentaPersistenceAdapter implements CuentaRepositorio {
     @Override
     public boolean existeAbiertaEnMesa(NumeroMesa mesa) {
         return jpa.existeAbiertaEnMesa((short) mesa.valor());
+    }
+
+    @Override
+    public long contarAbiertas() {
+        return jpa.countByEstado(EstadoCuenta.ABIERTA);
     }
 
     @Override

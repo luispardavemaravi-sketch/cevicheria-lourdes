@@ -14,17 +14,23 @@ import pe.cevicherialourdes.shared.domain.model.Dinero;
  */
 public final class Caja {
 
+    public static final int OBSERVACION_MAX = 200;
+
     private final Long id;
     private final LocalDate fecha;
     private final Dinero montoInicial;
-    private final EstadoCaja estado;
+    private EstadoCaja estado;
     private final Long abiertaPor;
     private final Instant abiertaEn;
-    private final Long cerradaPor;
-    private final Instant cerradaEn;
+    private Long cerradaPor;
+    private Instant cerradaEn;
+    private Dinero efectivoContado;
+    private Dinero diferencia;
+    private String observacion;
 
     private Caja(Long id, LocalDate fecha, Dinero montoInicial, EstadoCaja estado, Long abiertaPor,
-                 Instant abiertaEn, Long cerradaPor, Instant cerradaEn) {
+                 Instant abiertaEn, Long cerradaPor, Instant cerradaEn, Dinero efectivoContado, Dinero diferencia,
+                 String observacion) {
         this.id = id;
         this.fecha = Objects.requireNonNull(fecha, "fecha");
         this.montoInicial = Objects.requireNonNull(montoInicial, "montoInicial");
@@ -33,6 +39,9 @@ public final class Caja {
         this.abiertaEn = Objects.requireNonNull(abiertaEn, "abiertaEn");
         this.cerradaPor = cerradaPor;
         this.cerradaEn = cerradaEn;
+        this.efectivoContado = efectivoContado;
+        this.diferencia = diferencia;
+        this.observacion = observacion;
     }
 
     /**
@@ -48,14 +57,82 @@ public final class Caja {
         if (montoInicial.compareTo(Dinero.CERO) < 0) {
             throw new ReglaNegocioException("MONTO_INICIAL_INVALIDO", "El sencillo inicial no puede ser negativo");
         }
-        return new Caja(null, fecha, montoInicial, EstadoCaja.ABIERTA, abiertaPor, ahora, null, null);
+        return new Caja(null, fecha, montoInicial, EstadoCaja.ABIERTA, abiertaPor, ahora, null, null, null, null,
+                null);
     }
 
     /** @param abiertaPor null solo en cajas anteriores a V9; @param cerradaPor null mientras esta abierta */
     public static Caja reconstituir(Long id, LocalDate fecha, Dinero montoInicial, EstadoCaja estado,
                                     Long abiertaPor, Instant abiertaEn, Long cerradaPor, Instant cerradaEn) {
+        return reconstituir(id, fecha, montoInicial, estado, abiertaPor, abiertaEn, cerradaPor, cerradaEn, null,
+                null, null);
+    }
+
+    /** Con el arqueo (HU-21); los tres ultimos son null mientras esta abierta. */
+    public static Caja reconstituir(Long id, LocalDate fecha, Dinero montoInicial, EstadoCaja estado,
+                                    Long abiertaPor, Instant abiertaEn, Long cerradaPor, Instant cerradaEn,
+                                    Dinero efectivoContado, Dinero diferencia, String observacion) {
         return new Caja(Objects.requireNonNull(id, "id"), fecha, montoInicial, estado, abiertaPor, abiertaEn,
-                cerradaPor, cerradaEn);
+                cerradaPor, cerradaEn, efectivoContado, diferencia, observacion);
+    }
+
+    /** Efectivo que deberia haber: sencillo inicial + cobros en efectivo (el monto, no lo recibido: el vuelto sale). */
+    public Dinero efectivoEsperado(VentasPorMetodo ventas) {
+        return montoInicial.sumar(ventas.de(MetodoPago.EFECTIVO));
+    }
+
+    /**
+     * HU-21: arqueo y cierre. Diferencia = contado - esperado (negativa = falta, positiva = sobra).
+     *
+     * @param ventas          cobros de esta caja por metodo
+     * @param cuentasAbiertas cuentas sin pagar; con alguna no se cierra (RN-11)
+     * @param observacion     obligatoria si la diferencia no es cero
+     * @param cerradaPor      usuario autenticado (del JWT, nunca del cuerpo)
+     * @throws ConflictoNegocioException 409 CAJA_YA_CERRADA (RN-11: no se reabre ni se cierra dos veces),
+     *                                   409 CUENTAS_ABIERTAS
+     * @throws ReglaNegocioException     422 EFECTIVO_CONTADO_INVALIDO, OBSERVACION_REQUERIDA, OBSERVACION_INVALIDA
+     */
+    public void cerrar(VentasPorMetodo ventas, long cuentasAbiertas, Dinero efectivoContado, String observacion,
+                       Long cerradaPor, Instant ahora) {
+        Objects.requireNonNull(ventas, "ventas");
+        Objects.requireNonNull(cerradaPor, "cerradaPor");
+        Objects.requireNonNull(ahora, "ahora");
+        if (!estaAbierta()) {
+            throw new ConflictoNegocioException("CAJA_YA_CERRADA",
+                    "La caja del " + fecha + " ya se cerro y no se reabre (RN-11)");
+        }
+        if (cuentasAbiertas > 0) {
+            throw new ConflictoNegocioException("CUENTAS_ABIERTAS", "Hay " + cuentasAbiertas
+                    + " cuenta(s) sin cobrar: cobralas antes de cerrar la caja (RN-11)");
+        }
+        if (efectivoContado == null || efectivoContado.esNegativo()) {
+            throw new ReglaNegocioException("EFECTIVO_CONTADO_INVALIDO",
+                    "El efectivo contado es obligatorio y no puede ser negativo");
+        }
+        Dinero calculada = efectivoContado.restar(efectivoEsperado(ventas));
+        String nota = normalizar(observacion);
+        if (!calculada.esCero() && nota == null) {
+            throw new ReglaNegocioException("OBSERVACION_REQUERIDA", "Hay una diferencia de " + calculada
+                    + " entre lo contado y lo esperado: explica el motivo en la observacion");
+        }
+        this.estado = EstadoCaja.CERRADA;
+        this.efectivoContado = efectivoContado;
+        this.diferencia = calculada;
+        this.observacion = nota;
+        this.cerradaPor = cerradaPor;
+        this.cerradaEn = ahora;
+    }
+
+    private static String normalizar(String observacion) {
+        if (observacion == null || observacion.isBlank()) {
+            return null;
+        }
+        String limpia = observacion.strip().replaceAll("\\s+", " ");
+        if (limpia.length() > OBSERVACION_MAX) {
+            throw new ReglaNegocioException("OBSERVACION_INVALIDA",
+                    "La observacion admite como maximo " + OBSERVACION_MAX + " caracteres");
+        }
+        return limpia;
     }
 
     /**
@@ -107,5 +184,20 @@ public final class Caja {
     /** null mientras esta abierta. */
     public Instant getCerradaEn() {
         return cerradaEn;
+    }
+
+    /** null mientras esta abierta. */
+    public Dinero getEfectivoContado() {
+        return efectivoContado;
+    }
+
+    /** Contado - esperado; null mientras esta abierta. */
+    public Dinero getDiferencia() {
+        return diferencia;
+    }
+
+    /** null si no hay. */
+    public String getObservacion() {
+        return observacion;
     }
 }

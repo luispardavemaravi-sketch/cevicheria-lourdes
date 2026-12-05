@@ -74,12 +74,22 @@ public abstract class IntegracionBase {
                 DELETE FROM detalle_pedido WHERE pedido_id IN
                   (SELECT p.id FROM pedido p JOIN cuenta c ON c.id = p.cuenta_id WHERE c.mesa_numero = ?)""", mesa);
         jdbc.update("DELETE FROM pedido WHERE cuenta_id IN (SELECT id FROM cuenta WHERE mesa_numero = ?)", mesa);
+        jdbc.update("DELETE FROM pago WHERE cuenta_id IN (SELECT id FROM cuenta WHERE mesa_numero = ?)", mesa);
         jdbc.update("DELETE FROM cuenta WHERE mesa_numero = ?", mesa);
     }
 
     /** RN-14: el dia operativo de hoy en Lima. */
     protected static java.time.LocalDate hoyEnLima() {
         return java.time.LocalDate.now(java.time.ZoneId.of("America/Lima"));
+    }
+
+    /** RN-11: deja abierta la caja de hoy (la crea o la reabre directo en la base) para poder cobrar. */
+    protected long abrirCajaDeHoy() {
+        return jdbc.queryForObject("""
+                INSERT INTO caja (fecha, monto_inicial, estado, abierta_en) VALUES (?, 0, 'ABIERTA', now())
+                ON CONFLICT (fecha) DO UPDATE SET estado = 'ABIERTA', cerrada_en = NULL, efectivo_contado = NULL,
+                  diferencia = NULL, observacion = NULL
+                RETURNING id""", Long.class, hoyEnLima());
     }
 
     /** Borra la caja de hoy (y sus pagos) para que una prueba pueda abrirla. */
@@ -99,6 +109,7 @@ public abstract class IntegracionBase {
                   (SELECT p.id FROM pedido p JOIN cuenta c ON c.id = p.cuenta_id WHERE c.cliente_nombre = ?)""",
                 cliente);
         jdbc.update("DELETE FROM pedido WHERE cuenta_id IN (SELECT id FROM cuenta WHERE cliente_nombre = ?)", cliente);
+        jdbc.update("DELETE FROM pago WHERE cuenta_id IN (SELECT id FROM cuenta WHERE cliente_nombre = ?)", cliente);
         jdbc.update("DELETE FROM cuenta WHERE cliente_nombre = ?", cliente);
     }
 

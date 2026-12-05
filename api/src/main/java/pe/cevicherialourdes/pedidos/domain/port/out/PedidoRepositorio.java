@@ -1,5 +1,6 @@
 package pe.cevicherialourdes.pedidos.domain.port.out;
 
+import java.util.List;
 import java.util.Optional;
 
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
@@ -19,4 +20,7 @@ public interface PedidoRepositorio {
      * @return el pedido con la version nueva
      */
     Pedido actualizarEstado(Pedido pedido);
+
+    /** HU-19 (RN-03): los pedidos PENDIENTE de la cuenta, en orden de creacion. */
+    List<Pedido> pendientesDeCuenta(Long cuentaId);
 }

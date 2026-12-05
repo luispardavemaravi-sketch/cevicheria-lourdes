@@ -143,6 +143,19 @@ class DocumentacionOpenApiIT extends IntegracionBase {
     }
 
     @Test
+    void cobro_documentaRolYErrores_hu19() throws Exception {
+        JsonNode doc = documento();
+        String ruta = "/api/v1/cuentas/{id}/pagos";
+        assertThat(doc.path("paths").path(ruta).path("post").path("description").asText()).startsWith("Rol: ADMIN");
+        for (String codigo : new String[] {"400", "401", "403", "404", "409", "422"}) {
+            assertThat(refProblem(respuesta(doc, ruta, "post", codigo))).as("POST %s %s", ruta, codigo)
+                    .isEqualTo(REF_PROBLEM);
+        }
+        assertThat(respuesta(doc, ruta, "post", "409").path("description").asText()).contains("CAJA_NO_ABIERTA")
+                .contains("SOLICITUD_EN_PROCESO");
+    }
+
+    @Test
     void aperturaDeCaja_documentaRolYErrores_hu18() throws Exception {
         JsonNode doc = documento();
         String ruta = "/api/v1/cajas/apertura";
@@ -157,7 +170,7 @@ class DocumentacionOpenApiIT extends IntegracionBase {
     void idempotencyKey_obligatoriaEnLosPostQueCreanPedidos_issue14() throws Exception {
         JsonNode doc = documento();
         for (String ruta : new String[] {"/api/v1/pedidos/mesa", "/api/v1/pedidos/para-llevar",
-                "/api/v1/cuentas/{id}/pedidos"}) {
+                "/api/v1/cuentas/{id}/pedidos", "/api/v1/cuentas/{id}/pagos"}) {
             JsonNode post = doc.path("paths").path(ruta).path("post");
             JsonNode header = null;
             for (JsonNode p : post.path("parameters")) {

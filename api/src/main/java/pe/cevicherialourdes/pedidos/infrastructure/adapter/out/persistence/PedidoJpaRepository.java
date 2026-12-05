@@ -3,4 +3,9 @@ package pe.cevicherialourdes.pedidos.infrastructure.adapter.out.persistence;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 interface PedidoJpaRepository extends JpaRepository<PedidoEntity, Long> {
+
+    @org.springframework.data.jpa.repository.Query(value = """
+            SELECT id FROM pedido WHERE cuenta_id = :cuentaId AND estado = 'PENDIENTE'
+            ORDER BY creado_en, id""", nativeQuery = true)
+    java.util.List<Long> idsPendientesDeCuenta(Long cuentaId);
 }

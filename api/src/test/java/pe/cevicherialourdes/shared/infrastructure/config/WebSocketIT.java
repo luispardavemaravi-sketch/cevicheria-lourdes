@@ -13,7 +13,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -289,6 +288,35 @@ class WebSocketIT extends IntegracionBase {
         sinRespuesta(500);
     }
 
+    /** HU-19: cobrar una mesa la libera y se anuncia en /topic/mesas al mozo, despues del commit. */
+    @Test
+    void cobrarMesa_publicaMesaLiberada_hu19() throws Exception {
+        liberarMesa(5);
+        abrirCajaDeHoy();
+        var pedido = llamar(HttpMethod.POST, "/api/v1/pedidos/mesa", tokenDe("MOZO"), Map.of("mesa", 5,
+                "items", List.of(Map.of("productoId", productoId("Ceviche de pescado"), "cantidad", 1))), Map.class);
+        Number cuentaId = (Number) pedido.getBody().get("cuentaId");
+        abrir(null);
+        connect(tokenDe("MOZO"));
+        assertThat(siguiente()).startsWith("CONNECTED");
+        subscribe("/topic/mesas");
+        sinRespuesta(500);
+
+        var corto = llamar(HttpMethod.POST, "/api/v1/cuentas/" + cuentaId + "/pagos", tokenAdmin(),
+                Map.of("metodo", "EFECTIVO", "recibido", 10), Map.class);
+        assertThat(corto.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        sinRespuesta(1000);
+
+        var pago = llamar(HttpMethod.POST, "/api/v1/cuentas/" + cuentaId + "/pagos", tokenAdmin(),
+                Map.of("metodo", "YAPE"), Map.class);
+        assertThat(pago.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        assertThat(siguiente()).startsWith("MESSAGE").contains("destination:/topic/mesas")
+                .contains("\"tipo\":\"MESA_LIBERADA\"").contains("\"mesa\":5")
+                .contains("\"cuentaId\":" + cuentaId);
+        liberarMesa(5);
+    }
+
     @SuppressWarnings("rawtypes")
     private Map pedirParaLlevar(String cliente) {
         var r = llamar(HttpMethod.POST, "/api/v1/pedidos/para-llevar", tokenDe("MOZO"), Map.of("cliente", cliente,
@@ -308,14 +336,11 @@ class WebSocketIT extends IntegracionBase {
         borrarCuentasDeCliente(cliente);
     }
 
-    /**
-     * Brecha conocida de RN-03 (docs/decisiones.md): hoy el pedido para llevar queda PENDIENTE y nunca se
-     * publica. Al pagar la cuenta (HU-19) debe publicarse en /topic/cocina. Activar esta prueba en HU-19.
-     */
+    /** RN-03 (brecha de HU-08 cerrada en HU-19): al pagar la cuenta para llevar, el pedido llega a cocina. */
     @Test
-    @Disabled("Brecha conocida RN-03: la comanda de un PARA_LLEVAR se publica al pagar; se cierra en HU-19 (Sprint 4)")
     void pedidoParaLlevar_alPagarse_llegaACocina_rn03() throws Exception {
         String cliente = unico("Rosa");
+        abrirCajaDeHoy();
         cocinaEscuchando();
         Number cuentaId = (Number) pedirParaLlevar(cliente).get("cuentaId");
 

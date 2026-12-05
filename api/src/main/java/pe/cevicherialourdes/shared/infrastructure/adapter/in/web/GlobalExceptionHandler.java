@@ -110,6 +110,12 @@ public class GlobalExceptionHandler {
         return responder(HttpStatus.BAD_REQUEST, "VALIDACION_FALLIDA", "Hay campos con datos invalidos", campos);
     }
 
+    /** Errores de protocolo que detecta un filtro, p. ej. Idempotency-Key ausente o invalida (issue #14). */
+    @ExceptionHandler(SolicitudInvalidaException.class)
+    ResponseEntity<ProblemDetail> solicitudInvalida(SolicitudInvalidaException ex) {
+        return responder(ex.getStatus(), ex.getCodigo(), ex.getMessage(), List.of());
+    }
+
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<ProblemDetail> cuerpoIlegible(HttpMessageNotReadableException ex) {
         return responder(HttpStatus.BAD_REQUEST, "CUERPO_INVALIDO",

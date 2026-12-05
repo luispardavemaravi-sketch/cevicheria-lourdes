@@ -68,9 +68,15 @@ public class OpenApiConfig {
     }
 
     private static void usarProblemDetail(ApiResponse respuesta) {
+        comoProblemDetail(respuesta);
+    }
+
+    /** Pone el esquema {@value #ESQUEMA_ERROR} como contenido de una respuesta de error. */
+    public static ApiResponse comoProblemDetail(ApiResponse respuesta) {
         Schema<?> referencia = new Schema<>().$ref("#/components/schemas/" + ESQUEMA_ERROR);
         respuesta.setContent(new Content().addMediaType(MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 new io.swagger.v3.oas.models.media.MediaType().schema(referencia)));
+        return respuesta;
     }
 
     /** RFC 7807 + las propiedades que agrega la API: code, timestamp y fields (solo en 400 por validacion). */

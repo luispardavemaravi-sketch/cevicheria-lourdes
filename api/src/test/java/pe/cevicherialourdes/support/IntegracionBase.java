@@ -118,11 +118,22 @@ public abstract class IntegracionBase {
                 WHERE p.nombre = ? AND pr.nombre = ?""", Long.class, producto, presentacion);
     }
 
+    /** Todo POST lleva un Idempotency-Key nuevo, como lo hara el frontend (issue #14). */
     protected <T> ResponseEntity<T> llamar(HttpMethod metodo, String url, String token, Object cuerpo,
                                            Class<T> tipo) {
+        return llamar(metodo, url, token, cuerpo, tipo,
+                HttpMethod.POST.equals(metodo) ? java.util.UUID.randomUUID().toString() : null);
+    }
+
+    /** @param idempotencyKey null = sin el header */
+    protected <T> ResponseEntity<T> llamar(HttpMethod metodo, String url, String token, Object cuerpo,
+                                           Class<T> tipo, String idempotencyKey) {
         HttpHeaders headers = new HttpHeaders();
         if (token != null) {
             headers.setBearerAuth(token);
+        }
+        if (idempotencyKey != null) {
+            headers.set("Idempotency-Key", idempotencyKey);
         }
         return http.exchange(url, metodo, new HttpEntity<>(cuerpo, headers), tipo);
     }

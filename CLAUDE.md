@@ -43,12 +43,12 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 5. Inyección por constructor. Prohibido `@Autowired` en campo.
 6. Dinero: value object `Dinero` sobre `BigDecimal` escala 2, `RoundingMode.HALF_UP`. Nunca `double`/`float`. Totales siempre calculados en backend.
 7. Fechas: siempre desde el bean `Clock` (America/Lima). Nunca `LocalDate.now()` sin `Clock`.
-8. Listados paginados (`Pageable`); nunca `findAll()` sin límite.
-9. Errores: lanza las excepciones de `shared.domain.exception` con código `MAYUSCULAS_CON_GUION`. El `GlobalExceptionHandler` existente devuelve ProblemDetail. No lo dupliques.
+8. Listados paginados con `Paginacion`/`Pagina` de `shared`; `Pageable` solo dentro del adaptador de persistencia. Nunca `findAll()` sin límite.
+9. Errores: lanza las excepciones de `shared.domain.exception` con código `MAYUSCULAS_CON_GUION`. El `GlobalExceptionHandler` existente devuelve ProblemDetail. No lo dupliques. En `@ApiResponse` de error no declares `content`: el `OpenApiCustomizer` de `OpenApiConfig` documenta toda 4xx/5xx como ProblemDetail.
 10. Eventos a WebSocket solo DESPUÉS del commit: `@TransactionalEventListener(phase = AFTER_COMMIT)`.
 11. Concurrencia de cobro: `@Version` en `cuenta` (bloqueo optimista).
 12. Logs con SLF4J, sin `System.out`, sin PIN, JWT ni datos personales.
-13. Esquema: las migraciones V1 y V2 YA están aplicadas y NUNCA se editan. Cambios = nueva migración `V3__...sql`, `V4__...sql`. `ddl-auto=validate`.
+13. Esquema: toda migración que ya está en `main` es inmutable (hoy V1–V5). Cambios = nueva migración con el siguiente número. `ddl-auto=validate`.
 
 ## Definition of Done de cada historia
 
@@ -57,6 +57,7 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 - [ ] `@WebMvcTest` del controller: éxito, 400 por validación, 401/403 por rol, 404/409/422 por negocio.
 - [ ] Si toca persistencia: prueba `*IT` con Testcontainers.
 - [ ] `./mvnw verify` en verde.
+- [ ] Tests de integración corridos en local (Docker arriba), no solo en CI.
 - [ ] Endpoint visible en Swagger con su rol documentado.
 - [ ] Un commit por historia: `feat(<contexto>): <qué> [HU-XX]`.
 
@@ -84,20 +85,22 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 | RN-14 | Día operativo en America/Lima |
 | RN-15 | No se duplica un aviso de insumo mientras haya uno no LISTO del mismo insumo |
 | RN-16 | ADMIN tiene todos los permisos de MOZO |
+| RN-17 | Pedido sin ítems de cocina nace ENTREGADO (lo decide `Pedido.nuevo(...)`); `creado_en` = `entregado_en`, `listo_en` = null |
+| RN-18 | Solo cuentas de MESA admiten nuevos pedidos (HU-10); en PARA_LLEVAR → 422 `CUENTA_NO_ES_DE_MESA` |
 
 ## Historias por sprint (orden obligatorio)
 
-**Sprint 1**
+**Sprint 1** (cerrado, v0.1.0)
 - HU-01 Login con usuario + PIN de 4 dígitos → JWT (8 h). 5 fallos seguidos bloquean 5 min (423 `USUARIO_BLOQUEADO`). Usuario desactivado no entra. Crea el primer ADMIN al arrancar si no existe ninguno, desde `ADMIN_USERNAME`/`ADMIN_PIN` (si faltan, no lo crea y lo registra en log como WARN).
 - HU-03 CRUD de productos con categoría y precio; nombre único; precio > 0.
 - HU-04 Presentaciones de bebidas con precio propio; pedir una bebida exige presentación.
 - HU-05 Acompañamientos por plato (sin precio).
 
 **Sprint 2**
-- HU-07 Pedido de mesa: abre la cuenta si la mesa está libre; publica comanda en `/topic/cocina`.
-- HU-08 Pedido para llevar: nombre obligatorio (máx. 30); queda pendiente de pago y NO va a cocina hasta pagarse.
+- HU-07 Pedido de mesa: abre la cuenta si la mesa está libre; publica comanda en `/topic/cocina` (salvo RN-17). Incluye la configuración del WebSocket.
+- HU-08 Pedido para llevar: nombre obligatorio (máx. 30); queda PENDIENTE de pago y NO va a cocina hasta pagarse. Brecha conocida hasta HU-19 (ver `docs/decisiones.md`).
 - HU-09 Quitar acompañamientos y nota (máx. 80) por ítem.
-- HU-10 Agregar ítems a una cuenta de mesa abierta (nuevo pedido, misma cuenta).
+- HU-10 Agregar ítems a una cuenta de mesa abierta (nuevo pedido, misma cuenta); RN-18.
 
 **Sprint 3**
 - HU-14 Cola de cocina: pedidos PENDIENTE en orden de llegada con minutos de espera.
@@ -109,7 +112,7 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 **Sprint 4**
 - HU-17 Porciones vendidas y pendientes del día por plato.
 - HU-18 Abrir caja con sencillo inicial.
-- HU-19 Cobrar cuenta (efectivo con vuelto / Yape con nro. de operación opcional); libera la mesa; publica `/topic/mesas`.
+- HU-19 Cobrar cuenta (efectivo con vuelto / Yape con nro. de operación opcional); libera la mesa; publica `/topic/mesas`. Cierra la brecha de RN-03: al pagar un PARA_LLEVAR se publica en `/topic/cocina`.
 - HU-21 Cerrar caja: ventas por método, efectivo esperado vs contado, diferencia con observación obligatoria si ≠ 0.
 - HU-13 Agregar táper a cuenta de mesa.
 
@@ -151,10 +154,31 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 | PATCH | `/avisos/{id}/estado` | COCINA |
 | GET/PUT | `/insumos` | ADMIN |
 
-WebSocket: endpoint `/ws`, tópicos `/topic/cocina`, `/topic/avisos`, `/topic/mesas`, `/topic/pedidos-listos`. El handshake exige JWT.
+## WebSocket
+
+Endpoint `/ws`. El handshake HTTP es abierto; el JWT viaja en el header `Authorization` del frame STOMP `CONNECT` y lo valida un `ChannelInterceptor` con el mismo `JwtDecoder` de la API (sin token, inválido o expirado → rechazo). Nunca token en query string.
+
+| Tópico | Puede suscribirse |
+| --- | --- |
+| `/topic/cocina`, `/topic/avisos` | COCINA, ADMIN |
+| `/topic/mesas`, `/topic/pedidos-listos` | MOZO, ADMIN |
+
+- Cualquier otro destino se rechaza.
+- Ningún cliente envía `SEND`: solo publica el servidor.
+- `SUBSCRIBE` sin `CONNECT` autenticado se rechaza.
+- Orígenes permitidos desde `WS_ALLOWED_ORIGINS` (obligatoria, la app no arranca sin ella; nunca `*`). Debe estar configurada en el perfil de los IT.
+
+## Flujo Git
+
+- Una rama por HU desde `origin/main` actualizado: `feature/HU-XX-descripcion`. Nunca ramas apiladas.
+- Si el PR anterior no está mergeado, detente y avisa; no empieces la siguiente HU encima.
+- `./mvnw verify` completo (con IT) en local antes de abrir el PR.
+- PR con `gh pr create --base main`; la descripción enlaza la HU e indica archivos clave a revisar, RN implementadas y cómo probarlo en Swagger.
+- Nunca hagas merge: lo hace el usuario.
+- Brechas conocidas: se registran en `docs/decisiones.md` + test `@Disabled` con motivo y HU de cierre.
 
 ## Prohibido
 
-- Editar V1/V2, desactivar o debilitar pruebas para que pasen, `@Disabled` sin motivo escrito.
+- Editar migraciones que ya están en `main`, desactivar o debilitar pruebas para que pasen, `@Disabled` sin motivo escrito.
 - Subir secretos. Variables nuevas van a `.env.example` con valor de ejemplo.
 - Implementar frontend, delivery, facturación SUNAT o integración con Yape.

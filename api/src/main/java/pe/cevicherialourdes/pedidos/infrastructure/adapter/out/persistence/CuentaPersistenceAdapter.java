@@ -1,5 +1,7 @@
 package pe.cevicherialourdes.pedidos.infrastructure.adapter.out.persistence;
 
+import java.util.Optional;
+
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,11 +30,18 @@ class CuentaPersistenceAdapter implements CuentaRepositorio {
         return jpa.existeAbiertaEnMesa((short) mesa.valor());
     }
 
+    @Override
+    public Optional<Cuenta> buscarPorId(Long id) {
+        return jpa.findById(id).map(CuentaEntity::aDominio);
+    }
+
     /**
      * saveAndFlush: el INSERT se ejecuta aqui, asi la carrera de dos mozos abriendo la misma mesa
      * (los dos pasaron el chequeo previo) se convierte en 409 MESA_OCUPADA y no en un error generico al commit.
      * Solo se traduce la violacion de {@value #INDICE_MESA_ABIERTA}; cualquier otra (CHECK, FK...) se relanza
      * tal cual y termina en el 409 RESTRICCION_VIOLADA generico del GlobalExceptionHandler.
+     * Si la cuenta cambio desde que se leyo (otro pedido o un cobro, regla 11), Hibernate lanza
+     * ObjectOptimisticLockingFailureException: 409 CONFLICTO_CONCURRENTE.
      */
     @Override
     public Cuenta guardar(Cuenta cuenta) {

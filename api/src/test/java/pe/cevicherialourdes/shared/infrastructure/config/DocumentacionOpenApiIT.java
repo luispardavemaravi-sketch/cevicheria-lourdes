@@ -88,6 +88,17 @@ class DocumentacionOpenApiIT extends IntegracionBase {
     }
 
     @Test
+    void agregarPedidoACuenta_documentaRolYErrores_hu10() throws Exception {
+        JsonNode doc = documento();
+        String ruta = "/api/v1/cuentas/{id}/pedidos";
+        assertThat(doc.path("paths").path(ruta).path("post").path("description").asText()).startsWith("Rol: MOZO");
+        for (String codigo : new String[] {"400", "401", "403", "404", "409", "422"}) {
+            assertThat(refProblem(respuesta(doc, ruta, "post", codigo))).as("POST %s %s", ruta, codigo)
+                    .isEqualTo(REF_PROBLEM);
+        }
+    }
+
+    @Test
     void esquemaProblemDetail_traeElCodigoEstable() throws Exception {
         JsonNode esquema = documento().path("components").path("schemas").path("ProblemDetail");
         assertThat(esquema.path("properties").has("code")).isTrue();

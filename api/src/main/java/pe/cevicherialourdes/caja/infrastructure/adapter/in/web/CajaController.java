@@ -2,6 +2,8 @@ package pe.cevicherialourdes.caja.infrastructure.adapter.in.web;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -9,6 +11,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -33,7 +36,8 @@ public class CajaController {
     @Operation(summary = "Abrir la caja del dia con el sencillo inicial [HU-18]",
             description = "Rol: ADMIN. Una caja por dia operativo de Lima (RN-11, RN-14): la fecha la pone el "
                     + "backend. Si ya se abrio hoy, 409 CAJA_YA_ABIERTA; si hoy ya se cerro, 409 CAJA_YA_CERRADA "
-                    + "(no se reabre). Sin caja abierta no se puede cobrar.")
+                    + "(no se reabre). Sin caja abierta no se puede cobrar. Queda registrado quien la abrio (del "
+                    + "token, nunca del cuerpo).")
     @ApiResponse(responseCode = "201", description = "Caja abierta")
     @ApiResponse(responseCode = "400", description = "VALIDACION_FALLIDA (monto ausente, negativo o con mas de 2 "
             + "decimales), CUERPO_INVALIDO")
@@ -41,7 +45,8 @@ public class CajaController {
     @ApiResponse(responseCode = "403", description = "ACCESO_DENEGADO (solo ADMIN)")
     @ApiResponse(responseCode = "409", description = "CAJA_YA_ABIERTA, CAJA_YA_CERRADA")
     @ApiResponse(responseCode = "422", description = "MONTO_INICIAL_INVALIDO")
-    public CajaResponse abrir(@Valid @RequestBody AbrirCajaRequest request) {
-        return CajaResponse.de(abrir.abrir(Dinero.de(request.montoInicial())));
+    public CajaResponse abrir(@Valid @RequestBody AbrirCajaRequest request,
+                              @Parameter(hidden = true) @AuthenticationPrincipal Jwt usuario) {
+        return CajaResponse.de(abrir.abrir(Dinero.de(request.montoInicial()), Long.valueOf(usuario.getSubject())));
     }
 }

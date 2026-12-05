@@ -28,9 +28,9 @@ public class AbrirCajaService implements AbrirCajaUseCase {
 
     @Override
     @Transactional
-    public Caja abrir(Dinero montoInicial) {
+    public Caja abrir(Dinero montoInicial, Long abiertaPor) {
         LocalDate hoy = LocalDate.now(clock);
-        Caja nueva = Caja.abrir(hoy, montoInicial, clock.instant());
+        Caja nueva = Caja.abrir(hoy, montoInicial, abiertaPor, clock.instant());
         cajas.buscarPorFecha(hoy).ifPresent(existente -> {
             throw existente.yaExiste();
         });

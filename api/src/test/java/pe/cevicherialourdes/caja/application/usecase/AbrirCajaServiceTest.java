@@ -44,10 +44,11 @@ class AbrirCajaServiceTest {
         when(cajas.buscarPorFecha(HOY_LIMA)).thenReturn(Optional.empty());
         when(cajas.guardarNueva(any())).thenAnswer(i -> {
             Caja c = i.getArgument(0);
-            return Caja.reconstituir(9L, c.getFecha(), c.getMontoInicial(), c.getEstado(), c.getAbiertaEn(), null);
+            return Caja.reconstituir(9L, c.getFecha(), c.getMontoInicial(), c.getEstado(), c.getAbiertaPor(),
+                    c.getAbiertaEn(), null, null);
         });
 
-        Caja r = servicio().abrir(Dinero.de("80.50"));
+        Caja r = servicio().abrir(Dinero.de("80.50"), 1L);
 
         assertThat(r.getId()).isEqualTo(9L);
         ArgumentCaptor<Caja> nueva = ArgumentCaptor.forClass(Caja.class);
@@ -60,9 +61,9 @@ class AbrirCajaServiceTest {
     @Test
     void yaAbiertaHoy_409_sinGuardar() {
         when(cajas.buscarPorFecha(HOY_LIMA)).thenReturn(Optional.of(
-                Caja.reconstituir(1L, HOY_LIMA, Dinero.de("50"), EstadoCaja.ABIERTA, NOCHE, null)));
+                Caja.reconstituir(1L, HOY_LIMA, Dinero.de("50"), EstadoCaja.ABIERTA, 1L, NOCHE, null, null)));
 
-        assertThatThrownBy(() -> servicio().abrir(Dinero.de("50")))
+        assertThatThrownBy(() -> servicio().abrir(Dinero.de("50"), 1L))
                 .isInstanceOf(ConflictoNegocioException.class)
                 .hasFieldOrPropertyWithValue("codigo", "CAJA_YA_ABIERTA");
         verify(cajas, never()).guardarNueva(any());
@@ -71,16 +72,16 @@ class AbrirCajaServiceTest {
     @Test
     void cerradaHoy_409_noSeReabre_rn11() {
         when(cajas.buscarPorFecha(HOY_LIMA)).thenReturn(Optional.of(
-                Caja.reconstituir(1L, HOY_LIMA, Dinero.de("50"), EstadoCaja.CERRADA, NOCHE, NOCHE)));
+                Caja.reconstituir(1L, HOY_LIMA, Dinero.de("50"), EstadoCaja.CERRADA, 1L, NOCHE, 1L, NOCHE)));
 
-        assertThatThrownBy(() -> servicio().abrir(Dinero.de("50")))
+        assertThatThrownBy(() -> servicio().abrir(Dinero.de("50"), 1L))
                 .hasFieldOrPropertyWithValue("codigo", "CAJA_YA_CERRADA");
         verify(cajas, never()).guardarNueva(any());
     }
 
     @Test
     void negativo_422_sinConsultar() {
-        assertThatThrownBy(() -> servicio().abrir(Dinero.de("-1")))
+        assertThatThrownBy(() -> servicio().abrir(Dinero.de("-1"), 1L))
                 .hasFieldOrPropertyWithValue("codigo", "MONTO_INICIAL_INVALIDO");
         verifyNoInteractions(cajas);
     }

@@ -199,14 +199,18 @@ class IdempotenciaIT extends IntegracionBase {
                     }));
                 }
                 largada.countDown();
-                List<HttpStatus> estados = new ArrayList<>();
+                List<ResponseEntity<Map>> r = new ArrayList<>();
                 for (Future<ResponseEntity<Map>> e : envios) {
-                    estados.add((HttpStatus) e.get(20, TimeUnit.SECONDS).getStatusCode());
+                    r.add(e.get(20, TimeUnit.SECONDS));
                 }
 
-                assertThat(estados).contains(HttpStatus.CREATED).allMatch(s -> s == HttpStatus.CREATED
-                        || s == HttpStatus.CONFLICT);
-                assertThat(pedidosEnMesa(MESA)).as("ronda %d: %s", ronda, estados).isEqualTo(1);
+                // Sin clave bloqueada: la segunda espera el commit de la primera y repite su respuesta.
+                assertThat(r).extracting(ResponseEntity::getStatusCode).as("ronda %d", ronda)
+                        .containsOnly(HttpStatus.CREATED);
+                assertThat(r).filteredOn(x -> "true".equals(x.getHeaders().getFirst("Idempotency-Replayed")))
+                        .as("ronda %d: una ejecuta, la otra repite", ronda).hasSize(1);
+                assertThat(r.get(0).getBody()).isEqualTo(r.get(1).getBody());
+                assertThat(pedidosEnMesa(MESA)).as("ronda %d", ronda).isEqualTo(1);
             }
         } finally {
             hilos.shutdownNow();

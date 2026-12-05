@@ -24,6 +24,16 @@ public record ComandaRegistrada(Long pedidoId, Long cuentaId, Integer mesa, Stri
         }
     }
 
+    /**
+     * RN-03 (HU-19): el pedido para llevar entra a la cola al pagarse; su llegada a cocina es {@code pagadaEn}
+     * (la misma hora que usa la cola de HU-14).
+     */
+    public static ComandaRegistrada alPagarse(Cuenta cuenta, Pedido pedido) {
+        ComandaRegistrada base = de(cuenta, pedido);
+        return new ComandaRegistrada(base.pedidoId(), base.cuentaId(), base.mesa(), base.cliente(),
+                java.util.Objects.requireNonNull(cuenta.getPagadaEn(), "pagadaEn"), base.items());
+    }
+
     public static ComandaRegistrada de(Cuenta cuenta, Pedido pedido) {
         List<Item> items = pedido.detallesDeCocina().stream()
                 .map(d -> new Item(d.getId(), d.getDescripcion(), d.getCantidad(), d.getNota(),

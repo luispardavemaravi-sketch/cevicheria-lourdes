@@ -9,7 +9,10 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface SolicitudIdempotenteJpaRepository extends JpaRepository<SolicitudIdempotenteEntity, UUID> {
 
-    /** ON CONFLICT DO NOTHING: si otra transaccion inserto la misma clave, espera a que termine y devuelve 0. */
+    /**
+     * ON CONFLICT DO NOTHING: si otra transaccion inserto la misma clave y no termina, espera. Si esa confirma,
+     * devuelve 0; si revierte, inserta y devuelve 1.
+     */
     @Modifying
     @Query(value = """
             INSERT INTO solicitud_idempotente (clave, huella, estado, creada_en, expira_en)
@@ -25,9 +28,9 @@ public interface SolicitudIdempotenteJpaRepository extends JpaRepository<Solicit
     int completar(UUID clave, short status, String contentType, String cuerpo);
 
     @Modifying
-    @Query(value = "DELETE FROM solicitud_idempotente WHERE clave = :clave AND estado = 'EN_PROCESO'",
+    @Query(value = "DELETE FROM solicitud_idempotente WHERE clave = :clave AND expira_en <= :ahora",
             nativeQuery = true)
-    int borrarEnProceso(UUID clave);
+    int borrarSiVencida(UUID clave, Instant ahora);
 
     @Modifying
     @Query(value = "DELETE FROM solicitud_idempotente WHERE expira_en <= :ahora", nativeQuery = true)

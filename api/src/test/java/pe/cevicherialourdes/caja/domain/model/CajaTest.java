@@ -18,7 +18,7 @@ class CajaTest {
 
     @Test
     void abrir_quedaAbierta_conElSencillo() {
-        Caja caja = Caja.abrir(HOY, Dinero.de("50.00"), AHORA);
+        Caja caja = Caja.abrir(HOY, Dinero.de("50.00"), 1L, AHORA);
 
         assertThat(caja.getEstado()).isEqualTo(EstadoCaja.ABIERTA);
         assertThat(caja.estaAbierta()).isTrue();
@@ -31,20 +31,20 @@ class CajaTest {
 
     @Test
     void abrir_conCero_sePermite() {
-        assertThat(Caja.abrir(HOY, Dinero.CERO, AHORA).getMontoInicial()).isEqualTo(Dinero.CERO);
+        assertThat(Caja.abrir(HOY, Dinero.CERO, 1L, AHORA).getMontoInicial()).isEqualTo(Dinero.CERO);
     }
 
     @Test
     void abrir_negativo_422() {
-        assertThatThrownBy(() -> Caja.abrir(HOY, Dinero.de("-0.01"), AHORA))
+        assertThatThrownBy(() -> Caja.abrir(HOY, Dinero.de("-0.01"), 1L, AHORA))
                 .isInstanceOf(ReglaNegocioException.class)
                 .hasFieldOrPropertyWithValue("codigo", "MONTO_INICIAL_INVALIDO");
     }
 
     @Test
     void yaExiste_abierta409_cerrada409NoSeReabre() {
-        Caja abierta = Caja.reconstituir(1L, HOY, Dinero.de("50"), EstadoCaja.ABIERTA, AHORA, null);
-        Caja cerrada = Caja.reconstituir(1L, HOY, Dinero.de("50"), EstadoCaja.CERRADA, AHORA, AHORA.plusSeconds(60));
+        Caja abierta = Caja.reconstituir(1L, HOY, Dinero.de("50"), EstadoCaja.ABIERTA, 1L, AHORA, null, null);
+        Caja cerrada = Caja.reconstituir(1L, HOY, Dinero.de("50"), EstadoCaja.CERRADA, 1L, AHORA, 1L, AHORA.plusSeconds(60));
 
         assertThat(abierta.yaExiste()).hasFieldOrPropertyWithValue("codigo", "CAJA_YA_ABIERTA");
         assertThat(cerrada.yaExiste()).hasFieldOrPropertyWithValue("codigo", "CAJA_YA_CERRADA");

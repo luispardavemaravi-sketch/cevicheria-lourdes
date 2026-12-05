@@ -22,13 +22,14 @@ public final class Cuenta {
     private final TipoCuenta tipo;
     private final NumeroMesa mesa;
     private final String clienteNombre;
-    private final EstadoCuenta estado;
+    private EstadoCuenta estado;
     private Dinero total;
     private final Instant abiertaEn;
+    private Instant pagadaEn;
     private final Long version;
 
     private Cuenta(Long id, TipoCuenta tipo, NumeroMesa mesa, String clienteNombre, EstadoCuenta estado,
-                   Dinero total, Instant abiertaEn, Long version) {
+                   Dinero total, Instant abiertaEn, Instant pagadaEn, Long version) {
         this.id = id;
         this.tipo = Objects.requireNonNull(tipo, "tipo");
         this.mesa = mesa;
@@ -36,13 +37,14 @@ public final class Cuenta {
         this.estado = Objects.requireNonNull(estado, "estado");
         this.total = Objects.requireNonNull(total, "total");
         this.abiertaEn = Objects.requireNonNull(abiertaEn, "abiertaEn");
+        this.pagadaEn = pagadaEn;
         this.version = version;
     }
 
     /** HU-07: la mesa debe estar libre; eso lo verifica el caso de uso (y el indice unico de V1, RN-13). */
     public static Cuenta abrirEnMesa(NumeroMesa mesa, Instant ahora) {
         return new Cuenta(null, TipoCuenta.MESA, Objects.requireNonNull(mesa, "mesa"), null, EstadoCuenta.ABIERTA,
-                Dinero.CERO, ahora, null);
+                Dinero.CERO, ahora, null, null);
     }
 
     /**
@@ -51,7 +53,7 @@ public final class Cuenta {
      */
     public static Cuenta abrirParaLlevar(String cliente, Instant ahora) {
         return new Cuenta(null, TipoCuenta.PARA_LLEVAR, null, normalizarCliente(cliente), EstadoCuenta.ABIERTA,
-                Dinero.CERO, ahora, null);
+                Dinero.CERO, ahora, null, null);
     }
 
     /** Recorta y colapsa espacios: "  Rosa   Diaz " queda "Rosa Diaz". */
@@ -66,8 +68,35 @@ public final class Cuenta {
 
     public static Cuenta reconstituir(Long id, TipoCuenta tipo, NumeroMesa mesa, String clienteNombre,
                                       EstadoCuenta estado, Dinero total, Instant abiertaEn, Long version) {
+        return reconstituir(id, tipo, mesa, clienteNombre, estado, total, abiertaEn, null, version);
+    }
+
+    /** @param pagadaEn null mientras esta ABIERTA */
+    public static Cuenta reconstituir(Long id, TipoCuenta tipo, NumeroMesa mesa, String clienteNombre,
+                                      EstadoCuenta estado, Dinero total, Instant abiertaEn, Instant pagadaEn,
+                                      Long version) {
         return new Cuenta(Objects.requireNonNull(id, "id"), tipo, mesa, clienteNombre, estado, total, abiertaEn,
-                version);
+                pagadaEn, version);
+    }
+
+    /**
+     * HU-19: la cuenta se puede cobrar. RN-09: una cuenta PAGADA es inmutable -> 409 CUENTA_PAGADA.
+     */
+    public void exigirPorCobrar() {
+        exigirAbierta();
+        if (!total.esPositivo()) {
+            throw new ReglaNegocioException("CUENTA_SIN_CONSUMO", "La cuenta " + id + " no tiene nada que cobrar");
+        }
+    }
+
+    /**
+     * HU-19: queda PAGADA (RN-09: ya no cambia). En MESA eso libera la mesa (RN-04, RN-13); en PARA_LLEVAR sus
+     * pedidos entran a la cola de cocina (RN-03, {@link #estaEnCocina()}).
+     */
+    public void pagar(Instant ahora) {
+        exigirPorCobrar();
+        estado = EstadoCuenta.PAGADA;
+        pagadaEn = Objects.requireNonNull(ahora, "ahora");
     }
 
     /**
@@ -155,6 +184,11 @@ public final class Cuenta {
 
     public Instant getAbiertaEn() {
         return abiertaEn;
+    }
+
+    /** null mientras esta ABIERTA. */
+    public Instant getPagadaEn() {
+        return pagadaEn;
     }
 
     public Long getVersion() {

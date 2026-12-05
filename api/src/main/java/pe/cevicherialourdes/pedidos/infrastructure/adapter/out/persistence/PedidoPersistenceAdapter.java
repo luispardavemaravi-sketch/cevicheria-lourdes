@@ -59,6 +59,12 @@ class PedidoPersistenceAdapter implements PedidoRepositorio {
         return jpa.saveAndFlush(e).aDominio(pedido.getDetalles());
     }
 
+    /** Una cuenta para llevar tiene un pedido (RN-18): una consulta de ids y una lectura por pedido. */
+    @Override
+    public List<Pedido> pendientesDeCuenta(Long cuentaId) {
+        return jpa.idsPendientesDeCuenta(cuentaId).stream().map(this::buscarPorId).flatMap(Optional::stream).toList();
+    }
+
     private List<DetallePedido> lineas(Long pedidoId) {
         @SuppressWarnings("unchecked")
         List<Object[]> sinFilas = em.createNativeQuery("""

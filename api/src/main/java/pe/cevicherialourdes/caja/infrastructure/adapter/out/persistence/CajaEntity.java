@@ -44,6 +44,12 @@ public class CajaEntity {
     @Column(length = 200)
     private String observacion;
 
+    @Column(name = "abierta_por")
+    private Long abiertaPor;
+
+    @Column(name = "cerrada_por")
+    private Long cerradaPor;
+
     @Column(name = "abierta_en", nullable = false)
     private Instant abiertaEn;
 
@@ -58,12 +64,15 @@ public class CajaEntity {
         e.fecha = caja.getFecha();
         e.montoInicial = caja.getMontoInicial().monto();
         e.estado = caja.getEstado();
+        e.abiertaPor = caja.getAbiertaPor();
         e.abiertaEn = caja.getAbiertaEn();
+        e.cerradaPor = caja.getCerradaPor();
         e.cerradaEn = caja.getCerradaEn();
         return e;
     }
 
     Caja aDominio() {
-        return Caja.reconstituir(id, fecha, Dinero.de(montoInicial), estado, abiertaEn, cerradaEn);
+        return Caja.reconstituir(id, fecha, Dinero.de(montoInicial), estado, abiertaPor, abiertaEn, cerradaPor,
+                cerradaEn);
     }
 }

@@ -66,12 +66,13 @@ class CuentaEntity {
         e.estado = c.getEstado();
         e.total = c.getTotal().monto();
         e.abiertaEn = c.getAbiertaEn();
+        e.pagadaEn = c.getPagadaEn();
         e.version = c.getVersion();
         return e;
     }
 
     Cuenta aDominio() {
         return Cuenta.reconstituir(id, tipo, mesaNumero == null ? null : new NumeroMesa(mesaNumero), clienteNombre,
-                estado, Dinero.de(total), abiertaEn, version);
+                estado, Dinero.de(total), abiertaEn, pagadaEn, version);
     }
 }

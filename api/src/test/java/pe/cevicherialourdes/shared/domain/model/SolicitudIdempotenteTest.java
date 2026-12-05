@@ -8,7 +8,6 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
-import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
 import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
 
 class SolicitudIdempotenteTest {
@@ -35,17 +34,27 @@ class SolicitudIdempotenteTest {
     }
 
     @Test
-    void repetir_otraHuella_422_aunqueEsteEnProceso() {
-        assertThatThrownBy(() -> SolicitudIdempotente.enProceso(CLAVE, "h1", AHORA).repetir("h2"))
+    void repetir_otraHuella_422() {
+        SolicitudIdempotente s = SolicitudIdempotente.reconstituir(CLAVE, "h1", CREADO, AHORA, AHORA.plusSeconds(60));
+
+        assertThatThrownBy(() -> s.repetir("h2"))
                 .isInstanceOf(ReglaNegocioException.class)
                 .hasFieldOrPropertyWithValue("codigo", "IDEMPOTENCY_KEY_REUTILIZADA");
     }
 
+    /** Ya no existe "clave bloqueada": una clave confirmada sin respuesta es imposible (misma transaccion). */
     @Test
-    void repetir_mismaHuellaEnProceso_409() {
+    void confirmadaSinRespuesta_esUnEstadoImposible() {
         assertThatThrownBy(() -> SolicitudIdempotente.enProceso(CLAVE, "h1", AHORA).repetir("h1"))
-                .isInstanceOf(ConflictoNegocioException.class)
-                .hasFieldOrPropertyWithValue("codigo", "SOLICITUD_EN_PROCESO");
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void respuestaHttp_soloLas2xxSonExito() {
+        assertThat(new RespuestaHttp(201, null, "").esExito()).isTrue();
+        assertThat(new RespuestaHttp(409, null, "").esExito()).isFalse();
+        assertThat(RespuestaGuardada.de(new RespuestaHttp(201, "application/json", "{}")).aHttp())
+                .isEqualTo(new RespuestaHttp(201, "application/json", "{}"));
     }
 
     @Test

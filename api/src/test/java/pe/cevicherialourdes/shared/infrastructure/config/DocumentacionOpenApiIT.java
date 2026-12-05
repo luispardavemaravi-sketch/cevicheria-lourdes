@@ -67,10 +67,11 @@ class DocumentacionOpenApiIT extends IntegracionBase {
         JsonNode doc = documento();
         JsonNode operacion = doc.path("paths").path("/api/v1/pedidos/mesa").path("post");
         assertThat(operacion.path("description").asText()).startsWith("Rol: MOZO");
-        for (String codigo : new String[] {"400", "401", "403", "404", "409", "422"}) {
+        for (String codigo : new String[] {"400", "401", "403", "409", "422"}) {
             assertThat(refProblem(respuesta(doc, "/api/v1/pedidos/mesa", "post", codigo)))
                     .as("POST pedidos/mesa %s", codigo).isEqualTo(REF_PROBLEM);
         }
+        assertThat(operacion.path("responses").has("404")).as("sin recursos en la URL no hay 404").isFalse();
         assertThat(respuesta(doc, "/api/v1/pedidos/mesa", "post", "201").toString())
                 .contains("PedidoRegistradoResponse");
     }

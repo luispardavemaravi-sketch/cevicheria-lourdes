@@ -91,6 +91,43 @@ class PedidosMesaIT extends IntegracionBase {
     }
 
     @Test
+    void notaYAcompanamientosQuitados_seGuardan_yElPrecioNoCambia_hu09() {
+        liberarMesa(12);
+        long cebolla = acompanamientoId("Cebolla");
+        long camote = acompanamientoId("Camote");
+
+        ResponseEntity<Map> r = pedir(tokenDe("MOZO"), 12, List.of(Map.of("productoId", productoId("Ceviche de pescado"),
+                "cantidad", 1, "nota", "  bien   picante ", "sinAcompanamientos", List.of(cebolla, camote))));
+
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        Map<String, Object> item = ((List<Map<String, Object>>) ((Map<String, Object>) r.getBody().get("pedido"))
+                .get("items")).get(0);
+        assertThat(item).containsEntry("nota", "bien picante");
+        assertThat((List<Map<String, Object>>) item.get("sinAcompanamientos")).extracting(a -> a.get("nombre"))
+                .containsExactly("Camote", "Cebolla");
+        long detalleId = ((Number) item.get("id")).longValue();
+        assertThat(jdbc.queryForObject("SELECT nota FROM detalle_pedido WHERE id = ?", String.class, detalleId))
+                .isEqualTo("bien picante");
+        assertThat(jdbc.queryForObject("SELECT precio_unitario FROM detalle_pedido WHERE id = ?", BigDecimal.class,
+                detalleId)).as("RN-01").isEqualByComparingTo("15.00");
+        assertThat(jdbc.queryForList("SELECT acompanamiento_id FROM detalle_sin_acompanamiento WHERE detalle_id = ?",
+                Long.class, detalleId)).containsExactlyInAnyOrder(cebolla, camote);
+        liberarMesa(12);
+    }
+
+    @Test
+    void acompanamientoDeOtroPlato_422_hu09() {
+        liberarMesa(12);
+
+        ResponseEntity<Map> r = pedir(tokenDe("MOZO"), 12, List.of(Map.of("productoId", productoId("Ceviche de pescado"),
+                "cantidad", 1, "sinAcompanamientos", List.of(acompanamientoId("Fideos")))));
+
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(r.getBody()).containsEntry("code", "ACOMPANAMIENTO_NO_PERTENECE");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cuenta WHERE mesa_numero = 12", Integer.class)).isZero();
+    }
+
+    @Test
     void mesaOcupada_409_rn13() {
         liberarMesa(3);
         String token = tokenDe("MOZO");

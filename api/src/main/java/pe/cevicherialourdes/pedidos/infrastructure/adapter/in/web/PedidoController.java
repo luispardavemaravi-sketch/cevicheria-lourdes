@@ -36,14 +36,16 @@ public class PedidoController {
     @Operation(summary = "Pedido de mesa: abre la cuenta y envia la comanda a cocina [HU-07]",
             description = "Rol: MOZO (ADMIN tambien, RN-16). Abre la cuenta si la mesa esta libre (RN-13) y congela "
                     + "los precios (RN-02). Si el pedido trae platos se publica la comanda en /topic/cocina despues "
-                    + "del commit; si solo trae bebidas o taper nace ENTREGADO y no va a cocina (RN-06, RN-17).")
+                    + "del commit; si solo trae bebidas o taper nace ENTREGADO y no va a cocina (RN-06, RN-17). Cada item admite "
+                    + "nota (max. 80) y sinAcompanamientos (ids del plato, HU-09); no cambian el precio (RN-01).")
     @ApiResponse(responseCode = "201", description = "Cuenta abierta con su primer pedido")
     @ApiResponse(responseCode = "400", description = "VALIDACION_FALLIDA, CUERPO_INVALIDO")
     @ApiResponse(responseCode = "401", description = "NO_AUTENTICADO")
     @ApiResponse(responseCode = "403", description = "ACCESO_DENEGADO (solo MOZO o ADMIN)")
     @ApiResponse(responseCode = "409", description = "MESA_OCUPADA")
     @ApiResponse(responseCode = "422", description = "PRODUCTO_NO_ENCONTRADO, PRODUCTO_NO_DISPONIBLE, PRESENTACION_REQUERIDA, "
-            + "PRESENTACION_NO_VALIDA, PRESENTACION_NO_APLICA, CANTIDAD_INVALIDA, MESA_INVALIDA")
+            + "PRESENTACION_NO_VALIDA, PRESENTACION_NO_APLICA, CANTIDAD_INVALIDA, MESA_INVALIDA, "
+            + "ACOMPANAMIENTO_NO_PERTENECE, ACOMPANAMIENTO_DUPLICADO, NOTA_INVALIDA")
     public PedidoRegistradoResponse enMesa(@Valid @RequestBody PedidoMesaRequest request,
                                            @Parameter(hidden = true) @AuthenticationPrincipal Jwt usuario) {
         var registrado = registrar.enMesa(request.mesa(), Long.valueOf(usuario.getSubject()),
@@ -65,7 +67,7 @@ public class PedidoController {
     @ApiResponse(responseCode = "403", description = "ACCESO_DENEGADO (solo MOZO o ADMIN)")
     @ApiResponse(responseCode = "422", description = "TAPER_SOLO_EN_MESA, CLIENTE_INVALIDO, PRODUCTO_NO_ENCONTRADO, "
             + "PRODUCTO_NO_DISPONIBLE, PRESENTACION_REQUERIDA, PRESENTACION_NO_VALIDA, PRESENTACION_NO_APLICA, "
-            + "CANTIDAD_INVALIDA")
+            + "CANTIDAD_INVALIDA, ACOMPANAMIENTO_NO_PERTENECE, ACOMPANAMIENTO_DUPLICADO, NOTA_INVALIDA")
     public PedidoRegistradoResponse paraLlevar(@Valid @RequestBody PedidoParaLlevarRequest request,
                                                @Parameter(hidden = true) @AuthenticationPrincipal Jwt usuario) {
         var registrado = registrar.paraLlevar(request.cliente(), Long.valueOf(usuario.getSubject()),

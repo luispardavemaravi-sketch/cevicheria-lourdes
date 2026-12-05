@@ -101,7 +101,7 @@ public class RegistrarPedidoService implements RegistrarPedidoUseCase {
         for (int i = 0; i < lineas.size(); i++) {
             LineaSolicitada linea = lineas.get(i);
             ProductoVendible producto = productos.get(i).orElseThrow(() -> productoNoEncontrado(linea));
-            detalles.add(DetallePedido.nuevo(producto, linea.cantidad()));
+            detalles.add(DetallePedido.nuevo(producto, linea.cantidad(), linea.nota(), linea.sinAcompanamientos()));
         }
         return detalles;
     }

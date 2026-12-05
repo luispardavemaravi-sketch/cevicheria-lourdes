@@ -87,7 +87,7 @@ class RegistrarPedidoServiceTest {
             for (DetallePedido d : p.getDetalles()) {
                 detalles.add(DetallePedido.reconstituir(secuencia.incrementAndGet(), d.getProductoId(),
                         d.getPresentacionId(), d.getDescripcion(), d.getCantidad(), d.getPrecioUnitario(),
-                        d.requiereCocina(), d.esTaper()));
+                        d.requiereCocina(), d.esTaper(), d.getNota(), d.getSinAcompanamientos()));
             }
             return Pedido.reconstituir(50L, p.getCuentaId(), p.getCreadoPor(), p.getEstado(), p.getCreadoEn(),
                     p.getListoEn(), p.getEntregadoEn(), detalles);
@@ -220,6 +220,38 @@ class RegistrarPedidoServiceTest {
         assertThatThrownBy(() -> servicio.paraLlevar("  ", 2L, List.of(new LineaSolicitada(1L, null, 1))))
                 .hasFieldOrPropertyWithValue("codigo", "CLIENTE_INVALIDO");
         verifyNoInteractions(catalogo, cuentas, pedidos, cocina);
+    }
+
+    // ---- HU-09 ------------------------------------------------------------------------------
+
+    @Test
+    void notaYAcompanamientosQuitados_lleganAlDetalleYALaComanda_hu09() {
+        ProductoVendible conGuarniciones = new ProductoVendible(1L, null, "Ceviche de pescado", Dinero.de("15.00"),
+                true, false, true, java.util.Map.of(2L, "Cebolla", 3L, "Camote"));
+        List<LineaSolicitada> lineas = List.of(new LineaSolicitada(1L, null, 1, "sin aji", List.of(2L)));
+        when(catalogo.cotizar(lineas)).thenReturn(List.of(Optional.of(conGuarniciones)));
+        persistenciaSimulada();
+
+        PedidoRegistrado r = servicio.enMesa(5, 2L, lineas);
+
+        DetallePedido detalle = r.pedido().getDetalles().get(0);
+        assertThat(detalle.getNota()).isEqualTo("sin aji");
+        assertThat(detalle.getSinAcompanamientos()).extracting(a -> a.nombre()).containsExactly("Cebolla");
+        assertThat(r.cuenta().getTotal()).as("RN-01").isEqualTo(Dinero.de("15.00"));
+        ArgumentCaptor<ComandaRegistrada> comanda = ArgumentCaptor.forClass(ComandaRegistrada.class);
+        verify(cocina).comandaRegistrada(comanda.capture());
+        assertThat(comanda.getValue().items().get(0).sin()).containsExactly("Cebolla");
+        assertThat(comanda.getValue().items().get(0).nota()).isEqualTo("sin aji");
+    }
+
+    @Test
+    void acompanamientoAjeno_422_yNoAbreLaCuenta_hu09() {
+        List<LineaSolicitada> lineas = List.of(new LineaSolicitada(1L, null, 1, null, List.of(99L)));
+        when(catalogo.cotizar(lineas)).thenReturn(List.of(Optional.of(CEVICHE)));
+
+        assertThatThrownBy(() -> servicio.enMesa(5, 2L, lineas))
+                .hasFieldOrPropertyWithValue("codigo", "ACOMPANAMIENTO_NO_PERTENECE");
+        verify(cuentas, never()).guardar(any());
     }
 
     @Test

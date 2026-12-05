@@ -67,6 +67,10 @@ public abstract class IntegracionBase {
     /** Las mesas son 14 y la base es compartida: cada prueba que abre una mesa la libera antes. */
     protected void liberarMesa(int mesa) {
         jdbc.update("""
+                DELETE FROM detalle_sin_acompanamiento WHERE detalle_id IN
+                  (SELECT d.id FROM detalle_pedido d JOIN pedido p ON p.id = d.pedido_id
+                   JOIN cuenta c ON c.id = p.cuenta_id WHERE c.mesa_numero = ?)""", mesa);
+        jdbc.update("""
                 DELETE FROM detalle_pedido WHERE pedido_id IN
                   (SELECT p.id FROM pedido p JOIN cuenta c ON c.id = p.cuenta_id WHERE c.mesa_numero = ?)""", mesa);
         jdbc.update("DELETE FROM pedido WHERE cuenta_id IN (SELECT id FROM cuenta WHERE mesa_numero = ?)", mesa);
@@ -75,6 +79,10 @@ public abstract class IntegracionBase {
 
     /** Borra las cuentas para llevar (y sus pedidos) de un cliente; las pruebas usan nombres unicos. */
     protected void borrarCuentasDeCliente(String cliente) {
+        jdbc.update("""
+                DELETE FROM detalle_sin_acompanamiento WHERE detalle_id IN
+                  (SELECT d.id FROM detalle_pedido d JOIN pedido p ON p.id = d.pedido_id
+                   JOIN cuenta c ON c.id = p.cuenta_id WHERE c.cliente_nombre = ?)""", cliente);
         jdbc.update("""
                 DELETE FROM detalle_pedido WHERE pedido_id IN
                   (SELECT p.id FROM pedido p JOIN cuenta c ON c.id = p.cuenta_id WHERE c.cliente_nombre = ?)""",
@@ -86,6 +94,11 @@ public abstract class IntegracionBase {
     /** Id de un producto de la carta inicial (V2). */
     protected long productoId(String nombre) {
         return jdbc.queryForObject("SELECT id FROM producto WHERE nombre = ?", Long.class, nombre);
+    }
+
+    /** Id de un acompanamiento de la carta inicial (V2). */
+    protected long acompanamientoId(String nombre) {
+        return jdbc.queryForObject("SELECT id FROM acompanamiento WHERE nombre = ?", Long.class, nombre);
     }
 
     protected long presentacionId(String producto, String presentacion) {

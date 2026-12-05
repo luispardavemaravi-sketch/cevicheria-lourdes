@@ -8,8 +8,21 @@ import pe.cevicherialourdes.pedidos.domain.model.Pedido;
 /** HU-07: pedido de mesa (abre la cuenta si la mesa esta libre). HU-08: pedido para llevar. */
 public interface RegistrarPedidoUseCase {
 
-    /** @param presentacionId obligatorio en bebidas (HU-04); null en el resto */
-    record LineaSolicitada(Long productoId, Long presentacionId, int cantidad) {
+    /**
+     * @param presentacionId     obligatorio en bebidas (HU-04); null en el resto
+     * @param nota               HU-09: opcional, maximo 80 ("bien picante")
+     * @param sinAcompanamientos HU-09: ids de acompanamientos del plato que se quitan (RN-01: mismo precio)
+     */
+    record LineaSolicitada(Long productoId, Long presentacionId, int cantidad, String nota,
+                           List<Long> sinAcompanamientos) {
+
+        public LineaSolicitada {
+            sinAcompanamientos = sinAcompanamientos == null ? List.of() : List.copyOf(sinAcompanamientos);
+        }
+
+        public LineaSolicitada(Long productoId, Long presentacionId, int cantidad) {
+            this(productoId, presentacionId, cantidad, null, List.of());
+        }
     }
 
     record PedidoRegistrado(Cuenta cuenta, Pedido pedido) {

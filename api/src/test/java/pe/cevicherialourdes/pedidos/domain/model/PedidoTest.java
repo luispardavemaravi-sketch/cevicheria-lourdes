@@ -68,6 +68,22 @@ class PedidoTest {
     }
 
     @Test
+    void comanda_llevaLaNotaYLosAcompanamientosQuitados_hu09() {
+        DetallePedido sinCebolla = DetallePedido.nuevo(new ProductoVendible(1L, null, "Ceviche de pescado",
+                Dinero.de("15.00"), true, false, true, java.util.Map.of(2L, "Cebolla")), 1, "bien picante",
+                List.of(2L));
+        Cuenta cuenta = Cuenta.reconstituir(20L, TipoCuenta.MESA, new NumeroMesa(5), null, EstadoCuenta.ABIERTA,
+                Dinero.CERO, AHORA, 0L);
+
+        ComandaRegistrada comanda = ComandaRegistrada.de(cuenta, cuenta.registrarPedido(2L, List.of(sinCebolla), AHORA));
+
+        assertThat(comanda.items()).singleElement().satisfies(item -> {
+            assertThat(item.nota()).isEqualTo("bien picante");
+            assertThat(item.sin()).containsExactly("Cebolla");
+        });
+    }
+
+    @Test
     void sinLineas_422() {
         assertThatThrownBy(() -> Pedido.nuevo(10L, 2L, List.of(), AHORA))
                 .isInstanceOf(ReglaNegocioException.class)

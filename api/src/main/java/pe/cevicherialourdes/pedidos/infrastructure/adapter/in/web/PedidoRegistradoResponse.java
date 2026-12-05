@@ -4,9 +4,12 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
-/** {@code totalCuenta} incluye todos los pedidos de la cuenta; {@code subtotal}, solo este. */
-public record PedidoRegistradoResponse(Long cuentaId, String tipoCuenta, Integer mesa, BigDecimal totalCuenta,
-                                       PedidoResponse pedido) {
+/**
+ * {@code totalCuenta} incluye todos los pedidos de la cuenta; {@code subtotal}, solo este.
+ * {@code mesa} solo en MESA; {@code cliente} solo en PARA_LLEVAR. {@code estadoCuenta} ABIERTA = por cobrar.
+ */
+public record PedidoRegistradoResponse(Long cuentaId, String tipoCuenta, Integer mesa, String cliente,
+                                       String estadoCuenta, BigDecimal totalCuenta, PedidoResponse pedido) {
 
     /** {@code estado}: PENDIENTE si va a cocina; ENTREGADO si solo trae bebidas o taper (RN-17). */
     public record PedidoResponse(Long id, String estado, Instant creadoEn, Instant entregadoEn, BigDecimal subtotal,

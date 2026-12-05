@@ -50,4 +50,26 @@ public class PedidoController {
                 mapper.aLineas(request.items()));
         return mapper.aResponse(registrado);
     }
+
+    @PostMapping("/para-llevar")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('MOZO')")
+    @Operation(summary = "Pedido para llevar: queda pendiente de pago y NO va a cocina [HU-08]",
+            description = "Rol: MOZO (ADMIN tambien, RN-16). Abre una cuenta PARA_LLEVAR a nombre del cliente "
+                    + "(obligatorio, maximo 30) y congela los precios (RN-02). Para llevar se cobra antes de cocinar "
+                    + "(RN-03): no se publica comanda; eso ocurrira al pagar (HU-19). El taper no se cobra aparte "
+                    + "(RN-05). Si solo trae bebidas, el pedido nace ENTREGADO (RN-17).")
+    @ApiResponse(responseCode = "201", description = "Cuenta para llevar abierta, pendiente de pago")
+    @ApiResponse(responseCode = "400", description = "VALIDACION_FALLIDA, CUERPO_INVALIDO")
+    @ApiResponse(responseCode = "401", description = "NO_AUTENTICADO")
+    @ApiResponse(responseCode = "403", description = "ACCESO_DENEGADO (solo MOZO o ADMIN)")
+    @ApiResponse(responseCode = "422", description = "TAPER_SOLO_EN_MESA, CLIENTE_INVALIDO, PRODUCTO_NO_ENCONTRADO, "
+            + "PRODUCTO_NO_DISPONIBLE, PRESENTACION_REQUERIDA, PRESENTACION_NO_VALIDA, PRESENTACION_NO_APLICA, "
+            + "CANTIDAD_INVALIDA")
+    public PedidoRegistradoResponse paraLlevar(@Valid @RequestBody PedidoParaLlevarRequest request,
+                                               @Parameter(hidden = true) @AuthenticationPrincipal Jwt usuario) {
+        var registrado = registrar.paraLlevar(request.cliente(), Long.valueOf(usuario.getSubject()),
+                mapper.aLineas(request.items()));
+        return mapper.aResponse(registrado);
+    }
 }

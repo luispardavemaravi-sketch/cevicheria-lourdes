@@ -73,6 +73,16 @@ public abstract class IntegracionBase {
         jdbc.update("DELETE FROM cuenta WHERE mesa_numero = ?", mesa);
     }
 
+    /** Borra las cuentas para llevar (y sus pedidos) de un cliente; las pruebas usan nombres unicos. */
+    protected void borrarCuentasDeCliente(String cliente) {
+        jdbc.update("""
+                DELETE FROM detalle_pedido WHERE pedido_id IN
+                  (SELECT p.id FROM pedido p JOIN cuenta c ON c.id = p.cuenta_id WHERE c.cliente_nombre = ?)""",
+                cliente);
+        jdbc.update("DELETE FROM pedido WHERE cuenta_id IN (SELECT id FROM cuenta WHERE cliente_nombre = ?)", cliente);
+        jdbc.update("DELETE FROM cuenta WHERE cliente_nombre = ?", cliente);
+    }
+
     /** Id de un producto de la carta inicial (V2). */
     protected long productoId(String nombre) {
         return jdbc.queryForObject("SELECT id FROM producto WHERE nombre = ?", Long.class, nombre);

@@ -9,6 +9,9 @@ import static pe.cevicherialourdes.pedidos.domain.model.PedidoTest.incaKola;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
 import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
@@ -41,6 +44,70 @@ class CuentaTest {
         assertThat(cuenta.getTotal()).isEqualTo(Dinero.de("31.00"));
         assertThat(pedido.getCuentaId()).isEqualTo(20L);
         assertThat(pedido.getCreadoPor()).isEqualTo(2L);
+    }
+
+    // ---- HU-08: para llevar ---------------------------------------------------------------
+
+    private static DetallePedido taper() {
+        return DetallePedido.nuevo(new ProductoVendible(9L, null, "Taper", Dinero.de("1.00"), false, true, true), 1);
+    }
+
+    private static Cuenta paraLlevarGuardada() {
+        return Cuenta.reconstituir(30L, TipoCuenta.PARA_LLEVAR, null, "Rosa", EstadoCuenta.ABIERTA, Dinero.CERO,
+                AHORA, 0L);
+    }
+
+    @Test
+    void abrirParaLlevar_aNombreDelCliente_pendienteDePago() {
+        Cuenta cuenta = Cuenta.abrirParaLlevar("  Rosa   Diaz ", AHORA);
+
+        assertThat(cuenta.getTipo()).isEqualTo(TipoCuenta.PARA_LLEVAR);
+        assertThat(cuenta.getClienteNombre()).isEqualTo("Rosa Diaz");
+        assertThat(cuenta.getMesa()).isNull();
+        assertThat(cuenta.getEstado()).isEqualTo(EstadoCuenta.ABIERTA);
+        assertThat(cuenta.admiteCocinaSinPago()).as("RN-03").isFalse();
+    }
+
+    @Test
+    void abrirParaLlevar_nombreDe30_seAcepta() {
+        assertThat(Cuenta.abrirParaLlevar("x".repeat(30), AHORA).getClienteNombre()).hasSize(30);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   ", "1234567890123456789012345678901"})
+    void abrirParaLlevar_nombreVacioOMayorA30_422(String cliente) {
+        assertThatThrownBy(() -> Cuenta.abrirParaLlevar(cliente, AHORA))
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasFieldOrPropertyWithValue("codigo", "CLIENTE_INVALIDO");
+    }
+
+    @Test
+    void taperEnParaLlevar_422_ySinTocarElTotal_rn05() {
+        Cuenta cuenta = paraLlevarGuardada();
+
+        assertThatThrownBy(() -> cuenta.registrarPedido(2L, List.of(ceviche(1), taper()), AHORA))
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasFieldOrPropertyWithValue("codigo", "TAPER_SOLO_EN_MESA");
+        assertThat(cuenta.getTotal()).isEqualTo(Dinero.CERO);
+    }
+
+    @Test
+    void taperEnMesa_seCobra_rn05() {
+        Cuenta cuenta = abiertaEnMesa5(Dinero.CERO);
+
+        cuenta.registrarPedido(2L, List.of(ceviche(1), taper()), AHORA);
+
+        assertThat(cuenta.getTotal()).isEqualTo(Dinero.de("16.00"));
+        assertThat(cuenta.admiteCocinaSinPago()).isTrue();
+    }
+
+    @Test
+    void paraLlevar_registraElPedidoPendiente_aunqueNoVayaACocinaTodavia() {
+        Pedido pedido = paraLlevarGuardada().registrarPedido(2L, List.of(ceviche(2)), AHORA);
+
+        assertThat(pedido.getEstado()).isEqualTo(EstadoPedido.PENDIENTE);
+        assertThat(pedido.getCuentaId()).isEqualTo(30L);
     }
 
     @Test

@@ -13,6 +13,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -191,5 +192,54 @@ class WebSocketIT extends IntegracionBase {
 
         sinRespuesta(1500);
         liberarMesa(13);
+    }
+
+    // ---- HU-08: para llevar no va a cocina hasta pagarse (RN-03) --------------------------
+
+    private void cocinaEscuchando() throws Exception {
+        abrir(null);
+        connect(tokenDe("COCINA"));
+        assertThat(siguiente()).startsWith("CONNECTED");
+        subscribe("/topic/cocina");
+        sinRespuesta(500);
+    }
+
+    @SuppressWarnings("rawtypes")
+    private Map pedirParaLlevar(String cliente) {
+        var r = llamar(HttpMethod.POST, "/api/v1/pedidos/para-llevar", tokenDe("MOZO"), Map.of("cliente", cliente,
+                "items", List.of(Map.of("productoId", productoId("Ceviche de pescado"), "cantidad", 1))), Map.class);
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        return r.getBody();
+    }
+
+    @Test
+    void pedidoParaLlevar_sinPagar_noLlegaACocina_rn03() throws Exception {
+        String cliente = unico("Rosa");
+        cocinaEscuchando();
+
+        pedirParaLlevar(cliente);
+
+        sinRespuesta(1500);
+        borrarCuentasDeCliente(cliente);
+    }
+
+    /**
+     * Brecha conocida de RN-03 (docs/decisiones.md): hoy el pedido para llevar queda PENDIENTE y nunca se
+     * publica. Al pagar la cuenta (HU-19) debe publicarse en /topic/cocina. Activar esta prueba en HU-19.
+     */
+    @Test
+    @Disabled("Brecha conocida RN-03: la comanda de un PARA_LLEVAR se publica al pagar; se cierra en HU-19 (Sprint 4)")
+    void pedidoParaLlevar_alPagarse_llegaACocina_rn03() throws Exception {
+        String cliente = unico("Rosa");
+        cocinaEscuchando();
+        Number cuentaId = (Number) pedirParaLlevar(cliente).get("cuentaId");
+
+        var pago = llamar(HttpMethod.POST, "/api/v1/cuentas/" + cuentaId + "/pagos", tokenAdmin(),
+                Map.of("metodo", "EFECTIVO", "recibido", 20), Map.class);
+        assertThat(pago.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        assertThat(siguiente()).startsWith("MESSAGE").contains("destination:/topic/cocina")
+                .contains(cliente).contains("Ceviche de pescado");
+        borrarCuentasDeCliente(cliente);
     }
 }

@@ -31,6 +31,7 @@ import pe.cevicherialourdes.pedidos.domain.model.EstadoPedido;
 import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
 import pe.cevicherialourdes.pedidos.domain.model.ProductoVendible;
+import pe.cevicherialourdes.pedidos.domain.model.TipoCuenta;
 import pe.cevicherialourdes.pedidos.domain.port.in.RegistrarPedidoUseCase.LineaSolicitada;
 import pe.cevicherialourdes.pedidos.domain.port.in.RegistrarPedidoUseCase.PedidoRegistrado;
 import pe.cevicherialourdes.pedidos.domain.port.out.CatalogoProductos;
@@ -66,12 +67,20 @@ class RegistrarPedidoServiceTest {
 
     /** Simula la base: asigna ids y conserva la version. */
     private void persistenciaSimulada() {
+        cuentaSimulada();
+        pedidoSimulado();
+    }
+
+    private void cuentaSimulada() {
         when(cuentas.guardar(any())).thenAnswer(inv -> {
             Cuenta c = inv.getArgument(0);
             return Cuenta.reconstituir(c.getId() == null ? 20L : c.getId(), c.getTipo(), c.getMesa(),
                     c.getClienteNombre(), c.getEstado(), c.getTotal(), c.getAbiertaEn(),
                     c.getVersion() == null ? 0L : c.getVersion() + 1);
         });
+    }
+
+    private void pedidoSimulado() {
         when(pedidos.guardar(any())).thenAnswer(inv -> {
             Pedido p = inv.getArgument(0);
             List<DetallePedido> detalles = new ArrayList<>();
@@ -164,6 +173,53 @@ class RegistrarPedidoServiceTest {
                 .hasMessageContaining("999");
         verify(cuentas, never()).guardar(any());
         verifyNoInteractions(pedidos, cocina);
+    }
+
+    // ---- HU-08 ------------------------------------------------------------------------------
+
+    @Test
+    void paraLlevar_conPlatos_registraPendiente_peroNoEnviaComanda_rn03() {
+        List<LineaSolicitada> lineas = List.of(new LineaSolicitada(1L, null, 2));
+        when(catalogo.cotizar(lineas)).thenReturn(List.of(Optional.of(CEVICHE)));
+        persistenciaSimulada();
+
+        PedidoRegistrado r = servicio.paraLlevar(" Rosa ", 2L, lineas);
+
+        assertThat(r.cuenta().getTipo()).isEqualTo(TipoCuenta.PARA_LLEVAR);
+        assertThat(r.cuenta().getClienteNombre()).isEqualTo("Rosa");
+        assertThat(r.cuenta().getTotal()).isEqualTo(Dinero.de("30.00"));
+        assertThat(r.pedido().getEstado()).isEqualTo(EstadoPedido.PENDIENTE);
+        verifyNoInteractions(cocina);
+        verify(cuentas, never()).existeAbiertaEnMesa(any());
+    }
+
+    @Test
+    void paraLlevar_soloBebidas_naceEntregado_rn17() {
+        List<LineaSolicitada> lineas = List.of(new LineaSolicitada(7L, 3L, 1));
+        when(catalogo.cotizar(lineas)).thenReturn(List.of(Optional.of(INCA_KOLA)));
+        persistenciaSimulada();
+
+        assertThat(servicio.paraLlevar("Rosa", 2L, lineas).pedido().getEstado()).isEqualTo(EstadoPedido.ENTREGADO);
+        verifyNoInteractions(cocina);
+    }
+
+    @Test
+    void paraLlevar_conTaper_422_rn05() {
+        List<LineaSolicitada> lineas = List.of(new LineaSolicitada(1L, null, 1), new LineaSolicitada(9L, null, 1));
+        when(catalogo.cotizar(lineas)).thenReturn(List.of(Optional.of(CEVICHE), Optional.of(
+                new ProductoVendible(9L, null, "Taper", Dinero.de("1.00"), false, true, true))));
+        cuentaSimulada();
+
+        assertThatThrownBy(() -> servicio.paraLlevar("Rosa", 2L, lineas))
+                .hasFieldOrPropertyWithValue("codigo", "TAPER_SOLO_EN_MESA");
+        verifyNoInteractions(pedidos, cocina);
+    }
+
+    @Test
+    void paraLlevar_sinNombre_422_sinConsultarLaCarta() {
+        assertThatThrownBy(() -> servicio.paraLlevar("  ", 2L, List.of(new LineaSolicitada(1L, null, 1))))
+                .hasFieldOrPropertyWithValue("codigo", "CLIENTE_INVALIDO");
+        verifyNoInteractions(catalogo, cuentas, pedidos, cocina);
     }
 
     @Test

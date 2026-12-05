@@ -137,6 +137,78 @@ class PedidoControllerTest {
            .andExpect(jsonPath("$.fields[?(@.campo == 'items[0].cantidad')]").exists());
     }
 
+    // ---- HU-08: para llevar ----------------------------------------------------------------
+
+    private static final String URL_LLEVAR = "/api/v1/pedidos/para-llevar";
+    private static final String CUERPO_LLEVAR = """
+            {"cliente":"Rosa","items":[{"productoId":1,"cantidad":2}]}
+            """;
+
+    private org.springframework.test.web.servlet.ResultActions llevar(
+            org.springframework.test.web.servlet.request.RequestPostProcessor usuario, String cuerpo) throws Exception {
+        var peticion = post(URL_LLEVAR).contentType(MediaType.APPLICATION_JSON).content(cuerpo);
+        return mvc.perform(usuario == null ? peticion : peticion.with(usuario));
+    }
+
+    private static PedidoRegistrado paraLlevar() {
+        Cuenta cuenta = Cuenta.reconstituir(30L, TipoCuenta.PARA_LLEVAR, null, "Rosa", EstadoCuenta.ABIERTA,
+                Dinero.de("30.00"), AHORA, 1L);
+        Pedido pedido = Pedido.reconstituir(60L, 30L, 2L, EstadoPedido.PENDIENTE, AHORA, null, null, List.of(
+                DetallePedido.reconstituir(201L, 1L, null, "Ceviche de pescado", 2, Dinero.de("15.00"), true, false)));
+        return new PedidoRegistrado(cuenta, pedido);
+    }
+
+    @Test
+    void paraLlevar_comoMozo_201PendienteDePago_sinMesa() throws Exception {
+        when(registrar.paraLlevar(eq("Rosa"), eq(2L), any())).thenReturn(paraLlevar());
+
+        llevar(mozo(), CUERPO_LLEVAR)
+           .andExpect(status().isCreated())
+           .andExpect(jsonPath("$.cuentaId").value(30))
+           .andExpect(jsonPath("$.tipoCuenta").value("PARA_LLEVAR"))
+           .andExpect(jsonPath("$.cliente").value("Rosa"))
+           .andExpect(jsonPath("$.estadoCuenta").value("ABIERTA"))
+           .andExpect(jsonPath("$.mesa").doesNotExist())
+           .andExpect(jsonPath("$.totalCuenta").value(30.00))
+           .andExpect(jsonPath("$.pedido.estado").value("PENDIENTE"));
+
+        verify(registrar).paraLlevar("Rosa", 2L, List.of(new LineaSolicitada(1L, null, 2)));
+    }
+
+    @Test
+    void paraLlevar_sinToken_401() throws Exception {
+        llevar(null, CUERPO_LLEVAR).andExpect(status().isUnauthorized());
+        verifyNoInteractions(registrar);
+    }
+
+    @Test
+    void paraLlevar_comoCocina_403() throws Exception {
+        llevar(cocina(), CUERPO_LLEVAR).andExpect(status().isForbidden());
+        verifyNoInteractions(registrar);
+    }
+
+    @Test
+    void paraLlevar_sinNombreONombreLargo_400() throws Exception {
+        String items = ",\"items\":[{\"productoId\":1,\"cantidad\":1}]}";
+        llevar(mozo(), "{\"cliente\":\" \"" + items)
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.fields[?(@.campo == 'cliente')]").exists());
+        llevar(mozo(), "{\"cliente\":\"" + "x".repeat(31) + "\"" + items)
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.fields[?(@.campo == 'cliente')]").exists());
+        verifyNoInteractions(registrar);
+    }
+
+    @Test
+    void paraLlevar_conTaper_422() throws Exception {
+        when(registrar.paraLlevar(any(), any(), any()))
+                .thenThrow(new ReglaNegocioException("TAPER_SOLO_EN_MESA", "Solo en mesa"));
+
+        llevar(mozo(), CUERPO_LLEVAR)
+           .andExpect(status().isUnprocessableEntity())
+           .andExpect(jsonPath("$.code").value("TAPER_SOLO_EN_MESA"));
+    }
+
     @Test
     void productoInexistenteEnElCuerpo_422_no404() throws Exception {
         when(registrar.enMesa(anyInt(), any(), any()))

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
+import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
 import pe.cevicherialourdes.shared.domain.model.Dinero;
 
 /**
@@ -14,6 +15,8 @@ import pe.cevicherialourdes.shared.domain.model.Dinero;
  * {@code version} es la del bloqueo optimista (regla 11): el dominio solo la transporta.
  */
 public final class Cuenta {
+
+    public static final int CLIENTE_MAX = 30;
 
     private final Long id;
     private final TipoCuenta tipo;
@@ -42,6 +45,25 @@ public final class Cuenta {
                 Dinero.CERO, ahora, null);
     }
 
+    /**
+     * HU-08: cuenta para llevar a nombre del cliente (obligatorio, maximo 30). Queda ABIERTA = pendiente de pago;
+     * sus pedidos no van a cocina hasta pagarse (RN-03, se cierra en HU-19).
+     */
+    public static Cuenta abrirParaLlevar(String cliente, Instant ahora) {
+        return new Cuenta(null, TipoCuenta.PARA_LLEVAR, null, normalizarCliente(cliente), EstadoCuenta.ABIERTA,
+                Dinero.CERO, ahora, null);
+    }
+
+    /** Recorta y colapsa espacios: "  Rosa   Diaz " queda "Rosa Diaz". */
+    static String normalizarCliente(String cliente) {
+        String limpio = cliente == null ? "" : cliente.strip().replaceAll("\\s+", " ");
+        if (limpio.isEmpty() || limpio.length() > CLIENTE_MAX) {
+            throw new ReglaNegocioException("CLIENTE_INVALIDO",
+                    "El nombre del cliente es obligatorio (maximo " + CLIENTE_MAX + " caracteres)");
+        }
+        return limpio;
+    }
+
     public static Cuenta reconstituir(Long id, TipoCuenta tipo, NumeroMesa mesa, String clienteNombre,
                                       EstadoCuenta estado, Dinero total, Instant abiertaEn, Long version) {
         return new Cuenta(Objects.requireNonNull(id, "id"), tipo, mesa, clienteNombre, estado, total, abiertaEn,
@@ -50,7 +72,7 @@ public final class Cuenta {
 
     /**
      * Crea un pedido dentro de esta cuenta y suma su subtotal al total. La cuenta ya debe estar guardada (tener id).
-     * RN-09: una cuenta pagada no admite mas pedidos.
+     * RN-09: una cuenta pagada no admite mas pedidos. RN-05: el taper solo se cobra en cuentas de MESA.
      */
     public Pedido registrarPedido(Long creadoPor, List<DetallePedido> detalles, Instant ahora) {
         if (id == null) {
@@ -59,9 +81,21 @@ public final class Cuenta {
         if (estado != EstadoCuenta.ABIERTA) {
             throw new ConflictoNegocioException("CUENTA_PAGADA", "La cuenta " + id + " ya esta pagada");
         }
+        if (tipo == TipoCuenta.PARA_LLEVAR && detalles != null && detalles.stream().anyMatch(DetallePedido::esTaper)) {
+            throw new ReglaNegocioException("TAPER_SOLO_EN_MESA",
+                    "El taper solo se cobra en cuentas de mesa; para llevar ya va incluido");
+        }
         Pedido pedido = Pedido.nuevo(id, creadoPor, detalles, ahora);
         total = total.sumar(pedido.subtotal());
         return pedido;
+    }
+
+    /**
+     * RN-03: un pedido de mesa entra a la cola al registrarse (se cobra al final, RN-04); uno para llevar,
+     * solo cuando la cuenta ya esta pagada.
+     */
+    public boolean admiteCocinaSinPago() {
+        return tipo == TipoCuenta.MESA;
     }
 
     public Long getId() {

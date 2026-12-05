@@ -22,6 +22,8 @@ public interface PedidoWebMapper {
     @Mapping(target = "cuentaId", source = "cuenta.id")
     @Mapping(target = "tipoCuenta", source = "cuenta.tipo")
     @Mapping(target = "mesa", source = "cuenta.mesa.valor")
+    @Mapping(target = "cliente", source = "cuenta.clienteNombre")
+    @Mapping(target = "estadoCuenta", source = "cuenta.estado")
     @Mapping(target = "totalCuenta", source = "cuenta.total.monto")
     PedidoRegistradoResponse aResponse(PedidoRegistrado registrado);
 

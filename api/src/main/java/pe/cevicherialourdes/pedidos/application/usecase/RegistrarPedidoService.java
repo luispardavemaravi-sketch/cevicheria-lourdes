@@ -58,17 +58,33 @@ public class RegistrarPedidoService implements RegistrarPedidoUseCase {
         }
         List<DetallePedido> detalles = detalles(lineas);
         Instant ahora = clock.instant();
+        return registrar(Cuenta.abrirEnMesa(mesa, ahora), creadoPor, detalles, ahora);
+    }
 
-        Cuenta cuenta = cuentas.guardar(Cuenta.abrirEnMesa(mesa, ahora));
+    /**
+     * HU-08. El nombre se valida antes de consultar la carta. La comanda NO se publica: para llevar se cobra
+     * antes de cocinar (RN-03); la publicacion al pagar llega con HU-19 (brecha conocida, docs/decisiones.md).
+     */
+    @Override
+    @Transactional
+    public PedidoRegistrado paraLlevar(String cliente, Long creadoPor, List<LineaSolicitada> lineas) {
+        Instant ahora = clock.instant();
+        Cuenta nueva = Cuenta.abrirParaLlevar(cliente, ahora);
+        return registrar(nueva, creadoPor, detalles(lineas), ahora);
+    }
+
+    private PedidoRegistrado registrar(Cuenta nueva, Long creadoPor, List<DetallePedido> detalles, Instant ahora) {
+        Cuenta cuenta = cuentas.guardar(nueva);
         Pedido pedido = cuenta.registrarPedido(creadoPor, detalles, ahora);
         Cuenta actualizada = cuentas.guardar(cuenta);
         Pedido guardado = pedidos.guardar(pedido);
 
-        if (guardado.vaACocina()) {
+        if (guardado.vaACocina() && actualizada.admiteCocinaSinPago()) {
             cocina.comandaRegistrada(ComandaRegistrada.de(actualizada, guardado));
         }
-        log.info("Pedido {} registrado: cuenta {} mesa {} ({} items, {})", guardado.getId(), actualizada.getId(),
-                mesa, detalles.size(), guardado.getEstado());
+        // Sin el nombre del cliente: es un dato personal (regla 12).
+        log.info("Pedido {} registrado: cuenta {} {} ({} items, {})", guardado.getId(), actualizada.getId(),
+                actualizada.getTipo(), detalles.size(), guardado.getEstado());
         return new PedidoRegistrado(actualizada, guardado);
     }
 

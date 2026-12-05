@@ -36,12 +36,12 @@ class MigracionesFlywayIT {
     TestRestTemplate http;
 
     @Test
-    void flywayCreaLas15Tablas() {
+    void flywayCreaLas16Tablas() {
         Integer tablas = jdbc.queryForObject("""
                 SELECT count(*) FROM information_schema.tables
                 WHERE table_schema = 'public' AND table_name <> 'flyway_schema_history'
                 """, Integer.class);
-        assertThat(tablas).isEqualTo(15);
+        assertThat(tablas).as("V8 agrega solicitud_idempotente").isEqualTo(16);
     }
 
     @Test

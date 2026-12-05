@@ -143,6 +143,33 @@ class DocumentacionOpenApiIT extends IntegracionBase {
     }
 
     @Test
+    void idempotencyKey_obligatoriaEnLosPostQueCreanPedidos_issue14() throws Exception {
+        JsonNode doc = documento();
+        for (String ruta : new String[] {"/api/v1/pedidos/mesa", "/api/v1/pedidos/para-llevar",
+                "/api/v1/cuentas/{id}/pedidos"}) {
+            JsonNode post = doc.path("paths").path(ruta).path("post");
+            JsonNode header = null;
+            for (JsonNode p : post.path("parameters")) {
+                if ("Idempotency-Key".equals(p.path("name").asText())) {
+                    header = p;
+                }
+            }
+            assertThat(header).as("%s documenta Idempotency-Key", ruta).isNotNull();
+            assertThat(header.path("in").asText()).isEqualTo("header");
+            assertThat(header.path("required").asBoolean()).isTrue();
+            assertThat(header.path("schema").path("format").asText()).isEqualTo("uuid");
+            for (String codigo : new String[] {"400", "409", "422"}) {
+                assertThat(refProblem(respuesta(doc, ruta, "post", codigo))).as("POST %s %s", ruta, codigo)
+                        .isEqualTo(REF_PROBLEM);
+            }
+            assertThat(respuesta(doc, ruta, "post", "422").path("description").asText())
+                    .contains("IDEMPOTENCY_KEY_REUTILIZADA");
+        }
+        assertThat(doc.path("paths").path("/api/v1/avisos").path("post").path("parameters").toString())
+                .doesNotContain("Idempotency-Key");
+    }
+
+    @Test
     void insumos_documentanRolYErrores_hu30() throws Exception {
         JsonNode doc = documento();
         String ruta = "/api/v1/insumos";

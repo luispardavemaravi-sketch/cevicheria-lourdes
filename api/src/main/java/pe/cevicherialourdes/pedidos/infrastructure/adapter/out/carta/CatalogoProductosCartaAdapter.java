@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
+import pe.cevicherialourdes.carta.domain.model.Acompanamiento;
 import pe.cevicherialourdes.carta.domain.model.Categoria;
 import pe.cevicherialourdes.carta.domain.model.Presentacion;
 import pe.cevicherialourdes.carta.domain.model.Producto;
@@ -46,7 +47,9 @@ class CatalogoProductosCartaAdapter implements CatalogoProductos {
         Dinero precio = producto.precioPara(linea.presentacionId());
         return new ProductoVendible(producto.getId(), linea.presentacionId(), descripcion(producto, linea), precio,
                 producto.isRequiereCocina(), producto.getCategoria() == Categoria.TAPER,
-                producto.isActivo() && producto.isDisponible());
+                producto.isActivo() && producto.isDisponible(),
+                producto.getAcompanamientos().stream()
+                        .collect(Collectors.toMap(Acompanamiento::id, Acompanamiento::nombre)));
     }
 
     private static String descripcion(Producto producto, LineaSolicitada linea) {

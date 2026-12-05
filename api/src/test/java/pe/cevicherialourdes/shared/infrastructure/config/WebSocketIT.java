@@ -164,7 +164,8 @@ class WebSocketIT extends IntegracionBase {
         sinRespuesta(500);
 
         var r = llamar(HttpMethod.POST, "/api/v1/pedidos/mesa", tokenDe("MOZO"), Map.of("mesa", 14, "items", List.of(
-                Map.of("productoId", productoId("Ceviche de pescado"), "cantidad", 2),
+                Map.of("productoId", productoId("Ceviche de pescado"), "cantidad", 2, "nota", "bien picante",
+                        "sinAcompanamientos", List.of(acompanamientoId("Cebolla"))),
                 Map.of("productoId", productoId("Coca-Cola"), "presentacionId",
                         presentacionId("Coca-Cola", "Personal"), "cantidad", 1))), Map.class);
         assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -172,6 +173,7 @@ class WebSocketIT extends IntegracionBase {
         String mensaje = siguiente();
         assertThat(mensaje).startsWith("MESSAGE").contains("destination:/topic/cocina")
                 .contains("\"mesa\":14").contains("Ceviche de pescado").contains("\"cantidad\":2")
+                .contains("\"nota\":\"bien picante\"").contains("\"sin\":[\"Cebolla\"]")
                 .doesNotContain("Coca-Cola");
         liberarMesa(14);
     }

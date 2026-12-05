@@ -16,8 +16,15 @@ public record PedidoRegistradoResponse(Long cuentaId, String tipoCuenta, Integer
                                  List<ItemResponse> items) {
     }
 
-    /** {@code precioUnitario} queda congelado (RN-02). */
+    /**
+     * {@code precioUnitario} queda congelado (RN-02) y no cambia al quitar acompanamientos (RN-01).
+     * {@code nota} se omite si no hay.
+     */
     public record ItemResponse(Long id, Long productoId, Long presentacionId, String descripcion, int cantidad,
-                               BigDecimal precioUnitario, BigDecimal importe) {
+                               BigDecimal precioUnitario, BigDecimal importe, String nota,
+                               List<AcompanamientoResponse> sinAcompanamientos) {
+    }
+
+    public record AcompanamientoResponse(Long id, String nombre) {
     }
 }

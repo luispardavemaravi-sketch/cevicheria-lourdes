@@ -9,11 +9,12 @@ import pe.cevicherialourdes.pedidos.domain.model.ComandaRegistrada;
 public record ComandaMensaje(Long pedidoId, Long cuentaId, Integer mesa, String cliente, Instant creadoEn,
                       List<Item> items) {
 
-    public record Item(Long detalleId, String descripcion, int cantidad) {
+    /** {@code nota} se omite si no hay; {@code sin}: ["Cebolla"] = "sin cebolla". */
+    public record Item(Long detalleId, String descripcion, int cantidad, String nota, List<String> sin) {
     }
 
     static ComandaMensaje de(ComandaRegistrada c) {
         return new ComandaMensaje(c.pedidoId(), c.cuentaId(), c.mesa(), c.cliente(), c.creadoEn(),
-                c.items().stream().map(i -> new Item(i.detalleId(), i.descripcion(), i.cantidad())).toList());
+                c.items().stream().map(i -> new Item(i.detalleId(), i.descripcion(), i.cantidad(), i.nota(), i.sin())).toList());
     }
 }

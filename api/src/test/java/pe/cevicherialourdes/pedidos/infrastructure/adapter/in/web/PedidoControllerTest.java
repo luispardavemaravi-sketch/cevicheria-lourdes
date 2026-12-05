@@ -25,6 +25,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import pe.cevicherialourdes.pedidos.domain.model.AcompanamientoQuitado;
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.DetallePedido;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoCuenta;
@@ -207,6 +208,55 @@ class PedidoControllerTest {
         llevar(mozo(), CUERPO_LLEVAR)
            .andExpect(status().isUnprocessableEntity())
            .andExpect(jsonPath("$.code").value("TAPER_SOLO_EN_MESA"));
+    }
+
+    // ---- HU-09: nota y acompanamientos quitados -------------------------------------------
+
+    @Test
+    void notaYSinAcompanamientos_viajanAlCasoDeUso_yVuelvenEnLaRespuesta_hu09() throws Exception {
+        Cuenta cuenta = Cuenta.reconstituir(20L, TipoCuenta.MESA, new NumeroMesa(5), null, EstadoCuenta.ABIERTA,
+                Dinero.de("15.00"), AHORA, 1L);
+        Pedido pedido = Pedido.reconstituir(50L, 20L, 2L, EstadoPedido.PENDIENTE, AHORA, null, null, List.of(
+                DetallePedido.reconstituir(101L, 1L, null, "Ceviche de pescado", 1, Dinero.de("15.00"), true, false,
+                        "bien picante", List.of(new AcompanamientoQuitado(2L, "Cebolla")))));
+        when(registrar.enMesa(anyInt(), any(), any())).thenReturn(new PedidoRegistrado(cuenta, pedido));
+
+        enviar(mozo(), """
+                {"mesa":5,"items":[{"productoId":1,"cantidad":1,"nota":"bien picante","sinAcompanamientos":[2]}]}
+                """)
+           .andExpect(status().isCreated())
+           .andExpect(jsonPath("$.pedido.items[0].nota").value("bien picante"))
+           .andExpect(jsonPath("$.pedido.items[0].sinAcompanamientos[0].id").value(2))
+           .andExpect(jsonPath("$.pedido.items[0].sinAcompanamientos[0].nombre").value("Cebolla"))
+           .andExpect(jsonPath("$.pedido.items[0].precioUnitario").value(15.00));
+
+        verify(registrar).enMesa(5, 2L, List.of(new LineaSolicitada(1L, null, 1, "bien picante", List.of(2L))));
+    }
+
+    @Test
+    void notaDeMasDe80_400() throws Exception {
+        enviar(mozo(), "{\"mesa\":5,\"items\":[{\"productoId\":1,\"cantidad\":1,\"nota\":\""
+                + "x".repeat(81) + "\"}]}")
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.fields[?(@.campo == 'items[0].nota')]").exists());
+        verifyNoInteractions(registrar);
+    }
+
+    @Test
+    void acompanamientoNulo_400() throws Exception {
+        enviar(mozo(), "{\"mesa\":5,\"items\":[{\"productoId\":1,\"cantidad\":1,\"sinAcompanamientos\":[null]}]}")
+           .andExpect(status().isBadRequest());
+        verifyNoInteractions(registrar);
+    }
+
+    @Test
+    void acompanamientoQueNoEsDelPlato_422() throws Exception {
+        when(registrar.enMesa(anyInt(), any(), any()))
+                .thenThrow(new ReglaNegocioException("ACOMPANAMIENTO_NO_PERTENECE", "No es del plato"));
+
+        enviar(mozo(), CUERPO)
+           .andExpect(status().isUnprocessableEntity())
+           .andExpect(jsonPath("$.code").value("ACOMPANAMIENTO_NO_PERTENECE"));
     }
 
     @Test

@@ -1,0 +1,35 @@
+package pe.cevicherialourdes.pedidos.infrastructure.adapter.in.web;
+
+import java.util.List;
+
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+
+import pe.cevicherialourdes.pedidos.domain.model.DetallePedido;
+import pe.cevicherialourdes.pedidos.domain.model.Pedido;
+import pe.cevicherialourdes.pedidos.domain.port.in.RegistrarPedidoUseCase.LineaSolicitada;
+import pe.cevicherialourdes.pedidos.domain.port.in.RegistrarPedidoUseCase.PedidoRegistrado;
+import pe.cevicherialourdes.pedidos.infrastructure.adapter.in.web.PedidoRegistradoResponse.ItemResponse;
+import pe.cevicherialourdes.pedidos.infrastructure.adapter.in.web.PedidoRegistradoResponse.PedidoResponse;
+
+@Mapper
+public interface PedidoWebMapper {
+
+    LineaSolicitada aLinea(ItemPedidoRequest item);
+
+    List<LineaSolicitada> aLineas(List<ItemPedidoRequest> items);
+
+    @Mapping(target = "cuentaId", source = "cuenta.id")
+    @Mapping(target = "tipoCuenta", source = "cuenta.tipo")
+    @Mapping(target = "mesa", source = "cuenta.mesa.valor")
+    @Mapping(target = "totalCuenta", source = "cuenta.total.monto")
+    PedidoRegistradoResponse aResponse(PedidoRegistrado registrado);
+
+    @Mapping(target = "subtotal", expression = "java(pedido.subtotal().monto())")
+    @Mapping(target = "items", source = "detalles")
+    PedidoResponse aResponse(Pedido pedido);
+
+    @Mapping(target = "precioUnitario", source = "precioUnitario.monto")
+    @Mapping(target = "importe", expression = "java(detalle.importe().monto())")
+    ItemResponse aResponse(DetallePedido detalle);
+}

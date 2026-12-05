@@ -1,0 +1,172 @@
+package pe.cevicherialourdes.pedidos;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+
+import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
+import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
+import pe.cevicherialourdes.pedidos.domain.port.out.CuentaRepositorio;
+import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
+import pe.cevicherialourdes.support.IntegracionBase;
+
+/** HU-07 contra PostgreSQL real: cuenta, pedido, detalles con precio congelado, mesa ocupada y rollback. */
+@SuppressWarnings({"rawtypes", "unchecked"})
+class PedidosMesaIT extends IntegracionBase {
+
+    private static final String URL = "/api/v1/pedidos/mesa";
+
+    @Autowired CuentaRepositorio cuentas;
+    @Autowired JwtDecoder jwtDecoder;
+
+    private ResponseEntity<Map> pedir(String token, int mesa, List<Map<String, Object>> items) {
+        return llamar(HttpMethod.POST, URL, token, Map.of("mesa", mesa, "items", items), Map.class);
+    }
+
+    private Map<String, Object> ceviche(int cantidad) {
+        return Map.of("productoId", productoId("Ceviche de pescado"), "cantidad", cantidad);
+    }
+
+    private Map<String, Object> incaKola1L(int cantidad) {
+        return Map.of("productoId", productoId("Inca Kola"), "presentacionId", presentacionId("Inca Kola", "1 L"),
+                "cantidad", cantidad);
+    }
+
+    @Test
+    void mesaLibre_abreLaCuenta_yGuardaPedidoConPrecioCongelado_hu07() {
+        liberarMesa(1);
+        String token = tokenDe("MOZO");
+        long mozoId = Long.parseLong(jwtDecoder.decode(token).getSubject());
+
+        ResponseEntity<Map> r = pedir(token, 1, List.of(ceviche(2), incaKola1L(1)));
+
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        long cuentaId = ((Number) r.getBody().get("cuentaId")).longValue();
+        Map<String, Object> cuenta = jdbc.queryForMap("SELECT * FROM cuenta WHERE id = ?", cuentaId);
+        assertThat(cuenta).containsEntry("tipo", "MESA").containsEntry("estado", "ABIERTA");
+        assertThat(((Number) cuenta.get("mesa_numero")).intValue()).isEqualTo(1);
+        assertThat((BigDecimal) cuenta.get("total")).isEqualByComparingTo("36.00");
+
+        Map<String, Object> pedido = jdbc.queryForMap("SELECT * FROM pedido WHERE cuenta_id = ?", cuentaId);
+        assertThat(pedido).containsEntry("estado", "PENDIENTE").containsEntry("creado_por", mozoId);
+        assertThat(jdbc.queryForList("""
+                SELECT precio_unitario FROM detalle_pedido WHERE pedido_id = ? ORDER BY id""",
+                BigDecimal.class, pedido.get("id")))
+                .usingElementComparator(BigDecimal::compareTo)
+                .containsExactly(new BigDecimal("15.00"), new BigDecimal("6.00"));
+    }
+
+    @Test
+    void cambiarElPrecioDespues_noCambiaLoYaPedido_rn02() {
+        liberarMesa(2);
+        String admin = tokenAdmin();
+        String nombre = unico("Tiradito");
+        Number id = (Number) llamar(HttpMethod.POST, "/api/v1/productos", admin,
+                Map.of("nombre", nombre, "categoria", "PLATO", "precio", 20), Map.class).getBody().get("id");
+
+        ResponseEntity<Map> r = pedir(tokenDe("MOZO"), 2, List.of(Map.of("productoId", id, "cantidad", 1)));
+        llamar(HttpMethod.PUT, "/api/v1/productos/" + id, admin,
+                Map.of("nombre", nombre, "categoria", "PLATO", "precio", 25), Map.class);
+
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(jdbc.queryForObject("SELECT precio_unitario FROM detalle_pedido WHERE producto_id = ?",
+                BigDecimal.class, id.longValue())).isEqualByComparingTo("20.00");
+    }
+
+    @Test
+    void mesaOcupada_409_rn13() {
+        liberarMesa(3);
+        String token = tokenDe("MOZO");
+        assertThat(pedir(token, 3, List.of(ceviche(1))).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        ResponseEntity<Map> otra = pedir(token, 3, List.of(ceviche(1)));
+
+        assertThat(otra.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(otra.getBody()).containsEntry("code", "MESA_OCUPADA");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cuenta WHERE mesa_numero = 3", Integer.class))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void soloBebidas_naceEntregadoConCreacionIgualAEntrega_rn17() {
+        liberarMesa(4);
+
+        ResponseEntity<Map> r = pedir(tokenDe("MOZO"), 4, List.of(incaKola1L(2)));
+
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        Map<String, Object> pedido = jdbc.queryForMap("""
+                SELECT p.* FROM pedido p JOIN cuenta c ON c.id = p.cuenta_id WHERE c.mesa_numero = 4""");
+        assertThat(pedido).containsEntry("estado", "ENTREGADO");
+        assertThat(pedido.get("listo_en")).isNull();
+        Instant creado = ((Timestamp) pedido.get("creado_en")).toInstant();
+        assertThat(((Timestamp) pedido.get("entregado_en")).toInstant()).isEqualTo(creado);
+    }
+
+    @Test
+    void productoAgotado_422_yLaMesaQuedaLibre() {
+        liberarMesa(5);
+        String nombre = unico("Causa");
+        Number id = (Number) llamar(HttpMethod.POST, "/api/v1/productos", tokenAdmin(),
+                Map.of("nombre", nombre, "categoria", "PLATO", "precio", 9), Map.class).getBody().get("id");
+        jdbc.update("UPDATE producto SET disponible = FALSE WHERE id = ?", id.longValue());
+
+        ResponseEntity<Map> r = pedir(tokenDe("MOZO"), 5,
+                List.of(ceviche(1), Map.of("productoId", id, "cantidad", 1)));
+
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(r.getBody()).containsEntry("code", "PRODUCTO_NO_DISPONIBLE");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cuenta WHERE mesa_numero = 5", Integer.class))
+                .isZero();
+    }
+
+    @Test
+    void bebidaSinPresentacion_422_reglaDeHu04() {
+        liberarMesa(6);
+
+        ResponseEntity<Map> r = pedir(tokenDe("MOZO"), 6,
+                List.of(Map.of("productoId", productoId("Inca Kola"), "cantidad", 1)));
+
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(r.getBody()).containsEntry("code", "PRESENTACION_REQUERIDA");
+    }
+
+    @Test
+    void productoInexistente_404() {
+        liberarMesa(7);
+
+        ResponseEntity<Map> r = pedir(tokenDe("MOZO"), 7, List.of(Map.of("productoId", 999999, "cantidad", 1)));
+
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(r.getBody()).containsEntry("code", "PRODUCTO_NO_ENCONTRADO");
+    }
+
+    @Test
+    void cocinaNoPuedeTomarPedidos_403() {
+        assertThat(pedir(tokenDe("COCINA"), 8, List.of(ceviche(1))).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    /** La carrera que el chequeo previo no ve: el indice unico de V1 la corta y se traduce a MESA_OCUPADA. */
+    @Test
+    void dosCuentasAbiertasEnLaMismaMesa_laBaseLoImpide_yResponde409() {
+        liberarMesa(9);
+        cuentas.guardar(Cuenta.abrirEnMesa(new NumeroMesa(9), Instant.parse("2026-12-06T15:30:00Z")));
+
+        assertThatThrownBy(() -> cuentas.guardar(Cuenta.abrirEnMesa(new NumeroMesa(9), Instant.parse("2026-12-06T15:30:00Z"))))
+                .isInstanceOf(ConflictoNegocioException.class)
+                .hasFieldOrPropertyWithValue("codigo", "MESA_OCUPADA");
+        liberarMesa(9);
+    }
+}

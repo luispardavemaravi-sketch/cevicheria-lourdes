@@ -1,0 +1,100 @@
+package pe.cevicherialourdes.pedidos.domain.model;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
+
+import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
+import pe.cevicherialourdes.shared.domain.model.Dinero;
+
+/**
+ * Lo que se cobra al final (mesa, RN-04) o antes de cocinar (para llevar, RN-03). Acumula el total de sus
+ * pedidos: el total siempre lo calcula el backend.
+ * <p>
+ * {@code version} es la del bloqueo optimista (regla 11): el dominio solo la transporta.
+ */
+public final class Cuenta {
+
+    private final Long id;
+    private final TipoCuenta tipo;
+    private final NumeroMesa mesa;
+    private final String clienteNombre;
+    private final EstadoCuenta estado;
+    private Dinero total;
+    private final Instant abiertaEn;
+    private final Long version;
+
+    private Cuenta(Long id, TipoCuenta tipo, NumeroMesa mesa, String clienteNombre, EstadoCuenta estado,
+                   Dinero total, Instant abiertaEn, Long version) {
+        this.id = id;
+        this.tipo = Objects.requireNonNull(tipo, "tipo");
+        this.mesa = mesa;
+        this.clienteNombre = clienteNombre;
+        this.estado = Objects.requireNonNull(estado, "estado");
+        this.total = Objects.requireNonNull(total, "total");
+        this.abiertaEn = Objects.requireNonNull(abiertaEn, "abiertaEn");
+        this.version = version;
+    }
+
+    /** HU-07: la mesa debe estar libre; eso lo verifica el caso de uso (y el indice unico de V1, RN-13). */
+    public static Cuenta abrirEnMesa(NumeroMesa mesa, Instant ahora) {
+        return new Cuenta(null, TipoCuenta.MESA, Objects.requireNonNull(mesa, "mesa"), null, EstadoCuenta.ABIERTA,
+                Dinero.CERO, ahora, null);
+    }
+
+    public static Cuenta reconstituir(Long id, TipoCuenta tipo, NumeroMesa mesa, String clienteNombre,
+                                      EstadoCuenta estado, Dinero total, Instant abiertaEn, Long version) {
+        return new Cuenta(Objects.requireNonNull(id, "id"), tipo, mesa, clienteNombre, estado, total, abiertaEn,
+                version);
+    }
+
+    /**
+     * Crea un pedido dentro de esta cuenta y suma su subtotal al total. La cuenta ya debe estar guardada (tener id).
+     * RN-09: una cuenta pagada no admite mas pedidos.
+     */
+    public Pedido registrarPedido(Long creadoPor, List<DetallePedido> detalles, Instant ahora) {
+        if (id == null) {
+            throw new IllegalStateException("La cuenta debe guardarse antes de registrar pedidos");
+        }
+        if (estado != EstadoCuenta.ABIERTA) {
+            throw new ConflictoNegocioException("CUENTA_PAGADA", "La cuenta " + id + " ya esta pagada");
+        }
+        Pedido pedido = Pedido.nuevo(id, creadoPor, detalles, ahora);
+        total = total.sumar(pedido.subtotal());
+        return pedido;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public TipoCuenta getTipo() {
+        return tipo;
+    }
+
+    /** null en PARA_LLEVAR. */
+    public NumeroMesa getMesa() {
+        return mesa;
+    }
+
+    /** null en MESA. */
+    public String getClienteNombre() {
+        return clienteNombre;
+    }
+
+    public EstadoCuenta getEstado() {
+        return estado;
+    }
+
+    public Dinero getTotal() {
+        return total;
+    }
+
+    public Instant getAbiertaEn() {
+        return abiertaEn;
+    }
+
+    public Long getVersion() {
+        return version;
+    }
+}

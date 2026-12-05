@@ -33,7 +33,10 @@ public class SecurityConfig {
         "/actuator/health/**",
         "/v3/api-docs/**",
         "/swagger-ui/**",
-        "/swagger-ui.html"
+        "/swagger-ui.html",
+        // Handshake abierto: el JWT se valida en el frame STOMP CONNECT (StompSeguridadInterceptor)
+        "/ws",
+        "/ws/**"
     };
 
     @Bean

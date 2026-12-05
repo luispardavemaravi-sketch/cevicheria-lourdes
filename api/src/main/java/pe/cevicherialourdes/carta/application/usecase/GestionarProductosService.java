@@ -1,5 +1,6 @@
 package pe.cevicherialourdes.carta.application.usecase;
 
+import java.util.Collection;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -10,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pe.cevicherialourdes.carta.domain.model.Acompanamiento;
 import pe.cevicherialourdes.carta.domain.model.DefinicionPresentacion;
 import pe.cevicherialourdes.carta.domain.model.Producto;
+import pe.cevicherialourdes.carta.domain.port.in.ConsultarProductosUseCase;
 import pe.cevicherialourdes.carta.domain.port.in.GestionarProductosUseCase;
 import pe.cevicherialourdes.carta.domain.port.out.AcompanamientoRepositorio;
 import pe.cevicherialourdes.carta.domain.port.out.ProductoRepositorio;
@@ -20,7 +22,7 @@ import pe.cevicherialourdes.shared.domain.model.Pagina;
 import pe.cevicherialourdes.shared.domain.model.Paginacion;
 
 @Service
-public class GestionarProductosService implements GestionarProductosUseCase {
+public class GestionarProductosService implements GestionarProductosUseCase, ConsultarProductosUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(GestionarProductosService.class);
 
@@ -67,6 +69,12 @@ public class GestionarProductosService implements GestionarProductosUseCase {
     @Transactional(readOnly = true)
     public Pagina<Producto> listar(FiltroProductos filtro, Paginacion paginacion) {
         return repositorio.listar(filtro, paginacion);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Producto> buscarPorIds(Collection<Long> ids) {
+        return ids.isEmpty() ? List.of() : repositorio.buscarPorIds(ids);
     }
 
     private void exigirNombreLibre(String nombre, Long excluirId) {

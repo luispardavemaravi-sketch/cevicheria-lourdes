@@ -1,0 +1,170 @@
+package pe.cevicherialourdes.pedidos.application.usecase;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import pe.cevicherialourdes.pedidos.domain.model.ComandaRegistrada;
+import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
+import pe.cevicherialourdes.pedidos.domain.model.DetallePedido;
+import pe.cevicherialourdes.pedidos.domain.model.EstadoPedido;
+import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
+import pe.cevicherialourdes.pedidos.domain.model.Pedido;
+import pe.cevicherialourdes.pedidos.domain.model.ProductoVendible;
+import pe.cevicherialourdes.pedidos.domain.port.in.RegistrarPedidoUseCase.LineaSolicitada;
+import pe.cevicherialourdes.pedidos.domain.port.in.RegistrarPedidoUseCase.PedidoRegistrado;
+import pe.cevicherialourdes.pedidos.domain.port.out.CatalogoProductos;
+import pe.cevicherialourdes.pedidos.domain.port.out.CuentaRepositorio;
+import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorCocina;
+import pe.cevicherialourdes.pedidos.domain.port.out.PedidoRepositorio;
+import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
+import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
+import pe.cevicherialourdes.shared.domain.model.Dinero;
+
+@ExtendWith(MockitoExtension.class)
+class RegistrarPedidoServiceTest {
+
+    private static final Instant AHORA = Instant.parse("2026-12-06T15:30:00Z");
+    private static final ProductoVendible CEVICHE =
+            new ProductoVendible(1L, null, "Ceviche de pescado", Dinero.de("15.00"), true, false, true);
+    private static final ProductoVendible INCA_KOLA =
+            new ProductoVendible(7L, 3L, "Inca Kola 1 L", Dinero.de("6.00"), false, false, true);
+
+    @Mock CuentaRepositorio cuentas;
+    @Mock PedidoRepositorio pedidos;
+    @Mock CatalogoProductos catalogo;
+    @Mock NotificadorCocina cocina;
+    RegistrarPedidoService servicio;
+
+    private final AtomicLong secuencia = new AtomicLong(100);
+
+    @BeforeEach
+    void preparar() {
+        servicio = new RegistrarPedidoService(cuentas, pedidos, catalogo, cocina,
+                Clock.fixed(AHORA, ZoneId.of("America/Lima")));
+    }
+
+    /** Simula la base: asigna ids y conserva la version. */
+    private void persistenciaSimulada() {
+        when(cuentas.guardar(any())).thenAnswer(inv -> {
+            Cuenta c = inv.getArgument(0);
+            return Cuenta.reconstituir(c.getId() == null ? 20L : c.getId(), c.getTipo(), c.getMesa(),
+                    c.getClienteNombre(), c.getEstado(), c.getTotal(), c.getAbiertaEn(),
+                    c.getVersion() == null ? 0L : c.getVersion() + 1);
+        });
+        when(pedidos.guardar(any())).thenAnswer(inv -> {
+            Pedido p = inv.getArgument(0);
+            List<DetallePedido> detalles = new ArrayList<>();
+            for (DetallePedido d : p.getDetalles()) {
+                detalles.add(DetallePedido.reconstituir(secuencia.incrementAndGet(), d.getProductoId(),
+                        d.getPresentacionId(), d.getDescripcion(), d.getCantidad(), d.getPrecioUnitario(),
+                        d.requiereCocina(), d.esTaper()));
+            }
+            return Pedido.reconstituir(50L, p.getCuentaId(), p.getCreadoPor(), p.getEstado(), p.getCreadoEn(),
+                    p.getListoEn(), p.getEntregadoEn(), detalles);
+        });
+    }
+
+    @Test
+    void mesaLibre_abreCuenta_registraPedido_yEnviaComanda_hu07() {
+        List<LineaSolicitada> lineas = List.of(new LineaSolicitada(1L, null, 2), new LineaSolicitada(7L, 3L, 1));
+        when(cuentas.existeAbiertaEnMesa(new NumeroMesa(5))).thenReturn(false);
+        when(catalogo.cotizar(lineas)).thenReturn(List.of(CEVICHE, INCA_KOLA));
+        persistenciaSimulada();
+
+        PedidoRegistrado r = servicio.enMesa(5, 2L, lineas);
+
+        assertThat(r.cuenta().getId()).isEqualTo(20L);
+        assertThat(r.cuenta().getTotal()).isEqualTo(Dinero.de("36.00"));
+        assertThat(r.pedido().getEstado()).isEqualTo(EstadoPedido.PENDIENTE);
+        assertThat(r.pedido().getCreadoEn()).isEqualTo(AHORA);
+        assertThat(r.pedido().getCreadoPor()).isEqualTo(2L);
+
+        ArgumentCaptor<ComandaRegistrada> comanda = ArgumentCaptor.forClass(ComandaRegistrada.class);
+        verify(cocina).comandaRegistrada(comanda.capture());
+        assertThat(comanda.getValue().mesa()).isEqualTo(5);
+        assertThat(comanda.getValue().pedidoId()).isEqualTo(50L);
+        assertThat(comanda.getValue().items()).as("RN-06: la bebida no va a cocina")
+                .extracting(ComandaRegistrada.Item::descripcion).containsExactly("Ceviche de pescado");
+        assertThat(comanda.getValue().items().get(0).detalleId()).isNotNull();
+    }
+
+    @Test
+    void soloBebidas_noEnviaComanda_yElPedidoNaceEntregado_rn17() {
+        List<LineaSolicitada> lineas = List.of(new LineaSolicitada(7L, 3L, 2));
+        when(catalogo.cotizar(lineas)).thenReturn(List.of(INCA_KOLA));
+        persistenciaSimulada();
+
+        PedidoRegistrado r = servicio.enMesa(3, 2L, lineas);
+
+        assertThat(r.pedido().getEstado()).isEqualTo(EstadoPedido.ENTREGADO);
+        assertThat(r.pedido().getEntregadoEn()).isEqualTo(AHORA);
+        verifyNoInteractions(cocina);
+    }
+
+    @Test
+    void mesaOcupada_409_sinTocarNada_rn13() {
+        when(cuentas.existeAbiertaEnMesa(new NumeroMesa(5))).thenReturn(true);
+
+        assertThatThrownBy(() -> servicio.enMesa(5, 2L, List.of(new LineaSolicitada(1L, null, 1))))
+                .isInstanceOf(ConflictoNegocioException.class)
+                .hasFieldOrPropertyWithValue("codigo", "MESA_OCUPADA");
+        verify(cuentas, never()).guardar(any());
+        verifyNoInteractions(catalogo, pedidos, cocina);
+    }
+
+    @Test
+    void mesaInexistente_422() {
+        assertThatThrownBy(() -> servicio.enMesa(15, 2L, List.of(new LineaSolicitada(1L, null, 1))))
+                .hasFieldOrPropertyWithValue("codigo", "MESA_INVALIDA");
+        verifyNoInteractions(cuentas, catalogo);
+    }
+
+    @Test
+    void productoAgotado_422_yNoAbreLaCuenta() {
+        List<LineaSolicitada> lineas = List.of(new LineaSolicitada(1L, null, 1));
+        when(catalogo.cotizar(lineas)).thenReturn(List.of(
+                new ProductoVendible(1L, null, "Ceviche de pescado", Dinero.de("15"), true, false, false)));
+
+        assertThatThrownBy(() -> servicio.enMesa(5, 2L, lineas))
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasFieldOrPropertyWithValue("codigo", "PRODUCTO_NO_DISPONIBLE");
+        verify(cuentas, never()).guardar(any());
+        verifyNoInteractions(pedidos, cocina);
+    }
+
+    @Test
+    void sinItems_422_sinConsultarLaCarta() {
+        assertThatThrownBy(() -> servicio.enMesa(5, 2L, List.of()))
+                .hasFieldOrPropertyWithValue("codigo", "PEDIDO_VACIO");
+        verifyNoInteractions(catalogo);
+    }
+
+    @Test
+    void demasiadosItems_422_sinConsultarLaCarta() {
+        List<LineaSolicitada> lineas = Collections.nCopies(31, new LineaSolicitada(1L, null, 1));
+
+        assertThatThrownBy(() -> servicio.enMesa(5, 2L, lineas))
+                .hasFieldOrPropertyWithValue("codigo", "PEDIDO_DEMASIADO_GRANDE");
+        verifyNoInteractions(catalogo);
+    }
+}

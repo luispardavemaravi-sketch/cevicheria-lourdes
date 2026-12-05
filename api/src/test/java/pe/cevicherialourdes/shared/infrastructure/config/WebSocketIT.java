@@ -1,0 +1,195 @@
+package pe.cevicherialourdes.shared.infrastructure.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.net.URI;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketHttpHeaders;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.client.standard.StandardWebSocketClient;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+
+import pe.cevicherialourdes.support.IntegracionBase;
+import pe.cevicherialourdes.support.TokensDePrueba;
+
+/**
+ * WebSocket de punta a punta, con frames STOMP escritos a mano: asi se puede probar tambien lo que un
+ * cliente STOMP "bien portado" nunca haria (SUBSCRIBE sin CONNECT).
+ */
+class WebSocketIT extends IntegracionBase {
+
+    private static final long ESPERA_MS = 5000;
+
+    @LocalServerPort int puerto;
+    @Autowired JwtEncoder encoder;
+
+    private WebSocketSession sesion;
+    private final BlockingQueue<String> recibidos = new LinkedBlockingQueue<>();
+
+    @AfterEach
+    void cerrar() throws Exception {
+        if (sesion != null && sesion.isOpen()) {
+            sesion.close();
+        }
+    }
+
+    private void abrir(String origen) throws Exception {
+        WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
+        if (origen != null) {
+            headers.setOrigin(origen);
+        }
+        sesion = new StandardWebSocketClient().execute(new TextWebSocketHandler() {
+            @Override
+            protected void handleTextMessage(WebSocketSession s, TextMessage message) {
+                recibidos.add(message.getPayload());
+            }
+        }, headers, URI.create("ws://localhost:" + puerto + "/ws")).get(ESPERA_MS, TimeUnit.MILLISECONDS);
+    }
+
+    private void enviar(String comando, Map<String, String> encabezados) throws Exception {
+        StringBuilder frame = new StringBuilder(comando).append('\n');
+        encabezados.forEach((k, v) -> frame.append(k).append(':').append(v).append('\n'));
+        frame.append('\n').append('\0');
+        sesion.sendMessage(new TextMessage(frame.toString()));
+    }
+
+    private void connect(String token) throws Exception {
+        enviar("CONNECT", token == null
+                ? Map.of("accept-version", "1.2", "host", "localhost")
+                : Map.of("accept-version", "1.2", "host", "localhost", "Authorization", "Bearer " + token));
+    }
+
+    private void subscribe(String destino) throws Exception {
+        enviar("SUBSCRIBE", Map.of("id", "sub-0", "destination", destino));
+    }
+
+    private String siguiente() throws InterruptedException {
+        String frame = recibidos.poll(ESPERA_MS, TimeUnit.MILLISECONDS);
+        assertThat(frame).as("el servidor deberia responder").isNotNull();
+        return frame;
+    }
+
+    /** Si en este tiempo no llega un ERROR, la suscripcion fue aceptada. */
+    private void sinRespuesta(long ms) throws InterruptedException {
+        assertThat(recibidos.poll(ms, TimeUnit.MILLISECONDS)).isNull();
+    }
+
+    // ---- Los 4 rechazos -------------------------------------------------------------------
+
+    @Test
+    void rechazo1_connectSinToken_error() throws Exception {
+        abrir(null);
+        connect(null);
+
+        assertThat(siguiente()).startsWith("ERROR");
+    }
+
+    @Test
+    void rechazo2_connectConTokenInvalido_error() throws Exception {
+        abrir(null);
+        connect("esto.no.es-un-jwt");
+
+        assertThat(siguiente()).startsWith("ERROR");
+    }
+
+    @Test
+    void rechazo3_connectConTokenExpirado_error() throws Exception {
+        Instant hace9Horas = Instant.now().minus(Duration.ofHours(9));
+        String expirado = TokensDePrueba.emitir(encoder, 1L, "COCINA", hace9Horas, hace9Horas.plus(Duration.ofHours(8)));
+        abrir(null);
+        connect(expirado);
+
+        assertThat(siguiente()).startsWith("ERROR");
+    }
+
+    @Test
+    void rechazo4_subscribeSinConnectAutenticado_error() throws Exception {
+        abrir(null);
+        subscribe("/topic/cocina");
+
+        assertThat(siguiente()).startsWith("ERROR");
+    }
+
+    // ---- Autorizacion por destino y origen ------------------------------------------------
+
+    @Test
+    void mozoNoPuedeSuscribirseALaCocina_error() throws Exception {
+        abrir(null);
+        connect(tokenDe("MOZO"));
+        assertThat(siguiente()).startsWith("CONNECTED");
+
+        subscribe("/topic/cocina");
+
+        assertThat(siguiente()).startsWith("ERROR");
+    }
+
+    @Test
+    void handshakeDesdeOrigenNoPermitido_rechazado() {
+        assertThatThrownBy(() -> abrir("https://sitio-ajeno.example")).isNotNull();
+    }
+
+    @Test
+    void handshakeDesdeOrigenPermitido_aceptado() throws Exception {
+        abrir("http://localhost:4200");
+
+        assertThat(sesion.isOpen()).isTrue();
+    }
+
+    // ---- HU-07: la comanda llega a cocina despues del commit ------------------------------
+
+    @Test
+    void cocinaRecibeLaComanda_soloConLosPlatos_hu07() throws Exception {
+        liberarMesa(14);
+        abrir(null);
+        connect(tokenDe("COCINA"));
+        assertThat(siguiente()).startsWith("CONNECTED");
+        subscribe("/topic/cocina");
+        sinRespuesta(500);
+
+        var r = llamar(HttpMethod.POST, "/api/v1/pedidos/mesa", tokenDe("MOZO"), Map.of("mesa", 14, "items", List.of(
+                Map.of("productoId", productoId("Ceviche de pescado"), "cantidad", 2),
+                Map.of("productoId", productoId("Coca-Cola"), "presentacionId",
+                        presentacionId("Coca-Cola", "Personal"), "cantidad", 1))), Map.class);
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        String mensaje = siguiente();
+        assertThat(mensaje).startsWith("MESSAGE").contains("destination:/topic/cocina")
+                .contains("\"mesa\":14").contains("Ceviche de pescado").contains("\"cantidad\":2")
+                .doesNotContain("Coca-Cola");
+        liberarMesa(14);
+    }
+
+    @Test
+    void pedidoSoloDeBebidas_noLlegaACocina_rn17() throws Exception {
+        liberarMesa(13);
+        abrir(null);
+        connect(tokenDe("ADMIN"));
+        assertThat(siguiente()).startsWith("CONNECTED");
+        subscribe("/topic/cocina");
+        sinRespuesta(500);
+
+        var r = llamar(HttpMethod.POST, "/api/v1/pedidos/mesa", tokenDe("MOZO"), Map.of("mesa", 13, "items", List.of(
+                Map.of("productoId", productoId("Inca Kola"), "presentacionId",
+                        presentacionId("Inca Kola", "Gordita"), "cantidad", 3))), Map.class);
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        sinRespuesta(1500);
+        liberarMesa(13);
+    }
+}

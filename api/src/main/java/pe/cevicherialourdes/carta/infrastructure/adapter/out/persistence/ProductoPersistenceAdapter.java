@@ -1,5 +1,7 @@
 package pe.cevicherialourdes.carta.infrastructure.adapter.out.persistence;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -29,6 +31,11 @@ class ProductoPersistenceAdapter implements ProductoRepositorio {
     @Override
     public Optional<Producto> buscarPorId(Long id) {
         return jpa.findById(id).map(ProductoEntity::aDominio);
+    }
+
+    @Override
+    public List<Producto> buscarPorIds(Collection<Long> ids) {
+        return jpa.findAllById(ids).stream().map(ProductoEntity::aDominio).toList();
     }
 
     @Override

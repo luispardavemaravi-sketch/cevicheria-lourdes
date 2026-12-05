@@ -48,7 +48,7 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 10. Eventos a WebSocket solo DESPUÉS del commit: `@TransactionalEventListener(phase = AFTER_COMMIT)`.
 11. Concurrencia de cobro: `@Version` en `cuenta` (bloqueo optimista).
 12. Logs con SLF4J, sin `System.out`, sin PIN, JWT ni datos personales.
-13. Esquema: toda migración que ya está en `main` es inmutable (hoy V1–V5). Cambios = nueva migración con el siguiente número. `ddl-auto=validate`.
+13. Esquema: toda migración que ya está en `main` es inmutable. Cambios = nueva migración con el siguiente número. `ddl-auto=validate`.
 
 ## Definition of Done de cada historia
 
@@ -87,6 +87,7 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 | RN-16 | ADMIN tiene todos los permisos de MOZO |
 | RN-17 | Pedido sin ítems de cocina nace ENTREGADO (lo decide `Pedido.nuevo(...)`); `creado_en` = `entregado_en`, `listo_en` = null |
 | RN-18 | Solo cuentas de MESA admiten nuevos pedidos (HU-10); en PARA_LLEVAR → 422 `CUENTA_NO_ES_DE_MESA` |
+| RN-19 | Un aviso nuevo del mismo insumo con MAYOR prioridad escala el existente (200 + republica en `/topic/avisos`); igual o menor → 409 `AVISO_YA_PENDIENTE` |
 
 ## Historias por sprint (orden obligatorio)
 

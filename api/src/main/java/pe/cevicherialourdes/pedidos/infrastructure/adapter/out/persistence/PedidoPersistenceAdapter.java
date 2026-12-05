@@ -1,21 +1,100 @@
 package pe.cevicherialourdes.pedidos.infrastructure.adapter.out.persistence;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 
+import jakarta.persistence.EntityManager;
+import pe.cevicherialourdes.pedidos.domain.model.AcompanamientoQuitado;
+import pe.cevicherialourdes.pedidos.domain.model.DetallePedido;
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
 import pe.cevicherialourdes.pedidos.domain.port.out.PedidoRepositorio;
+import pe.cevicherialourdes.shared.domain.model.Dinero;
 
 @Component
 class PedidoPersistenceAdapter implements PedidoRepositorio {
 
     private final PedidoJpaRepository jpa;
+    private final EntityManager em;
 
-    PedidoPersistenceAdapter(PedidoJpaRepository jpa) {
+    PedidoPersistenceAdapter(PedidoJpaRepository jpa, EntityManager em) {
         this.jpa = jpa;
+        this.em = em;
     }
 
     @Override
     public Pedido guardar(Pedido pedido) {
         return jpa.saveAndFlush(PedidoEntity.desde(pedido)).aDominio(pedido);
+    }
+
+    /**
+     * 3 consultas fijas: el pedido, sus lineas no anuladas (descripcion, si va a cocina y si es taper salen de la
+     * carta) y los acompanamientos quitados.
+     */
+    @Override
+    public Optional<Pedido> buscarPorId(Long id) {
+        return jpa.findById(id).map(e -> e.aDominio(lineas(id)));
+    }
+
+    /**
+     * Doble barrera de concurrencia: (1) si la version leida ya no es la de la base, falla aqui mismo;
+     * (2) si otro confirma entre esta lectura y el flush, el {@code UPDATE ... WHERE version = ?} no toca filas
+     * y Hibernate lanza el mismo error. Ambos terminan en 409 CONFLICTO_CONCURRENTE.
+     */
+    @Override
+    public Pedido actualizarEstado(Pedido pedido) {
+        PedidoEntity e = jpa.findById(pedido.getId())
+                .orElseThrow(() -> new ObjectOptimisticLockingFailureException(PedidoEntity.class, pedido.getId()));
+        if (!Objects.equals(e.getVersion(), pedido.getVersion())) {
+            throw new ObjectOptimisticLockingFailureException(PedidoEntity.class, pedido.getId());
+        }
+        e.copiarEstado(pedido);
+        return jpa.saveAndFlush(e).aDominio(pedido.getDetalles());
+    }
+
+    private List<DetallePedido> lineas(Long pedidoId) {
+        @SuppressWarnings("unchecked")
+        List<Object[]> sinFilas = em.createNativeQuery("""
+                        SELECT s.detalle_id, a.id, a.nombre
+                        FROM detalle_sin_acompanamiento s
+                        JOIN acompanamiento a ON a.id = s.acompanamiento_id
+                        JOIN detalle_pedido d ON d.id = s.detalle_id
+                        WHERE d.pedido_id = :id""")
+                .setParameter("id", pedidoId)
+                .getResultList();
+        Map<Long, List<AcompanamientoQuitado>> sin = new LinkedHashMap<>();
+        for (Object[] f : sinFilas) {
+            sin.computeIfAbsent(largo(f[0]), k -> new ArrayList<>())
+                    .add(new AcompanamientoQuitado(largo(f[1]), (String) f[2]));
+        }
+
+        @SuppressWarnings("unchecked")
+        List<Object[]> filas = em.createNativeQuery("""
+                        SELECT d.id, d.producto_id, d.presentacion_id,
+                               pr.nombre || COALESCE(' ' || pe.nombre, '') AS descripcion,
+                               d.cantidad, d.precio_unitario, pr.requiere_cocina, pr.categoria = 'TAPER' AS es_taper,
+                               d.nota
+                        FROM detalle_pedido d
+                        JOIN producto pr ON pr.id = d.producto_id
+                        LEFT JOIN presentacion pe ON pe.id = d.presentacion_id
+                        WHERE d.pedido_id = :id AND d.anulado = FALSE
+                        ORDER BY d.id""")
+                .setParameter("id", pedidoId)
+                .getResultList();
+        return filas.stream().map(f -> DetallePedido.reconstituir(largo(f[0]), largo(f[1]),
+                f[2] == null ? null : largo(f[2]), (String) f[3], ((Number) f[4]).intValue(),
+                Dinero.de((BigDecimal) f[5]), (Boolean) f[6], (Boolean) f[7], (String) f[8],
+                sin.getOrDefault(largo(f[0]), List.of()))).toList();
+    }
+
+    private static Long largo(Object valor) {
+        return ((Number) valor).longValue();
     }
 }

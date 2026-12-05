@@ -106,6 +106,13 @@ public final class Cuenta {
         return registrarPedido(creadoPor, detalles, ahora);
     }
 
+    /**
+     * RN-03: el pedido de esta cuenta ya esta en la cola de cocina: siempre en mesa; para llevar, solo pagada.
+     */
+    public boolean estaEnCocina() {
+        return tipo == TipoCuenta.MESA || estado == EstadoCuenta.PAGADA;
+    }
+
     private void exigirAbierta() {
         if (estado != EstadoCuenta.ABIERTA) {
             throw new ConflictoNegocioException("CUENTA_PAGADA", "La cuenta " + id + " ya esta pagada");

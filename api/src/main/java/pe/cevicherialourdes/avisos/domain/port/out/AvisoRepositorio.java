@@ -4,11 +4,20 @@ import java.util.Optional;
 
 import pe.cevicherialourdes.avisos.domain.model.AvisoInsumo;
 import pe.cevicherialourdes.avisos.domain.model.EstadoAviso;
+import pe.cevicherialourdes.avisos.domain.model.Prioridad;
 
 public interface AvisoRepositorio {
 
-    /** RN-15: hay un aviso PENDIENTE o PREPARANDO del insumo. */
-    boolean existeNoListoDe(Long insumoId);
+    /** RN-15: el aviso PENDIENTE o PREPARANDO del insumo (hay como maximo uno), con el nombre del insumo. */
+    Optional<AvisoInsumo> buscarNoListoDe(Long insumoId);
+
+    /**
+     * RN-19: guarda la nueva prioridad solo si el aviso sigue no LISTO y con {@code prioridadLeida}
+     * (compare-and-set).
+     *
+     * @return false si otro lo cambio entre la lectura y esta escritura
+     */
+    boolean escalar(AvisoInsumo aviso, Prioridad prioridadLeida);
 
     /**
      * Si dos mozos avisan a la vez el mismo insumo, el indice {@code ux_aviso_pendiente} rechaza al segundo:

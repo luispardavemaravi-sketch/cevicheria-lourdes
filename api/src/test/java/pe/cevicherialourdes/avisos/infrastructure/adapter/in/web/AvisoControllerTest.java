@@ -29,6 +29,7 @@ import pe.cevicherialourdes.avisos.domain.model.EstadoAviso;
 import pe.cevicherialourdes.avisos.domain.model.Prioridad;
 import pe.cevicherialourdes.avisos.domain.port.in.AtenderAvisoUseCase;
 import pe.cevicherialourdes.avisos.domain.port.in.EnviarAvisoUseCase;
+import pe.cevicherialourdes.avisos.domain.port.in.EnviarAvisoUseCase.AvisoEnviado;
 import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
 import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
@@ -50,9 +51,19 @@ class AvisoControllerTest {
         return mvc.perform(usuario == null ? peticion : peticion.with(usuario));
     }
 
-    private static AvisoInsumo creado() {
-        return AvisoInsumo.reconstituir(70L, 4L, "Cebolla", 2L, Prioridad.URGENTE, EstadoAviso.PENDIENTE,
-                Instant.parse("2026-12-06T15:30:00Z"), null, null);
+    private static AvisoEnviado creado() {
+        return new AvisoEnviado(AvisoInsumo.reconstituir(70L, 4L, "Cebolla", 2L, Prioridad.URGENTE,
+                EstadoAviso.PENDIENTE, Instant.parse("2026-12-06T15:30:00Z"), null, null), false);
+    }
+
+    @Test
+    void escalado_200_rn19() throws Exception {
+        when(enviar.enviar(4L, 2L, Prioridad.URGENTE)).thenReturn(new AvisoEnviado(creado().aviso(), true));
+
+        enviar(mozo(), CUERPO)
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.id").value(70))
+           .andExpect(jsonPath("$.prioridad").value("URGENTE"));
     }
 
     @Test

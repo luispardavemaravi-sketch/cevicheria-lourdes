@@ -8,7 +8,8 @@ import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
 
 /**
  * HU-28: aviso del mozo a cocina de que falta un insumo. RN-15: mientras haya uno no LISTO del mismo insumo no se
- * crea otro (lo garantiza el caso de uso y el indice unico parcial {@code ux_aviso_pendiente}).
+ * crea otro (lo garantiza el caso de uso y el indice unico parcial {@code ux_aviso_pendiente}). RN-19: si el nuevo
+ * trae MAYOR prioridad, se escala el existente ({@link #escalarA}).
  */
 public final class AvisoInsumo {
 
@@ -16,7 +17,7 @@ public final class AvisoInsumo {
     private final Long insumoId;
     private final String insumoNombre;
     private final Long creadoPor;
-    private final Prioridad prioridad;
+    private Prioridad prioridad;
     private EstadoAviso estado;
     private final Instant creadoEn;
     private Instant preparandoEn;
@@ -51,6 +52,22 @@ public final class AvisoInsumo {
                                            Instant preparandoEn, Instant listoEn) {
         return new AvisoInsumo(Objects.requireNonNull(id, "id"), insumoId, insumoNombre, creadoPor, prioridad,
                 estado, creadoEn, preparandoEn, listoEn);
+    }
+
+    /**
+     * RN-19: un aviso repetido del mismo insumo solo cuenta si sube la prioridad; igual o menor -> 409
+     * AVISO_YA_PENDIENTE (RN-15). El estado (PENDIENTE o PREPARANDO) y las fechas no cambian.
+     */
+    public void escalarA(Prioridad nueva) {
+        Objects.requireNonNull(nueva, "nueva");
+        if (estado == EstadoAviso.LISTO) {
+            throw new IllegalStateException("Un aviso LISTO no se escala: se crea uno nuevo");
+        }
+        if (!nueva.esMayorQue(prioridad)) {
+            throw new ConflictoNegocioException("AVISO_YA_PENDIENTE", "Ya hay un aviso " + prioridad + " de '"
+                    + insumoNombre + "' que cocina no termino (RN-15); solo se puede subir la prioridad (RN-19)");
+        }
+        prioridad = nueva;
     }
 
     /**

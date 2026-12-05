@@ -219,6 +219,28 @@ class WebSocketIT extends IntegracionBase {
     }
 
     @Test
+    void avisoEscalado_seRepublica_rn19() throws Exception {
+        long insumo = crearInsumo(unico("Cancha"), true);
+        String mozo = tokenDe("MOZO");
+        var primero = llamar(HttpMethod.POST, "/api/v1/avisos", mozo,
+                Map.of("insumoId", insumo, "prioridad", "NORMAL"), Map.class);
+        long avisoId = ((Number) primero.getBody().get("id")).longValue();
+        abrir(null);
+        connect(tokenDe("COCINA"));
+        assertThat(siguiente()).startsWith("CONNECTED");
+        subscribe("/topic/avisos");
+        sinRespuesta(500);
+
+        var r = llamar(HttpMethod.POST, "/api/v1/avisos", mozo, Map.of("insumoId", insumo, "prioridad", "URGENTE"),
+                Map.class);
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        assertThat(siguiente()).startsWith("MESSAGE").contains("\"id\":" + avisoId)
+                .contains("\"prioridad\":\"URGENTE\"");
+        borrarInsumo(insumo);
+    }
+
+    @Test
     void avisoRechazado_noSePublica_hu28() throws Exception {
         long insumo = crearInsumo(unico("Cancha"), false);
         abrir(null);

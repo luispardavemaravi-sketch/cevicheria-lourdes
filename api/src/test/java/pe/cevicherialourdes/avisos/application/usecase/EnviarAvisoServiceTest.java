@@ -46,14 +46,17 @@ class EnviarAvisoServiceTest {
     @Test
     void enviar_guardaPendiente_yPublica() {
         when(insumos.buscarPorId(4L)).thenReturn(Optional.of(Insumo.reconstituir(4L, "Cebolla", 4, true)));
-        when(avisos.existeNoListoDe(4L)).thenReturn(false);
+        when(avisos.buscarNoListoDe(4L)).thenReturn(Optional.empty());
         when(avisos.guardar(any())).thenAnswer(i -> {
             AvisoInsumo a = i.getArgument(0);
             return AvisoInsumo.reconstituir(70L, a.getInsumoId(), a.getInsumoNombre(), a.getCreadoPor(),
                     a.getPrioridad(), a.getEstado(), a.getCreadoEn(), null, null);
         });
 
-        AvisoInsumo r = servicio().enviar(4L, 2L, Prioridad.URGENTE);
+        var enviado = servicio().enviar(4L, 2L, Prioridad.URGENTE);
+        AvisoInsumo r = enviado.aviso();
+
+        assertThat(enviado.escalado()).isFalse();
 
         assertThat(r.getId()).isEqualTo(70L);
         assertThat(r.getEstado()).isEqualTo(EstadoAviso.PENDIENTE);
@@ -82,15 +85,55 @@ class EnviarAvisoServiceTest {
         verifyNoInteractions(avisos, notificador);
     }
 
-    @Test
-    void yaHayUnoNoListo_409_rn15() {
-        when(insumos.buscarPorId(4L)).thenReturn(Optional.of(Insumo.reconstituir(4L, "Cebolla", 4, true)));
-        when(avisos.existeNoListoDe(4L)).thenReturn(true);
+    private static AvisoInsumo existente(Prioridad prioridad, EstadoAviso estado) {
+        return AvisoInsumo.reconstituir(60L, 4L, "Cebolla", 3L, prioridad, estado, AHORA.minusSeconds(120),
+                estado == EstadoAviso.PREPARANDO ? AHORA.minusSeconds(60) : null, null);
+    }
 
-        assertThatThrownBy(() -> servicio().enviar(4L, 2L, Prioridad.URGENTE))
+    private void hayUno(Prioridad prioridad, EstadoAviso estado) {
+        when(insumos.buscarPorId(4L)).thenReturn(Optional.of(Insumo.reconstituir(4L, "Cebolla", 4, true)));
+        when(avisos.buscarNoListoDe(4L)).thenReturn(Optional.of(existente(prioridad, estado)));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"URGENTE,URGENTE", "URGENTE,NORMAL", "NORMAL,NORMAL"})
+    void yaHayUnoNoListo_conIgualOMenorPrioridad_409_rn15(Prioridad actual, Prioridad nueva) {
+        hayUno(actual, EstadoAviso.PENDIENTE);
+
+        assertThatThrownBy(() -> servicio().enviar(4L, 2L, nueva))
                 .isInstanceOf(ConflictoNegocioException.class)
                 .hasFieldOrPropertyWithValue("codigo", "AVISO_YA_PENDIENTE");
         verify(avisos, never()).guardar(any());
+        verify(avisos, never()).escalar(any(), any());
+        verifyNoInteractions(notificador);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = EstadoAviso.class, names = {"PENDIENTE", "PREPARANDO"})
+    void conMayorPrioridad_escalaElExistente_yRepublica_rn19(EstadoAviso estado) {
+        hayUno(Prioridad.NORMAL, estado);
+        when(avisos.escalar(any(), any())).thenReturn(true);
+
+        var enviado = servicio().enviar(4L, 2L, Prioridad.URGENTE);
+
+        assertThat(enviado.escalado()).isTrue();
+        assertThat(enviado.aviso().getId()).as("el mismo aviso, no uno nuevo").isEqualTo(60L);
+        assertThat(enviado.aviso().getPrioridad()).isEqualTo(Prioridad.URGENTE);
+        assertThat(enviado.aviso().getEstado()).isEqualTo(estado);
+        verify(avisos).escalar(enviado.aviso(), Prioridad.NORMAL);
+        verify(avisos, never()).guardar(any());
+        ArgumentCaptor<AvisoPublicado> evento = ArgumentCaptor.forClass(AvisoPublicado.class);
+        verify(notificador).publicar(evento.capture());
+        assertThat(evento.getValue().aviso().getPrioridad()).isEqualTo(Prioridad.URGENTE);
+    }
+
+    @Test
+    void escaladoConcurrente_409ConflictoConcurrente_sinPublicar() {
+        hayUno(Prioridad.NORMAL, EstadoAviso.PENDIENTE);
+        when(avisos.escalar(any(), any())).thenReturn(false);
+
+        assertThatThrownBy(() -> servicio().enviar(4L, 2L, Prioridad.URGENTE))
+                .hasFieldOrPropertyWithValue("codigo", "CONFLICTO_CONCURRENTE");
         verifyNoInteractions(notificador);
     }
 }

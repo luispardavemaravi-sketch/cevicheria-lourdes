@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import pe.cevicherialourdes.avisos.domain.model.AvisoInsumo;
 import pe.cevicherialourdes.avisos.domain.model.EstadoAviso;
+import pe.cevicherialourdes.avisos.domain.model.Prioridad;
 import pe.cevicherialourdes.avisos.domain.port.out.AvisoRepositorio;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
 
@@ -45,13 +46,20 @@ class AvisoPersistenceAdapter implements AvisoRepositorio {
     }
 
     @Override
-    public boolean existeNoListoDe(Long insumoId) {
-        return jpa.existeConEstadoDistintoDe(insumoId, EstadoAviso.LISTO);
+    public Optional<AvisoInsumo> buscarNoListoDe(Long insumoId) {
+        return jpa.findFirstByInsumoIdAndEstadoNot(insumoId, EstadoAviso.LISTO).map(e -> e.aDominio(
+                insumos.findById(insumoId).map(InsumoEntity::getNombre).orElse(null)));
+    }
+
+    @Override
+    public boolean escalar(AvisoInsumo aviso, Prioridad prioridadLeida) {
+        return jpa.cambiarPrioridad(aviso.getId(), prioridadLeida, aviso.getPrioridad(), EstadoAviso.LISTO) == 1;
     }
 
     /**
      * saveAndFlush: la carrera de dos mozos avisando el mismo insumo (los dos pasaron el chequeo previo) choca
-     * aqui con {@value #INDICE_AVISO_PENDIENTE} y se vuelve 409 AVISO_YA_PENDIENTE (RN-15). Cualquier otra
+     * aqui con {@value #INDICE_AVISO_PENDIENTE} y se vuelve 409 AVISO_YA_PENDIENTE (RN-15; reintentar con mayor
+     * prioridad lo escala, RN-19). Cualquier otra
      * violacion se relanza tal cual (409 RESTRICCION_VIOLADA generico).
      */
     @Override

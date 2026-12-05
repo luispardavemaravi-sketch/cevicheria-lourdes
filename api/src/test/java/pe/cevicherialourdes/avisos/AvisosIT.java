@@ -52,23 +52,67 @@ class AvisosIT extends IntegracionBase {
     }
 
     @Test
-    void segundoAvisoDelMismoInsumo_409_hastaQueEsteListo_rn15() {
+    void segundoAvisoDelMismoInsumo_igualPrioridad409_mayorEscala_hastaQueEsteListo_rn15_rn19() {
         long insumo = crearInsumo(unico("Camote"), true);
         String mozo = tokenDe("MOZO");
         ResponseEntity<Map> primero = avisar(mozo, insumo, "NORMAL");
         long id = ((Number) primero.getBody().get("id")).longValue();
 
-        ResponseEntity<Map> repetido = avisar(mozo, insumo, "URGENTE");
+        ResponseEntity<Map> repetido = avisar(mozo, insumo, "NORMAL");
         assertThat(repetido.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(repetido.getBody()).containsEntry("code", "AVISO_YA_PENDIENTE");
 
         jdbc.update("UPDATE aviso_insumo SET estado = 'PREPARANDO', preparando_en = now() WHERE id = ?", id);
-        assertThat(avisar(mozo, insumo, "NORMAL").getStatusCode()).as("PREPARANDO tampoco esta LISTO")
-                .isEqualTo(HttpStatus.CONFLICT);
+        ResponseEntity<Map> escalado = avisar(mozo, insumo, "URGENTE");
+        assertThat(escalado.getStatusCode()).as("RN-19: mayor prioridad escala").isEqualTo(HttpStatus.OK);
+        assertThat(escalado.getBody()).containsEntry("id", (int) id).containsEntry("prioridad", "URGENTE")
+                .containsEntry("estado", "PREPARANDO");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM aviso_insumo WHERE insumo_id = ?", Integer.class,
+                insumo)).as("no se crea otro").isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT prioridad FROM aviso_insumo WHERE id = ?", String.class, id))
+                .isEqualTo("URGENTE");
+
+        assertThat(avisar(mozo, insumo, "URGENTE").getBody()).containsEntry("code", "AVISO_YA_PENDIENTE");
+        assertThat(avisar(mozo, insumo, "NORMAL").getBody()).as("menor tampoco")
+                .containsEntry("code", "AVISO_YA_PENDIENTE");
 
         jdbc.update("UPDATE aviso_insumo SET estado = 'LISTO', listo_en = now() WHERE id = ?", id);
         assertThat(avisar(mozo, insumo, "NORMAL").getStatusCode()).isEqualTo(HttpStatus.CREATED);
         borrarInsumo(insumo);
+    }
+
+    /** RN-19 con dos mozos escalando a la vez: uno 200 y el otro 409 (nunca dos escalados). */
+    @Test
+    void dosMozosEscalanALaVez_uno200_otro409() throws Exception {
+        String mozoA = tokenDe("MOZO");
+        String mozoB = tokenDe("MOZO");
+        ExecutorService hilos = Executors.newFixedThreadPool(2);
+        try {
+            for (int i = 0; i < 5; i++) {
+                long insumo = crearInsumo(unico("Pota"), true);
+                avisar(mozoA, insumo, "NORMAL");
+                CountDownLatch largada = new CountDownLatch(1);
+                Future<ResponseEntity<Map>> a = hilos.submit(() -> {
+                    largada.await();
+                    return avisar(mozoA, insumo, "URGENTE");
+                });
+                Future<ResponseEntity<Map>> b = hilos.submit(() -> {
+                    largada.await();
+                    return avisar(mozoB, insumo, "URGENTE");
+                });
+                largada.countDown();
+                List<ResponseEntity<Map>> r = List.of(a.get(20, TimeUnit.SECONDS), b.get(20, TimeUnit.SECONDS));
+
+                assertThat(r).extracting(ResponseEntity::getStatusCode)
+                        .containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+                assertThat(r).filteredOn(x -> x.getStatusCode() == HttpStatus.CONFLICT).singleElement()
+                        .satisfies(x -> assertThat(x.getBody().get("code"))
+                                .isIn("AVISO_YA_PENDIENTE", "CONFLICTO_CONCURRENTE"));
+                borrarInsumo(insumo);
+            }
+        } finally {
+            hilos.shutdownNow();
+        }
     }
 
     /** Dos mozos a la vez: el chequeo previo no basta; el indice ux_aviso_pendiente deja pasar solo a uno. */

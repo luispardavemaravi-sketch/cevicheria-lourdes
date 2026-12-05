@@ -3,6 +3,7 @@ package pe.cevicherialourdes.shared.infrastructure.adapter.in.web;
 import java.net.URI;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -17,7 +18,10 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.validation.method.ParameterErrors;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -81,6 +85,29 @@ public class GlobalExceptionHandler {
                 .toList();
         return responder(HttpStatus.BAD_REQUEST, "VALIDACION_FALLIDA",
                 "Hay campos con datos invalidos", campos);
+    }
+
+    /**
+     * Spring 6 valida asi un cuerpo que es una lista ({@code @RequestBody List<@Valid X>}): mismo formato que
+     * {@link #validacion}, con el indice del elemento en el campo ({@code [2].nombre}).
+     */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    ResponseEntity<ProblemDetail> validacionDeMetodo(HandlerMethodValidationException ex) {
+        List<CampoInvalido> campos = new ArrayList<>();
+        for (ParameterValidationResult resultado : ex.getParameterValidationResults()) {
+            if (resultado instanceof ParameterErrors errores) {
+                String prefijo = errores.getContainerIndex() == null ? "" : "[" + errores.getContainerIndex() + "].";
+                errores.getFieldErrors().forEach(e -> campos.add(
+                        new CampoInvalido(prefijo + e.getField(), e.getDefaultMessage())));
+            } else {
+                String nombre = resultado.getMethodParameter().getParameterName();
+                String campo = resultado.getContainerIndex() == null ? nombre
+                        : nombre + "[" + resultado.getContainerIndex() + "]";
+                resultado.getResolvableErrors().forEach(e -> campos.add(
+                        new CampoInvalido(campo, e.getDefaultMessage())));
+            }
+        }
+        return responder(HttpStatus.BAD_REQUEST, "VALIDACION_FALLIDA", "Hay campos con datos invalidos", campos);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

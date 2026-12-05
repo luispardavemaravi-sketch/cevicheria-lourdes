@@ -9,6 +9,8 @@ public interface CuentaRepositorio {
 
     boolean existeAbiertaEnMesa(NumeroMesa mesa);
 
+    long contarAbiertas();
+
     Optional<Cuenta> buscarPorId(Long id);
 
     /**

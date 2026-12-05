@@ -15,4 +15,7 @@ public interface CuentasPorCobrar {
      * pedido para llevar a cocina; los avisos salen despues del commit.
      */
     void marcarPagada(CuentaPorCobrar cuenta, Instant ahora);
+
+    /** Cuentas ABIERTAS (mesa o para llevar) de cualquier dia: con alguna no se cierra la caja (RN-11). */
+    long contarAbiertas();
 }

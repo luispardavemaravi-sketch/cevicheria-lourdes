@@ -4,6 +4,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import pe.cevicherialourdes.pedidos.domain.model.EstadoCuenta;
+
 interface CuentaJpaRepository extends JpaRepository<CuentaEntity, Long> {
 
     /** Usa el indice unico parcial ux_cuenta_mesa_abierta (V1). */
@@ -12,4 +14,6 @@ interface CuentaJpaRepository extends JpaRepository<CuentaEntity, Long> {
             where c.mesaNumero = :mesa and c.estado = pe.cevicherialourdes.pedidos.domain.model.EstadoCuenta.ABIERTA
             """)
     boolean existeAbiertaEnMesa(@Param("mesa") Short mesa);
+
+    long countByEstado(EstadoCuenta estado);
 }

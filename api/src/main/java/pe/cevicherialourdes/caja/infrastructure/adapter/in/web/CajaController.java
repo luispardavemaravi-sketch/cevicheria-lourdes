@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,6 +18,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
 import pe.cevicherialourdes.caja.domain.port.in.AbrirCajaUseCase;
+import pe.cevicherialourdes.caja.domain.port.in.CerrarCajaUseCase;
 import pe.cevicherialourdes.shared.domain.model.Dinero;
 
 @RestController
@@ -25,9 +27,11 @@ import pe.cevicherialourdes.shared.domain.model.Dinero;
 public class CajaController {
 
     private final AbrirCajaUseCase abrir;
+    private final CerrarCajaUseCase cerrar;
 
-    public CajaController(AbrirCajaUseCase abrir) {
+    public CajaController(AbrirCajaUseCase abrir, CerrarCajaUseCase cerrar) {
         this.abrir = abrir;
+        this.cerrar = cerrar;
     }
 
     @PostMapping("/apertura")
@@ -48,5 +52,28 @@ public class CajaController {
     public CajaResponse abrir(@Valid @RequestBody AbrirCajaRequest request,
                               @Parameter(hidden = true) @AuthenticationPrincipal Jwt usuario) {
         return CajaResponse.de(abrir.abrir(Dinero.de(request.montoInicial()), Long.valueOf(usuario.getSubject())));
+    }
+
+    @PostMapping("/{id}/cierre")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Cerrar la caja con el arqueo [HU-21]",
+            description = "Rol: ADMIN. Calcula las ventas por metodo de los cobros de esta caja, el efectivo "
+                    + "esperado (sencillo inicial + cobros en efectivo) y la diferencia (contado - esperado; "
+                    + "negativa = falta). Si la diferencia no es cero, la observacion es obligatoria (422). No se "
+                    + "cierra con cuentas sin cobrar (409 CUENTAS_ABIERTAS) ni dos veces (409 CAJA_YA_CERRADA: no "
+                    + "se reabre, RN-11). Queda registrado quien la cerro (del token, nunca del cuerpo).")
+    @ApiResponse(responseCode = "200", description = "Caja cerrada con su arqueo")
+    @ApiResponse(responseCode = "400", description = "VALIDACION_FALLIDA (efectivoContado ausente, negativo o con "
+            + "mas de 2 decimales; observacion de mas de 200), CUERPO_INVALIDO, PARAMETRO_INVALIDO")
+    @ApiResponse(responseCode = "401", description = "NO_AUTENTICADO")
+    @ApiResponse(responseCode = "403", description = "ACCESO_DENEGADO (solo ADMIN)")
+    @ApiResponse(responseCode = "404", description = "CAJA_NO_ENCONTRADA")
+    @ApiResponse(responseCode = "409", description = "CAJA_YA_CERRADA, CUENTAS_ABIERTAS")
+    @ApiResponse(responseCode = "422", description = "OBSERVACION_REQUERIDA (hay diferencia), "
+            + "OBSERVACION_INVALIDA, EFECTIVO_CONTADO_INVALIDO")
+    public CierreCajaResponse cerrar(@PathVariable Long id, @Valid @RequestBody CerrarCajaRequest request,
+                                     @Parameter(hidden = true) @AuthenticationPrincipal Jwt usuario) {
+        return CierreCajaResponse.de(cerrar.cerrar(id, Dinero.de(request.efectivoContado()), request.observacion(),
+                Long.valueOf(usuario.getSubject())));
     }
 }

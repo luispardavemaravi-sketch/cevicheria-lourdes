@@ -25,6 +25,9 @@ public interface LiquidarCuentaUseCase {
      */
     void marcarPagada(Long cuentaId, Long version, Instant ahora);
 
+    /** Cuentas aun por cobrar, de cualquier tipo y dia (HU-21: con alguna no se cierra la caja). */
+    long contarAbiertas();
+
     /** @param mesa null en PARA_LLEVAR; @param cliente null en MESA */
     record CuentaPorCobrar(Long id, TipoCuenta tipo, Integer mesa, String cliente, Dinero total, Long version) {
     }

@@ -123,4 +123,11 @@ class LiquidarCuentaServiceTest {
         verify(cuentas, never()).guardar(any());
         verifyNoInteractions(mesas, cocina);
     }
+
+    @Test
+    void contarAbiertas_delegaAlRepositorio_hu21() {
+        org.mockito.Mockito.when(cuentas.contarAbiertas()).thenReturn(3L);
+
+        org.assertj.core.api.Assertions.assertThat(servicio().contarAbiertas()).isEqualTo(3L);
+    }
 }

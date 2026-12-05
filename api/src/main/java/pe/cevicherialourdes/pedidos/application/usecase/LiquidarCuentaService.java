@@ -51,6 +51,12 @@ public class LiquidarCuentaService implements LiquidarCuentaUseCase {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public long contarAbiertas() {
+        return cuentas.contarAbiertas();
+    }
+
+    @Override
     @Transactional
     public void marcarPagada(Long cuentaId, Long version, Instant ahora) {
         Cuenta cuenta = buscar(cuentaId);

@@ -71,8 +71,19 @@ public class CajaEntity {
         return e;
     }
 
+    /** HU-21: solo cambia lo del cierre; fecha, sencillo y apertura no se tocan. */
+    void registrarCierre(Caja caja) {
+        estado = caja.getEstado();
+        efectivoContado = caja.getEfectivoContado() == null ? null : caja.getEfectivoContado().monto();
+        diferencia = caja.getDiferencia() == null ? null : caja.getDiferencia().monto();
+        observacion = caja.getObservacion();
+        cerradaPor = caja.getCerradaPor();
+        cerradaEn = caja.getCerradaEn();
+    }
+
     Caja aDominio() {
         return Caja.reconstituir(id, fecha, Dinero.de(montoInicial), estado, abiertaPor, abiertaEn, cerradaPor,
-                cerradaEn);
+                cerradaEn, efectivoContado == null ? null : Dinero.de(efectivoContado),
+                diferencia == null ? null : Dinero.de(diferencia), observacion);
     }
 }

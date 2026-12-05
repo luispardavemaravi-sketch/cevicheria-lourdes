@@ -4,3 +4,11 @@ app:
     secret: secreto-de-pruebas-con-mas-de-32-bytes-0123456789
   ws:
     origenes-permitidos: http://localhost:4200
+spring:
+  jpa:
+    properties:
+      hibernate:
+        generate_statistics: true   # ColaCocinaIT cuenta las consultas (HU-14, sin N+1)
+logging:
+  level:
+    org.hibernate.engine.internal.StatisticalLoggingSessionEventListener: WARN

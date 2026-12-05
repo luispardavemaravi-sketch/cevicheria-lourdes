@@ -152,7 +152,8 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 | GET | `/reportes/ventas-dia`, `/reportes/ganancia-mes`, `/reportes/ranking` | ADMIN |
 | POST | `/avisos` | MOZO |
 | PATCH | `/avisos/{id}/estado` | COCINA |
-| GET/PUT | `/insumos` | ADMIN |
+| GET | `/insumos` (solo activos; `incluirInactivos=true` solo ADMIN, otro rol → 403) | autenticado |
+| PUT | `/insumos` (lista completa: crea, renombra, reordena, desactiva) | ADMIN |
 
 ## WebSocket
 

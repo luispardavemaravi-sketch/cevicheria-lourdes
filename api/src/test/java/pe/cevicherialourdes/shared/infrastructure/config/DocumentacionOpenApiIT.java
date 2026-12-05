@@ -143,6 +143,17 @@ class DocumentacionOpenApiIT extends IntegracionBase {
     }
 
     @Test
+    void aperturaDeCaja_documentaRolYErrores_hu18() throws Exception {
+        JsonNode doc = documento();
+        String ruta = "/api/v1/cajas/apertura";
+        assertThat(doc.path("paths").path(ruta).path("post").path("description").asText()).startsWith("Rol: ADMIN");
+        for (String codigo : new String[] {"400", "401", "403", "409", "422"}) {
+            assertThat(refProblem(respuesta(doc, ruta, "post", codigo))).as("POST %s %s", ruta, codigo)
+                    .isEqualTo(REF_PROBLEM);
+        }
+    }
+
+    @Test
     void idempotencyKey_obligatoriaEnLosPostQueCreanPedidos_issue14() throws Exception {
         JsonNode doc = documento();
         for (String ruta : new String[] {"/api/v1/pedidos/mesa", "/api/v1/pedidos/para-llevar",

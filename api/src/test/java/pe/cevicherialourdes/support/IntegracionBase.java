@@ -77,6 +77,17 @@ public abstract class IntegracionBase {
         jdbc.update("DELETE FROM cuenta WHERE mesa_numero = ?", mesa);
     }
 
+    /** RN-14: el dia operativo de hoy en Lima. */
+    protected static java.time.LocalDate hoyEnLima() {
+        return java.time.LocalDate.now(java.time.ZoneId.of("America/Lima"));
+    }
+
+    /** Borra la caja de hoy (y sus pagos) para que una prueba pueda abrirla. */
+    protected void borrarCajaDeHoy() {
+        jdbc.update("DELETE FROM pago WHERE caja_id IN (SELECT id FROM caja WHERE fecha = ?)", hoyEnLima());
+        jdbc.update("DELETE FROM caja WHERE fecha = ?", hoyEnLima());
+    }
+
     /** Borra las cuentas para llevar (y sus pedidos) de un cliente; las pruebas usan nombres unicos. */
     protected void borrarCuentasDeCliente(String cliente) {
         jdbc.update("""

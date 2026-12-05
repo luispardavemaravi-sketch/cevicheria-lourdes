@@ -196,6 +196,45 @@ class WebSocketIT extends IntegracionBase {
         liberarMesa(13);
     }
 
+    // ---- HU-28: el aviso de insumo llega a cocina despues del commit -----------------------
+
+    @Test
+    void cocinaRecibeElAvisoDeInsumo_hu28() throws Exception {
+        String nombre = unico("Cancha");
+        long insumo = crearInsumo(nombre, true);
+        abrir(null);
+        connect(tokenDe("COCINA"));
+        assertThat(siguiente()).startsWith("CONNECTED");
+        subscribe("/topic/avisos");
+        sinRespuesta(500);
+
+        var r = llamar(HttpMethod.POST, "/api/v1/avisos", tokenDe("MOZO"),
+                Map.of("insumoId", insumo, "prioridad", "URGENTE"), Map.class);
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+
+        assertThat(siguiente()).startsWith("MESSAGE").contains("destination:/topic/avisos")
+                .contains("\"insumo\":\"" + nombre + "\"").contains("\"prioridad\":\"URGENTE\"")
+                .contains("\"estado\":\"PENDIENTE\"");
+        borrarInsumo(insumo);
+    }
+
+    @Test
+    void avisoRechazado_noSePublica_hu28() throws Exception {
+        long insumo = crearInsumo(unico("Cancha"), false);
+        abrir(null);
+        connect(tokenDe("ADMIN"));
+        assertThat(siguiente()).startsWith("CONNECTED");
+        subscribe("/topic/avisos");
+        sinRespuesta(500);
+
+        var r = llamar(HttpMethod.POST, "/api/v1/avisos", tokenDe("MOZO"),
+                Map.of("insumoId", insumo, "prioridad", "NORMAL"), Map.class);
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+
+        sinRespuesta(1500);
+        borrarInsumo(insumo);
+    }
+
     // ---- HU-08: para llevar no va a cocina hasta pagarse (RN-03) --------------------------
 
     private void cocinaEscuchando() throws Exception {

@@ -16,6 +16,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import pe.cevicherialourdes.carta.domain.model.Categoria;
@@ -42,6 +43,9 @@ public class ProductoController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Listar la carta [HU-03]",
             description = "Rol: cualquier usuario autenticado. Ordenado por nombre; maximo 100 por pagina.")
+    @ApiResponse(responseCode = "200", description = "Pagina de productos")
+    @ApiResponse(responseCode = "400", description = "PARAMETRO_INVALIDO (categoria inexistente)")
+    @ApiResponse(responseCode = "401", description = "NO_AUTENTICADO")
     public PaginaResponse<ProductoResponse> listar(
             @RequestParam(required = false) Categoria categoria,
             @Parameter(description = "true = incluye los dados de baja")
@@ -56,6 +60,14 @@ public class ProductoController {
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Crear producto [HU-03]",
             description = "Rol: ADMIN. 409 PRODUCTO_DUPLICADO; 422 PRECIO_INVALIDO, PRECIO_EN_PRESENTACION.")
+    @ApiResponse(responseCode = "201", description = "Producto creado; Location apunta a /productos/{id}")
+    @ApiResponse(responseCode = "400", description = "VALIDACION_FALLIDA, CUERPO_INVALIDO")
+    @ApiResponse(responseCode = "401", description = "NO_AUTENTICADO")
+    @ApiResponse(responseCode = "403", description = "ACCESO_DENEGADO (solo ADMIN)")
+    @ApiResponse(responseCode = "409", description = "PRODUCTO_DUPLICADO")
+    @ApiResponse(responseCode = "422", description = "NOMBRE_INVALIDO, PRECIO_INVALIDO, PRECIO_EN_PRESENTACION, "
+            + "PRESENTACION_REQUERIDA, PRESENTACION_SOLO_EN_BEBIDA, PRESENTACION_DUPLICADA, "
+            + "ACOMPANAMIENTO_SOLO_EN_PLATO, ACOMPANAMIENTO_DUPLICADO")
     public ResponseEntity<ProductoResponse> crear(@Valid @RequestBody ProductoRequest request) {
         Producto creado = productos.crear(mapper.aDatos(request));
         URI ubicacion = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}")
@@ -68,6 +80,14 @@ public class ProductoController {
     @Operation(summary = "Editar o dar de baja un producto [HU-03]",
             description = "Rol: ADMIN. activo=false es la baja logica. 404 PRODUCTO_NO_ENCONTRADO; "
                     + "409 PRODUCTO_DUPLICADO; 422 CATEGORIA_NO_MODIFICABLE, PRECIO_INVALIDO.")
+    @ApiResponse(responseCode = "200", description = "Producto actualizado")
+    @ApiResponse(responseCode = "400", description = "VALIDACION_FALLIDA, CUERPO_INVALIDO, PARAMETRO_INVALIDO")
+    @ApiResponse(responseCode = "401", description = "NO_AUTENTICADO")
+    @ApiResponse(responseCode = "403", description = "ACCESO_DENEGADO (solo ADMIN)")
+    @ApiResponse(responseCode = "404", description = "PRODUCTO_NO_ENCONTRADO")
+    @ApiResponse(responseCode = "409", description = "PRODUCTO_DUPLICADO")
+    @ApiResponse(responseCode = "422", description = "CATEGORIA_NO_MODIFICABLE, NOMBRE_INVALIDO, PRECIO_INVALIDO, "
+            + "PRECIO_EN_PRESENTACION, PRESENTACION_REQUERIDA, PRESENTACION_DUPLICADA, ACOMPANAMIENTO_SOLO_EN_PLATO")
     public ProductoResponse actualizar(@PathVariable Long id, @Valid @RequestBody ProductoRequest request) {
         return mapper.aResponse(productos.actualizar(id, mapper.aDatos(request)));
     }

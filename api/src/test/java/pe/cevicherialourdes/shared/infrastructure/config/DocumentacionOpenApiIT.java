@@ -1,0 +1,71 @@
+package pe.cevicherialourdes.shared.infrastructure.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import pe.cevicherialourdes.support.IntegracionBase;
+
+/**
+ * Deuda del sprint 1: las respuestas de error en Swagger mostraban el DTO de exito (LoginResponse,
+ * ProductoResponse) en vez del ProblemDetail que de verdad devuelve la API.
+ */
+class DocumentacionOpenApiIT extends IntegracionBase {
+
+    private static final String REF_PROBLEM = "#/components/schemas/ProblemDetail";
+
+    private JsonNode documento() throws Exception {
+        ResponseEntity<String> r = http.getForEntity("/v3/api-docs", String.class);
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.OK);
+        return new ObjectMapper().readTree(r.getBody());
+    }
+
+    private static JsonNode respuesta(JsonNode doc, String ruta, String metodo, String codigo) {
+        JsonNode nodo = doc.path("paths").path(ruta).path(metodo).path("responses").path(codigo);
+        assertThat(nodo.isMissingNode()).as("%s %s %s documentado", metodo, ruta, codigo).isFalse();
+        return nodo;
+    }
+
+    private static String refProblem(JsonNode respuesta) {
+        return respuesta.path("content").path("application/problem+json").path("schema").path("$ref").asText();
+    }
+
+    @Test
+    void erroresDelLogin_documentanProblemDetail() throws Exception {
+        JsonNode doc = documento();
+        for (String codigo : new String[] {"400", "401", "423"}) {
+            JsonNode r = respuesta(doc, "/api/v1/auth/login", "post", codigo);
+            assertThat(refProblem(r)).as("login %s", codigo).isEqualTo(REF_PROBLEM);
+            assertThat(r.path("content").has("*/*")).as("sin el DTO de exito").isFalse();
+        }
+    }
+
+    @Test
+    void exitoDelLogin_siguiendoLoginResponse() throws Exception {
+        JsonNode ok = respuesta(documento(), "/api/v1/auth/login", "post", "200");
+        assertThat(ok.toString()).contains("LoginResponse").doesNotContain("ProblemDetail");
+    }
+
+    @Test
+    void erroresDeProductos_documentanProblemDetail() throws Exception {
+        JsonNode doc = documento();
+        for (String codigo : new String[] {"400", "401", "403", "409", "422"}) {
+            assertThat(refProblem(respuesta(doc, "/api/v1/productos", "post", codigo)))
+                    .as("POST productos %s", codigo).isEqualTo(REF_PROBLEM);
+        }
+        assertThat(refProblem(respuesta(doc, "/api/v1/productos/{id}", "put", "404"))).isEqualTo(REF_PROBLEM);
+        assertThat(respuesta(doc, "/api/v1/productos", "post", "201").toString()).contains("ProductoResponse");
+    }
+
+    @Test
+    void esquemaProblemDetail_traeElCodigoEstable() throws Exception {
+        JsonNode esquema = documento().path("components").path("schemas").path("ProblemDetail");
+        assertThat(esquema.path("properties").has("code")).isTrue();
+        assertThat(esquema.path("properties").has("fields")).isTrue();
+    }
+}

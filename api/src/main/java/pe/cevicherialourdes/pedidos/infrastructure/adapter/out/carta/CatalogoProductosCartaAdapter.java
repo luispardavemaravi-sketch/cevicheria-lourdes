@@ -52,7 +52,7 @@ class CatalogoProductosCartaAdapter implements CatalogoProductos {
         Dinero precio = producto.precioPara(linea.presentacionId());
         return new ProductoVendible(producto.getId(), linea.presentacionId(), descripcion(producto, linea), precio,
                 producto.isRequiereCocina(), producto.getCategoria() == Categoria.TAPER,
-                producto.isActivo() && producto.isDisponible(),
+                producto.isActivo(), !producto.isDisponible(),
                 producto.getAcompanamientos().stream()
                         .collect(Collectors.toMap(Acompanamiento::id, Acompanamiento::nombre)));
     }

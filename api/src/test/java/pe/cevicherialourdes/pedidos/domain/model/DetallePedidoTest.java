@@ -15,8 +15,8 @@ import pe.cevicherialourdes.shared.domain.model.Dinero;
 
 class DetallePedidoTest {
 
-    private static ProductoVendible ceviche(boolean vendible) {
-        return new ProductoVendible(1L, null, "Ceviche de pescado", Dinero.de("15.00"), true, false, vendible);
+    private static ProductoVendible ceviche(boolean enCarta) {
+        return new ProductoVendible(1L, null, "Ceviche de pescado", Dinero.de("15.00"), true, false, enCarta);
     }
 
     @Test
@@ -30,10 +30,20 @@ class DetallePedidoTest {
     }
 
     @Test
-    void productoAgotadoOInactivo_422() {
+    void productoDadoDeBaja_422_noDisponible() {
         assertThatThrownBy(() -> DetallePedido.nuevo(ceviche(false), 1))
                 .isInstanceOf(ReglaNegocioException.class)
                 .hasFieldOrPropertyWithValue("codigo", "PRODUCTO_NO_DISPONIBLE");
+    }
+
+    @Test
+    void productoAgotado_422_agotado_hu06() {
+        ProductoVendible agotado = new ProductoVendible(1L, null, "Ceviche de pescado", Dinero.de("15.00"), true,
+                false, true, true, Map.of());
+
+        assertThatThrownBy(() -> DetallePedido.nuevo(agotado, 1))
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasFieldOrPropertyWithValue("codigo", "PRODUCTO_AGOTADO");
     }
 
     @ParameterizedTest

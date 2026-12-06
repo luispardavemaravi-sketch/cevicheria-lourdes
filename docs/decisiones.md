@@ -172,3 +172,11 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
   - Ventas = cuentas PAGADA cuyo `pagada_en` cae en el mes de Lima: del día 1 a las 00:00 al día 1 del mes siguiente (RN-09, RN-14). Es el mismo criterio que HU-24, así que la suma de los `ventas-dia` del mes da las ventas del mes. Los gastos se suman por la columna `mes`.
   - "Días con ventas y sin gasto" = días (por `pagada_en` en Lima) con al menos una cuenta pagada y ningún gasto DIARIO con esa fecha. Es una alerta de posible olvido; un día con gasto y sin ventas no aparece.
   - Tres consultas agregadas en SQL. El NOT EXISTS usa `ix_gasto_fecha` (V11).
+- [HU-06] `PATCH /productos/{id}/disponibilidad` (ADMIN, COCINA) con `{"disponible": false|true}` → 200 con el producto.
+  - Se distinguen dos rechazos al pedir. Producto agotado (activo y `disponible = false`) → 422 `PRODUCTO_AGOTADO`. Producto dado de baja (HU-03) → 422 `PRODUCTO_NO_DISPONIBLE`, como antes. Para eso `ProductoVendible.vendible` se separó en `enCarta` y `agotado`.
+  - Cambia el contrato anterior: un producto agotado antes daba `PRODUCTO_NO_DISPONIBLE`. Por eso se actualizaron `PedidosMesaIT.productoAgotado_422_yLaMesaQuedaLibre`, `DetallePedidoTest` y `RegistrarPedidoServiceTest`, y la baja conserva su prueba.
+  - Al cambiar, se publica `{"tipo":"PRODUCTO_AGOTADO"|"PRODUCTO_DISPONIBLE","productoId","nombre","en"}` en `/topic/cocina` después del commit.
+  - Marcar lo que ya está así responde 200 sin guardar ni publicar (idempotente). Un producto dado de baja no se marca → 409 `PRODUCTO_INACTIVO`.
+  - Vale para cualquier producto activo, no solo para platos: una bebida también se agota.
+  - Lo que ya estaba pedido no se toca.
+  - `producto` no tiene `@Version`: si un PUT de ADMIN y un PATCH de COCINA coinciden, gana el último. El riesgo es bajo porque solo cambia el flag.

@@ -63,9 +63,12 @@ public final class DetallePedido {
     public static DetallePedido nuevo(ProductoVendible producto, int cantidad, String nota,
                                       List<Long> sinAcompanamientos) {
         Objects.requireNonNull(producto, "producto");
-        if (!producto.vendible()) {
+        if (!producto.enCarta()) {
             throw new ReglaNegocioException("PRODUCTO_NO_DISPONIBLE",
-                    "'" + producto.descripcion() + "' no esta disponible (agotado o fuera de la carta)");
+                    "'" + producto.descripcion() + "' ya no esta en la carta");
+        }
+        if (producto.agotado()) {
+            throw new ReglaNegocioException("PRODUCTO_AGOTADO", "'" + producto.descripcion() + "' esta agotado");
         }
         if (cantidad < 1 || cantidad > CANTIDAD_MAXIMA) {
             throw new ReglaNegocioException("CANTIDAD_INVALIDA",

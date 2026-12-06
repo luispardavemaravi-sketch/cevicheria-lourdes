@@ -46,7 +46,7 @@ public class CuentaController {
     @ApiResponse(responseCode = "404", description = "CUENTA_NO_ENCONTRADA")
     @ApiResponse(responseCode = "409", description = "CUENTA_PAGADA, CONFLICTO_CONCURRENTE")
     @ApiResponse(responseCode = "422", description = "CUENTA_NO_ES_DE_MESA, PRODUCTO_NO_ENCONTRADO, "
-            + "PRODUCTO_NO_DISPONIBLE, PRESENTACION_REQUERIDA, PRESENTACION_NO_VALIDA, PRESENTACION_NO_APLICA, "
+            + "PRODUCTO_NO_DISPONIBLE, PRODUCTO_AGOTADO, PRESENTACION_REQUERIDA, PRESENTACION_NO_VALIDA, PRESENTACION_NO_APLICA, "
             + "CANTIDAD_INVALIDA, ACOMPANAMIENTO_NO_PERTENECE, ACOMPANAMIENTO_DUPLICADO, NOTA_INVALIDA")
     public PedidoRegistradoResponse agregarPedido(@PathVariable Long id,
                                                   @Valid @RequestBody NuevoPedidoRequest request,
@@ -72,7 +72,7 @@ public class CuentaController {
     @ApiResponse(responseCode = "404", description = "CUENTA_NO_ENCONTRADA")
     @ApiResponse(responseCode = "409", description = "CUENTA_PAGADA, CUENTA_ANULADA, CONFLICTO_CONCURRENTE")
     @ApiResponse(responseCode = "422", description = "TAPER_SOLO_EN_MESA, TAPER_NO_DISPONIBLE, "
-            + "PRODUCTO_NO_DISPONIBLE, CANTIDAD_INVALIDA")
+            + "PRODUCTO_NO_DISPONIBLE, PRODUCTO_AGOTADO, CANTIDAD_INVALIDA")
     public PedidoRegistradoResponse agregarTaper(@PathVariable Long id, @Valid @RequestBody AgregarTaperRequest request,
                                                  @Parameter(hidden = true) @AuthenticationPrincipal Jwt usuario) {
         return mapper.aResponse(registrar.agregarTaper(id, Long.valueOf(usuario.getSubject()), request.cantidad()));

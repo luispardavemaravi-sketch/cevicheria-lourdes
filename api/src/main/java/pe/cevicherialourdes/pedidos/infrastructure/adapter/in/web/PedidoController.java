@@ -43,7 +43,7 @@ public class PedidoController {
     @ApiResponse(responseCode = "401", description = "NO_AUTENTICADO")
     @ApiResponse(responseCode = "403", description = "ACCESO_DENEGADO (solo MOZO o ADMIN)")
     @ApiResponse(responseCode = "409", description = "MESA_OCUPADA")
-    @ApiResponse(responseCode = "422", description = "PRODUCTO_NO_ENCONTRADO, PRODUCTO_NO_DISPONIBLE, PRESENTACION_REQUERIDA, "
+    @ApiResponse(responseCode = "422", description = "PRODUCTO_NO_ENCONTRADO, PRODUCTO_NO_DISPONIBLE, PRODUCTO_AGOTADO, PRESENTACION_REQUERIDA, "
             + "PRESENTACION_NO_VALIDA, PRESENTACION_NO_APLICA, CANTIDAD_INVALIDA, MESA_INVALIDA, "
             + "ACOMPANAMIENTO_NO_PERTENECE, ACOMPANAMIENTO_DUPLICADO, NOTA_INVALIDA")
     public PedidoRegistradoResponse enMesa(@Valid @RequestBody PedidoMesaRequest request,
@@ -66,7 +66,7 @@ public class PedidoController {
     @ApiResponse(responseCode = "401", description = "NO_AUTENTICADO")
     @ApiResponse(responseCode = "403", description = "ACCESO_DENEGADO (solo MOZO o ADMIN)")
     @ApiResponse(responseCode = "422", description = "TAPER_SOLO_EN_MESA, CLIENTE_INVALIDO, PRODUCTO_NO_ENCONTRADO, "
-            + "PRODUCTO_NO_DISPONIBLE, PRESENTACION_REQUERIDA, PRESENTACION_NO_VALIDA, PRESENTACION_NO_APLICA, "
+            + "PRODUCTO_NO_DISPONIBLE, PRODUCTO_AGOTADO, PRESENTACION_REQUERIDA, PRESENTACION_NO_VALIDA, PRESENTACION_NO_APLICA, "
             + "CANTIDAD_INVALIDA, ACOMPANAMIENTO_NO_PERTENECE, ACOMPANAMIENTO_DUPLICADO, NOTA_INVALIDA")
     public PedidoRegistradoResponse paraLlevar(@Valid @RequestBody PedidoParaLlevarRequest request,
                                                @Parameter(hidden = true) @AuthenticationPrincipal Jwt usuario) {

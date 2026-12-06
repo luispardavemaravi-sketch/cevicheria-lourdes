@@ -4,6 +4,8 @@ import java.time.Instant;
 
 import pe.cevicherialourdes.pedidos.domain.model.TipoCuenta;
 import pe.cevicherialourdes.shared.domain.model.Dinero;
+import pe.cevicherialourdes.shared.domain.model.Pagina;
+import pe.cevicherialourdes.shared.domain.model.Paginacion;
 
 /**
  * HU-19, lado de la cuenta. Lo usa el contexto {@code caja} para cobrar: primero consulta el total y la version,
@@ -25,8 +27,15 @@ public interface LiquidarCuentaUseCase {
      */
     void marcarPagada(Long cuentaId, Long version, Instant ahora);
 
-    /** Cuentas aun por cobrar, de cualquier tipo y dia (HU-21: con alguna no se cierra la caja). */
-    long contarAbiertas();
+    /**
+     * Cuentas ABIERTAS de cualquier tipo y dia, las mas antiguas primero (HU-21: con alguna no se cierra la caja;
+     * el ADMIN las ve para cobrarlas o anularlas, HU-31).
+     */
+    Pagina<CuentaAbierta> abiertas(Paginacion paginacion);
+
+    /** @param mesa null en PARA_LLEVAR; @param cliente null en MESA */
+    record CuentaAbierta(Long id, TipoCuenta tipo, Integer mesa, String cliente, Dinero total, Instant abiertaEn) {
+    }
 
     /** @param mesa null en PARA_LLEVAR; @param cliente null en MESA */
     record CuentaPorCobrar(Long id, TipoCuenta tipo, Integer mesa, String cliente, Dinero total, Long version) {

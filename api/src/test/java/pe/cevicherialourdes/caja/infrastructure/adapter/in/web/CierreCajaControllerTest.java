@@ -155,6 +155,26 @@ class CierreCajaControllerTest {
            .andExpect(jsonPath("$.code").value("CAJA_YA_CERRADA"));
     }
 
+    /** El 409 lista las cuentas que bloquean el cierre, para que ADMIN sepa cuales cobrar o anular. */
+    @Test
+    void cuentasAbiertas_409_conLaLista() throws Exception {
+        var cuentas = java.util.List.of(new pe.cevicherialourdes.caja.domain.model.CuentasSinCobrar.CuentaSinCobrar(
+                30L, "PARA_LLEVAR", null, "Rosa", new java.math.BigDecimal("15.00"),
+                Instant.parse("2026-12-04T15:00:00Z")));
+        when(cerrar.cerrar(anyLong(), any(), any(), any())).thenThrow(new ConflictoNegocioException(
+                "CUENTAS_ABIERTAS", "Hay 1", Map.of("totalCuentas", 1L, "cuentas", cuentas)));
+
+        enviar(URL, admin(), "{\"efectivoContado\":1}")
+           .andExpect(status().isConflict())
+           .andExpect(jsonPath("$.code").value("CUENTAS_ABIERTAS"))
+           .andExpect(jsonPath("$.totalCuentas").value(1))
+           .andExpect(jsonPath("$.cuentas[0].id").value(30))
+           .andExpect(jsonPath("$.cuentas[0].tipo").value("PARA_LLEVAR"))
+           .andExpect(jsonPath("$.cuentas[0].cliente").value("Rosa"))
+           .andExpect(jsonPath("$.cuentas[0].total").value(15.00))
+           .andExpect(jsonPath("$.cuentas[0].creadaEn").value("2026-12-04T15:00:00Z"));
+    }
+
     @Test
     void diferenciaSinObservacion_422() throws Exception {
         when(cerrar.cerrar(anyLong(), any(), any(), any()))

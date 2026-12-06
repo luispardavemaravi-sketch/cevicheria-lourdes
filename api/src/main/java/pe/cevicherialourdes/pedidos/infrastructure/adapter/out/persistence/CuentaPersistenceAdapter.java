@@ -2,6 +2,10 @@ package pe.cevicherialourdes.pedidos.infrastructure.adapter.out.persistence;
 
 import java.util.Optional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -10,6 +14,8 @@ import org.springframework.stereotype.Component;
 
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoCuenta;
+import pe.cevicherialourdes.shared.domain.model.Pagina;
+import pe.cevicherialourdes.shared.domain.model.Paginacion;
 import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
 import pe.cevicherialourdes.pedidos.domain.port.out.CuentaRepositorio;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
@@ -32,8 +38,11 @@ class CuentaPersistenceAdapter implements CuentaRepositorio {
     }
 
     @Override
-    public long contarAbiertas() {
-        return jpa.countByEstado(EstadoCuenta.ABIERTA);
+    public Pagina<Cuenta> abiertas(Paginacion paginacion) {
+        Page<CuentaEntity> pagina = jpa.findByEstado(EstadoCuenta.ABIERTA, PageRequest.of(paginacion.pagina(),
+                paginacion.tamano(), Sort.by("abiertaEn", "id")));
+        return new Pagina<>(pagina.getContent().stream().map(CuentaEntity::aDominio).toList(), paginacion.pagina(),
+                paginacion.tamano(), pagina.getTotalElements());
     }
 
     @Override

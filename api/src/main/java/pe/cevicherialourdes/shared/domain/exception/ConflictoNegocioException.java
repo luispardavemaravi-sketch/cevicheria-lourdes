@@ -6,4 +6,8 @@ public final class ConflictoNegocioException extends DomainException {
     public ConflictoNegocioException(String codigo, String mensaje) {
         super(codigo, mensaje);
     }
+
+    public ConflictoNegocioException(String codigo, String mensaje, java.util.Map<String, Object> detalles) {
+        super(codigo, mensaje, detalles);
+    }
 }

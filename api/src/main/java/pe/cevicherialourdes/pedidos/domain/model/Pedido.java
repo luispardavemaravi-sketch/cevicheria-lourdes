@@ -106,6 +106,20 @@ public final class Pedido {
         listoEn = null;
     }
 
+    /**
+     * HU-31: al anular la cuenta, un pedido aun PENDIENTE sale de la cola (queda ANULADO). Lo ya preparado (LISTO,
+     * ENTREGADO) no se revierte.
+     *
+     * @return true si se anulo
+     */
+    public boolean anularSiPendiente() {
+        if (estado != EstadoPedido.PENDIENTE) {
+            return false;
+        }
+        estado = EstadoPedido.ANULADO;
+        return true;
+    }
+
     /** Hasta cuando se puede deshacer el LISTO; null si no esta LISTO. */
     public Instant deshacerHasta() {
         return estado == EstadoPedido.LISTO && listoEn != null ? listoEn.plus(VENTANA_DESHACER) : null;

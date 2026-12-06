@@ -3,6 +3,7 @@ package pe.cevicherialourdes.caja.domain.port.out;
 import java.time.Instant;
 
 import pe.cevicherialourdes.caja.domain.model.CuentaPorCobrar;
+import pe.cevicherialourdes.caja.domain.model.CuentasSinCobrar;
 
 /** Las cuentas viven en el contexto {@code pedidos}; caja solo consulta el total y las marca pagadas. */
 public interface CuentasPorCobrar {
@@ -16,6 +17,9 @@ public interface CuentasPorCobrar {
      */
     void marcarPagada(CuentaPorCobrar cuenta, Instant ahora);
 
-    /** Cuentas ABIERTAS (mesa o para llevar) de cualquier dia: con alguna no se cierra la caja (RN-11). */
-    long contarAbiertas();
+    /**
+     * Cuentas ABIERTAS (mesa o para llevar) de cualquier dia: con alguna no se cierra la caja (RN-11). Las mas
+     * antiguas primero, hasta {@link CuentasSinCobrar#LIMITE}, y cuantas hay en total.
+     */
+    CuentasSinCobrar sinCobrar();
 }

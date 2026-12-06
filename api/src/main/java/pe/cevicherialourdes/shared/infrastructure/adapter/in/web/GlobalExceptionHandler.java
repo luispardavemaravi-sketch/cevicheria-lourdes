@@ -176,7 +176,9 @@ public class GlobalExceptionHandler {
     // ---------------------------------------------------------------------------------------
 
     private ResponseEntity<ProblemDetail> negocio(HttpStatus status, DomainException ex) {
-        return responder(status, ex.getCodigo(), ex.getMessage(), List.of());
+        ResponseEntity<ProblemDetail> respuesta = responder(status, ex.getCodigo(), ex.getMessage(), List.of());
+        ex.getDetalles().forEach(respuesta.getBody()::setProperty);
+        return respuesta;
     }
 
     private ResponseEntity<ProblemDetail> responder(HttpStatus status, String codigo, String detalle,

@@ -2,6 +2,7 @@ package pe.cevicherialourdes.caja.domain.model;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.Objects;
 
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
@@ -85,25 +86,27 @@ public final class Caja {
      * HU-21: arqueo y cierre. Diferencia = contado - esperado (negativa = falta, positiva = sobra).
      *
      * @param ventas          cobros de esta caja por metodo
-     * @param cuentasAbiertas cuentas sin pagar; con alguna no se cierra (RN-11)
+     * @param sinCobrar       cuentas abiertas; con alguna no se cierra (RN-11) y el 409 las lista
      * @param observacion     obligatoria si la diferencia no es cero
      * @param cerradaPor      usuario autenticado (del JWT, nunca del cuerpo)
      * @throws ConflictoNegocioException 409 CAJA_YA_CERRADA (RN-11: no se reabre ni se cierra dos veces),
      *                                   409 CUENTAS_ABIERTAS
      * @throws ReglaNegocioException     422 EFECTIVO_CONTADO_INVALIDO, OBSERVACION_REQUERIDA, OBSERVACION_INVALIDA
      */
-    public void cerrar(VentasPorMetodo ventas, long cuentasAbiertas, Dinero efectivoContado, String observacion,
-                       Long cerradaPor, Instant ahora) {
+    public void cerrar(VentasPorMetodo ventas, CuentasSinCobrar sinCobrar, Dinero efectivoContado,
+                       String observacion, Long cerradaPor, Instant ahora) {
         Objects.requireNonNull(ventas, "ventas");
+        Objects.requireNonNull(sinCobrar, "sinCobrar");
         Objects.requireNonNull(cerradaPor, "cerradaPor");
         Objects.requireNonNull(ahora, "ahora");
         if (!estaAbierta()) {
             throw new ConflictoNegocioException("CAJA_YA_CERRADA",
                     "La caja del " + fecha + " ya se cerro y no se reabre (RN-11)");
         }
-        if (cuentasAbiertas > 0) {
-            throw new ConflictoNegocioException("CUENTAS_ABIERTAS", "Hay " + cuentasAbiertas
-                    + " cuenta(s) sin cobrar: cobralas antes de cerrar la caja (RN-11)");
+        if (sinCobrar.hayAlguna()) {
+            throw new ConflictoNegocioException("CUENTAS_ABIERTAS", "Hay " + sinCobrar.total()
+                    + " cuenta(s) sin cobrar: cobralas o anulalas antes de cerrar la caja (RN-11)",
+                    Map.of("totalCuentas", sinCobrar.total(), "cuentas", sinCobrar.primeras()));
         }
         if (efectivoContado == null || efectivoContado.esNegativo()) {
             throw new ReglaNegocioException("EFECTIVO_CONTADO_INVALIDO",

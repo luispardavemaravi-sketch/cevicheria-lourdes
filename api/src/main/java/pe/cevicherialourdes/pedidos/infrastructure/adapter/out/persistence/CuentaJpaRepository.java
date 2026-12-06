@@ -15,5 +15,6 @@ interface CuentaJpaRepository extends JpaRepository<CuentaEntity, Long> {
             """)
     boolean existeAbiertaEnMesa(@Param("mesa") Short mesa);
 
-    long countByEstado(EstadoCuenta estado);
+    org.springframework.data.domain.Page<CuentaEntity> findByEstado(EstadoCuenta estado,
+            org.springframework.data.domain.Pageable pageable);
 }

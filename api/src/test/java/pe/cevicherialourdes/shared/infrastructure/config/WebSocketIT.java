@@ -317,6 +317,33 @@ class WebSocketIT extends IntegracionBase {
         liberarMesa(5);
     }
 
+    @Test
+    void anularMesa_publicaMesaLiberada_hu31() throws Exception {
+        liberarMesa(5);
+        var pedido = llamar(HttpMethod.POST, "/api/v1/pedidos/mesa", tokenDe("MOZO"), Map.of("mesa", 5,
+                "items", List.of(Map.of("productoId", productoId("Ceviche de pescado"), "cantidad", 1))), Map.class);
+        Number cuentaId = (Number) pedido.getBody().get("cuentaId");
+        abrir(null);
+        connect(tokenDe("MOZO"));
+        assertThat(siguiente()).startsWith("CONNECTED");
+        subscribe("/topic/mesas");
+        sinRespuesta(500);
+
+        var sinMotivo = llamar(HttpMethod.POST, "/api/v1/cuentas/" + cuentaId + "/anulacion", tokenAdmin(),
+                Map.of("motivo", " "), Map.class);
+        assertThat(sinMotivo.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        sinRespuesta(1000);
+
+        var anulada = llamar(HttpMethod.POST, "/api/v1/cuentas/" + cuentaId + "/anulacion", tokenAdmin(),
+                Map.of("motivo", "Prueba"), Map.class);
+        assertThat(anulada.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        assertThat(siguiente()).startsWith("MESSAGE").contains("destination:/topic/mesas")
+                .contains("\"tipo\":\"MESA_LIBERADA\"").contains("\"mesa\":5")
+                .contains("\"cuentaId\":" + cuentaId);
+        liberarMesa(5);
+    }
+
     @SuppressWarnings("rawtypes")
     private Map pedirParaLlevar(String cliente) {
         var r = llamar(HttpMethod.POST, "/api/v1/pedidos/para-llevar", tokenDe("MOZO"), Map.of("cliente", cliente,

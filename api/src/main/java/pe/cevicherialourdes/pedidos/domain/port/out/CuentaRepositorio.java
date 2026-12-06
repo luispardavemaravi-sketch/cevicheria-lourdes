@@ -2,6 +2,9 @@ package pe.cevicherialourdes.pedidos.domain.port.out;
 
 import java.util.Optional;
 
+import pe.cevicherialourdes.shared.domain.model.Pagina;
+import pe.cevicherialourdes.shared.domain.model.Paginacion;
+
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
 
@@ -9,7 +12,8 @@ public interface CuentaRepositorio {
 
     boolean existeAbiertaEnMesa(NumeroMesa mesa);
 
-    long contarAbiertas();
+    /** ABIERTAS de cualquier dia, por antiguedad (abierta_en, id). */
+    Pagina<Cuenta> abiertas(Paginacion paginacion);
 
     Optional<Cuenta> buscarPorId(Long id);
 

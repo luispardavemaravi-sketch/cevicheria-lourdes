@@ -153,6 +153,44 @@ class CierreCajaIT extends IntegracionBase {
         assertThat(estadoCaja(cajaId)).isEqualTo("ABIERTA");
     }
 
+    /**
+     * RN-11 con la decision del usuario: el 409 lista las cuentas abiertas de CUALQUIER dia (id, tipo, mesa o
+     * cliente, total, creadaEn), las mas antiguas primero. Anulada la que no se cobrara (HU-31), la caja cierra.
+     */
+    @Test
+    void cuentasAbiertas_409ConLaLista_yAnulandolaSeCierra_hu31() {
+        long cajaId = abrirCaja("0");
+        long mesa = abrirMesa(MESA, 1);
+        String cliente = unico("Rosa");
+        ResponseEntity<Map> llevar = llamar(HttpMethod.POST, "/api/v1/pedidos/para-llevar", mozo, Map.of(
+                "cliente", cliente, "items", List.of(Map.of("productoId", productoId("Ceviche de pescado"),
+                        "cantidad", 2))), Map.class);
+        long paraLlevar = ((Number) llevar.getBody().get("cuentaId")).longValue();
+        jdbc.update("UPDATE cuenta SET abierta_en = now() - interval '2 days' WHERE id = ?", paraLlevar);
+
+        ResponseEntity<Map> r = cerrar(cajaId, 0, null);
+
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(((Number) r.getBody().get("totalCuentas")).longValue()).isEqualTo(2);
+        List<Map<String, Object>> cuentas = (List<Map<String, Object>>) r.getBody().get("cuentas");
+        assertThat(cuentas).extracting(c -> ((Number) c.get("id")).longValue()).as("la de hace 2 dias primero")
+                .containsExactly(paraLlevar, mesa);
+        assertThat(cuentas.get(0)).containsEntry("tipo", "PARA_LLEVAR").containsEntry("cliente", cliente)
+                .containsKey("creadaEn").doesNotContainKey("mesa");
+        assertThat(num(cuentas.get(0).get("total"))).isEqualByComparingTo("30.00");
+        assertThat(cuentas.get(1)).containsEntry("tipo", "MESA").containsEntry("mesa", MESA);
+
+        assertThat(llamar(HttpMethod.POST, "/api/v1/cuentas/" + paraLlevar + "/anulacion", admin,
+                Map.of("motivo", "No vino a recoger"), Map.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(pagar(mesa, Map.of("metodo", "YAPE")).getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        ResponseEntity<Map> cierre = cerrar(cajaId, 0, null);
+
+        assertThat(cierre.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(num(cierre.getBody().get("totalVentas"))).as("la anulada no suma (RN-09)")
+                .isEqualByComparingTo("15.00");
+        borrarCuentasDeCliente(cliente);
+    }
+
     @Test
     void cerrada_noSeCierraOtraVez_niSeReabre_niCobra_rn11() {
         long cajaId = abrirCaja("10.00");

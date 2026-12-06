@@ -79,7 +79,7 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 | RN-08 | Efectivo: recibido ≥ monto; vuelto lo calcula el backend |
 | RN-09 | Cuenta PAGADA es inmutable; solo pagadas suman en reportes |
 | RN-10 | Solo ADMIN anula ítems, con motivo; anulación lógica y auditada |
-| RN-11 | Una caja por día; sin caja abierta no hay cobro (409 `CAJA_NO_ABIERTA`); no se cierra con cuentas abiertas; no se reabre |
+| RN-11 | Una caja por día; sin caja abierta no hay cobro (409 `CAJA_NO_ABIERTA`); no se cierra con cuentas abiertas de cualquier día (409 `CUENTAS_ABIERTAS` con la lista: id, tipo, mesa o cliente, total, creadaEn); no se reabre |
 | RN-12 | Ganancia mes = ventas pagadas − gastos diarios − gastos fijos del mes |
 | RN-13 | 14 mesas (1–14); mesa ocupada no admite otra cuenta (409 `MESA_OCUPADA`) |
 | RN-14 | Día operativo en America/Lima |
@@ -88,6 +88,7 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 | RN-17 | Pedido sin ítems de cocina nace ENTREGADO (lo decide `Pedido.nuevo(...)`); `creado_en` = `entregado_en`, `listo_en` = null |
 | RN-18 | Solo cuentas de MESA admiten nuevos pedidos (HU-10); en PARA_LLEVAR → 422 `CUENTA_NO_ES_DE_MESA` |
 | RN-19 | Un aviso nuevo del mismo insumo con MAYOR prioridad escala el existente (200 + republica en `/topic/avisos`); igual o menor → 409 `AVISO_YA_PENDIENTE` |
+| RN-20 | Solo ADMIN anula una cuenta, con motivo obligatorio (máx. 200), y solo si está ABIERTA (PAGADA → 409). Queda ANULADA, inmutable y sin sumar en ventas (RN-09). Auditoría: `anulada_por` (JWT), `anulada_en` (Clock), motivo. Si es de mesa, libera la mesa y publica `/topic/mesas` después del commit. Lo ya preparado en cocina no se revierte |
 
 ## Historias por sprint (orden obligatorio)
 
@@ -116,6 +117,7 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 - HU-19 Cobrar cuenta (efectivo con vuelto / Yape con nro. de operación opcional); libera la mesa; publica `/topic/mesas`. Cierra la brecha de RN-03: al pagar un PARA_LLEVAR se publica en `/topic/cocina`.
 - HU-21 Cerrar caja: ventas por método, efectivo esperado vs contado, diferencia con observación obligatoria si ≠ 0.
 - HU-13 Agregar táper a cuenta de mesa.
+- HU-31 Anular cuenta ABIERTA (ADMIN, motivo obligatorio); RN-20. Desbloquea el cierre de caja (RN-11).
 
 **Sprint 5**
 - HU-22 Gasto diario (categorías: PESCADO_MARISCOS, POTA, VERDURAS, ABARROTES, BEBIDAS, OTROS).
@@ -145,6 +147,7 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 | GET | `/mesas` | MOZO |
 | POST | `/pedidos/mesa`, `/pedidos/para-llevar` | MOZO |
 | POST | `/cuentas/{id}/pedidos`, `/cuentas/{id}/taper` | MOZO |
+| POST | `/cuentas/{id}/anulacion` | ADMIN |
 | DELETE | `/pedidos/{id}/items/{itemId}` | ADMIN |
 | GET | `/cocina/cola`, `/cocina/porciones` | COCINA |
 | PATCH | `/pedidos/{id}/estado` | COCINA, MOZO |

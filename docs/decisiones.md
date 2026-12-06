@@ -167,3 +167,8 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
   - "Por plato" se entrega como `porProducto` e incluye bebidas (por presentación) y táper, con su `categoria`. Así la suma de los importes cuadra con `total`, y quien quiera ver solo platos filtra por `categoria = PLATO`. La lista no se pagina: está acotada por el tamaño de la carta.
   - Se cuentan cuentas y pedidos por tipo. Una mesa puede tener varios pedidos (HU-10, HU-13), por eso "n.º de pedidos" y "n.º de cuentas" son números distintos.
   - Cuatro consultas agregadas en SQL, sin N+1. Usa el índice parcial `ix_cuenta_pagada_en`, que ya existe desde V1. Al principio agregué una V12 que lo duplicaba; la detectó la IT y se retiró antes del PR.
+- [HU-25] `GET /reportes/ganancia-mes?mes=YYYY-MM` (ADMIN). Sin `mes` usa el mes en curso en Lima; un mes futuro → 422 `MES_FUTURO`. El mes en curso se muestra parcial (hasta hoy).
+  - RN-12 se calcula en el dominio (`GananciaMes.ganancia()`) con `Dinero`: ventas − gastos diarios − gastos fijos. Puede ser negativa.
+  - Ventas = cuentas PAGADA cuyo `pagada_en` cae en el mes de Lima: del día 1 a las 00:00 al día 1 del mes siguiente (RN-09, RN-14). Es el mismo criterio que HU-24, así que la suma de los `ventas-dia` del mes da las ventas del mes. Los gastos se suman por la columna `mes`.
+  - "Días con ventas y sin gasto" = días (por `pagada_en` en Lima) con al menos una cuenta pagada y ningún gasto DIARIO con esa fecha. Es una alerta de posible olvido; un día con gasto y sin ventas no aparece.
+  - Tres consultas agregadas en SQL. El NOT EXISTS usa `ix_gasto_fecha` (V11).

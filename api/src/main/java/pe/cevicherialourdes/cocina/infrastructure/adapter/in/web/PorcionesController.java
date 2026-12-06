@@ -28,14 +28,15 @@ public class PorcionesController {
     @GetMapping("/porciones")
     @PreAuthorize("hasRole('COCINA')")
     @Operation(summary = "Porciones vendidas y pendientes del dia por plato [HU-17]",
-            description = "Rol: COCINA. Dia operativo de hoy en Lima (RN-14). Cuenta lo que llego a cocina hoy: de "
+            description = "Rol: COCINA (ADMIN tambien, RN-16). "
+                    + "Dia operativo de hoy en Lima (RN-14). Cuenta lo que llego a cocina hoy: de "
                     + "mesa al pedirse, para llevar al pagarse (RN-03). Solo platos (RN-06); sin lineas ni pedidos "
                     + "anulados ni cuentas anuladas. vendidas = preparadas + pendientes. Platos con mas pendientes "
                     + "primero; los totales son de todo el dia.")
     @ApiResponse(responseCode = "200", description = "Porciones del dia")
     @ApiResponse(responseCode = "400", description = "PARAMETRO_INVALIDO")
     @ApiResponse(responseCode = "401", description = "NO_AUTENTICADO")
-    @ApiResponse(responseCode = "403", description = "ACCESO_DENEGADO (solo COCINA)")
+    @ApiResponse(responseCode = "403", description = "ACCESO_DENEGADO (solo COCINA o ADMIN)")
     public PorcionesResponse porciones(
             @Parameter(description = "Pagina, base 0") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Tamano de pagina, maximo 100") @RequestParam(defaultValue = "50") int size) {

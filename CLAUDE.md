@@ -63,7 +63,7 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 
 ## Roles
 
-`ADMIN` (mamá) hereda todo lo de `MOZO` (RN-16, usa `RoleHierarchy`). `COCINA` (papá). `MOZO` (hijos los fines de semana).
+`ADMIN` (mamá) hereda todo lo de `MOZO` y de `COCINA` (RN-16, usa `RoleHierarchy`: ADMIN > MOZO, ADMIN > COCINA). `COCINA` (papá). `MOZO` (hijos los fines de semana). MOZO y COCINA no se heredan entre sí. En la tabla de la API, un endpoint de MOZO o de COCINA también lo puede usar ADMIN.
 
 ## Reglas de negocio
 
@@ -84,7 +84,7 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 | RN-13 | 14 mesas (1–14); mesa ocupada no admite otra cuenta (409 `MESA_OCUPADA`) |
 | RN-14 | Día operativo en America/Lima |
 | RN-15 | No se duplica un aviso de insumo mientras haya uno no LISTO del mismo insumo |
-| RN-16 | ADMIN tiene todos los permisos de MOZO |
+| RN-16 | ADMIN tiene todos los permisos de MOZO y de COCINA |
 | RN-17 | Pedido sin ítems de cocina nace ENTREGADO (lo decide `Pedido.nuevo(...)`); `creado_en` = `entregado_en`, `listo_en` = null |
 | RN-18 | Solo cuentas de MESA admiten nuevos pedidos (HU-10); en PARA_LLEVAR → 422 `CUENTA_NO_ES_DE_MESA` |
 | RN-19 | Un aviso nuevo del mismo insumo con MAYOR prioridad escala el existente (200 + republica en `/topic/avisos`); igual o menor → 409 `AVISO_YA_PENDIENTE` |

@@ -28,13 +28,14 @@ public class CocinaController {
     @GetMapping("/cola")
     @PreAuthorize("hasRole('COCINA')")
     @Operation(summary = "Cola de cocina: pedidos PENDIENTE en orden de llegada [HU-14]",
-            description = "Rol: COCINA. Solo lineas que se cocinan y no anuladas (RN-06), con nota y acompanamientos "
+            description = "Rol: COCINA (ADMIN tambien, RN-16). "
+                    + "Solo lineas que se cocinan y no anuladas (RN-06), con nota y acompanamientos "
                     + "quitados (HU-09). Los para llevar aparecen recien cuando se pagan (RN-03). minutosEspera se "
                     + "calcula en el backend con la hora de Lima.")
     @ApiResponse(responseCode = "200", description = "Pagina de la cola, la mas antigua primero")
     @ApiResponse(responseCode = "400", description = "PARAMETRO_INVALIDO")
     @ApiResponse(responseCode = "401", description = "NO_AUTENTICADO")
-    @ApiResponse(responseCode = "403", description = "ACCESO_DENEGADO (solo COCINA)")
+    @ApiResponse(responseCode = "403", description = "ACCESO_DENEGADO (solo COCINA o ADMIN)")
     public PaginaResponse<ComandaEnColaResponse> cola(
             @Parameter(description = "Pagina, base 0") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Tamano de pagina, maximo 100") @RequestParam(defaultValue = "50") int size) {

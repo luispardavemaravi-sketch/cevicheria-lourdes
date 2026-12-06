@@ -63,11 +63,11 @@ public class SecurityConfig {
         return http.build();
     }
 
-    /** RN-16: ADMIN tiene todos los permisos de MOZO. COCINA queda aparte. */
+    /** RN-16: ADMIN tiene todos los permisos de MOZO y de COCINA. MOZO y COCINA no se heredan entre si. */
     @Bean
     static RoleHierarchy roleHierarchy() {
         return RoleHierarchyImpl.withDefaultRolePrefix()
-                .role("ADMIN").implies("MOZO")
+                .role("ADMIN").implies("MOZO", "COCINA")
                 .build();
     }
 

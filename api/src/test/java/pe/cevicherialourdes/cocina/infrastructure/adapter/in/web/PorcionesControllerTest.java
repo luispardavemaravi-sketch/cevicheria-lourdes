@@ -67,12 +67,19 @@ class PorcionesControllerTest {
     }
 
     @Test
-    void sinToken401_mozoYAdmin403() throws Exception {
+    void sinToken401_mozo403() throws Exception {
         mvc.perform(get(URL)).andExpect(status().isUnauthorized());
-        mvc.perform(get(URL).with(mozo())).andExpect(status().isForbidden());
-        mvc.perform(get(URL).with(admin()))
+        mvc.perform(get(URL).with(mozo()))
            .andExpect(status().isForbidden())
            .andExpect(jsonPath("$.code").value("ACCESO_DENEGADO"));
         verifyNoInteractions(porciones);
+    }
+
+    @Test
+    void comoAdmin_200_heredaCocina_rn16() throws Exception {
+        when(porciones.delDia(any())).thenReturn(new PorcionesDelDia(LocalDate.of(2026, 12, 6),
+                new Pagina<>(List.of(), 0, 50, 0), 0, 0));
+
+        mvc.perform(get(URL).with(admin())).andExpect(status().isOk());
     }
 }

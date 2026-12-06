@@ -56,13 +56,14 @@ public class AvisoController {
     @PatchMapping("/{id}/estado")
     @PreAuthorize("hasRole('COCINA')")
     @Operation(summary = "Atender un aviso: PENDIENTE -> PREPARANDO -> LISTO [HU-29]",
-            description = "Rol: COCINA. Avanza un paso por vez (no se salta PREPARANDO ni se retrocede). El cambio se "
+            description = "Rol: COCINA (ADMIN tambien, RN-16). "
+                    + "Avanza un paso por vez (no se salta PREPARANDO ni se retrocede). El cambio se "
                     + "publica en /topic/avisos despues del commit. Al quedar LISTO, el insumo admite un aviso nuevo "
                     + "(RN-15). Si dos pantallas lo cambian a la vez, gana una y la otra recibe 409.")
     @ApiResponse(responseCode = "200", description = "Aviso con su nuevo estado")
     @ApiResponse(responseCode = "400", description = "VALIDACION_FALLIDA, CUERPO_INVALIDO, PARAMETRO_INVALIDO")
     @ApiResponse(responseCode = "401", description = "NO_AUTENTICADO")
-    @ApiResponse(responseCode = "403", description = "ACCESO_DENEGADO (solo COCINA)")
+    @ApiResponse(responseCode = "403", description = "ACCESO_DENEGADO (solo COCINA o ADMIN)")
     @ApiResponse(responseCode = "404", description = "AVISO_NO_ENCONTRADO")
     @ApiResponse(responseCode = "409", description = "AVISO_TRANSICION_INVALIDA, CONFLICTO_CONCURRENTE")
     public AvisoResponse cambiarEstado(@PathVariable Long id, @Valid @RequestBody CambioEstadoAvisoRequest request) {

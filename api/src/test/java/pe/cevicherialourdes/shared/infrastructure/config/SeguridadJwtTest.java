@@ -111,8 +111,14 @@ class SeguridadJwtTest {
     }
 
     @Test
-    void adminNoHeredaCocina_403() throws Exception {
+    void rn16_adminTieneLosPermisosDeCocina() throws Exception {
         mvc.perform(get("/test/seguridad/cocina").header("Authorization", "Bearer " + token("ADMIN")))
+           .andExpect(status().isOk());
+    }
+
+    @Test
+    void mozoNoEsCocina_403() throws Exception {
+        mvc.perform(get("/test/seguridad/cocina").header("Authorization", "Bearer " + token("MOZO")))
            .andExpect(status().isForbidden());
     }
 }

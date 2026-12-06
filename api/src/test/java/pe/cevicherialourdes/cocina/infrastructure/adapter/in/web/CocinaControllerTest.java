@@ -89,8 +89,9 @@ class CocinaControllerTest {
     }
 
     @Test
-    void comoAdmin_403_noHeredaCocina() throws Exception {
-        mvc.perform(get(URL).with(admin())).andExpect(status().isForbidden());
-        verifyNoInteractions(cola);
+    void comoAdmin_200_heredaCocina_rn16() throws Exception {
+        when(cola.cola(any())).thenReturn(new Pagina<>(List.of(), 0, 50, 0));
+
+        mvc.perform(get(URL).with(admin())).andExpect(status().isOk());
     }
 }

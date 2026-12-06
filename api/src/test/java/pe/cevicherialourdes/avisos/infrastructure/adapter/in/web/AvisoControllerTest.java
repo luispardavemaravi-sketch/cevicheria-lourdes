@@ -188,10 +188,18 @@ class AvisoControllerTest {
     }
 
     @Test
-    void atender_comoMozoOAdmin_403() throws Exception {
+    void atender_comoMozo_403() throws Exception {
         cambiar(URL_ESTADO, mozo(), "{\"estado\":\"LISTO\"}").andExpect(status().isForbidden());
-        cambiar(URL_ESTADO, admin(), "{\"estado\":\"LISTO\"}").andExpect(status().isForbidden());
         verifyNoInteractions(atender);
+    }
+
+    @Test
+    void atender_comoAdmin_200_heredaCocina_rn16() throws Exception {
+        when(atender.avanzar(70L, EstadoAviso.PREPARANDO)).thenReturn(AvisoInsumo.reconstituir(70L, 4L, "Cebolla",
+                2L, Prioridad.URGENTE, EstadoAviso.PREPARANDO, Instant.parse("2026-12-06T15:30:00Z"),
+                Instant.parse("2026-12-06T15:31:00Z"), null));
+
+        cambiar(URL_ESTADO, admin(), "{\"estado\":\"PREPARANDO\"}").andExpect(status().isOk());
     }
 
     @Test

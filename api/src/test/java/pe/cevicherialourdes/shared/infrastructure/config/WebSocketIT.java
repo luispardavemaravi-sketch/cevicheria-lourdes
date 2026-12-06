@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketHttpHeaders;
@@ -342,6 +343,47 @@ class WebSocketIT extends IntegracionBase {
                 .contains("\"tipo\":\"MESA_LIBERADA\"").contains("\"mesa\":5")
                 .contains("\"cuentaId\":" + cuentaId);
         liberarMesa(5);
+    }
+
+    /** HU-31: por cada pedido PENDIENTE de la mesa anulada, PEDIDO_ANULADO en /topic/cocina tras el commit. */
+    @Test
+    @SuppressWarnings("rawtypes")
+    void anularMesa_publicaPedidoAnuladoEnCocina_soloLosPendientes_hu31() throws Exception {
+        liberarMesa(5);
+        String mozo = tokenDe("MOZO");
+        ResponseEntity<Map> primero = llamar(HttpMethod.POST, "/api/v1/pedidos/mesa", mozo, Map.of("mesa", 5,
+                "items", List.of(Map.of("productoId", productoId("Ceviche de pescado"), "cantidad", 1))), Map.class);
+        Number cuentaId = (Number) primero.getBody().get("cuentaId");
+        Number pendiente = (Number) ((Map) primero.getBody().get("pedido")).get("id");
+        ResponseEntity<Map> bebida = llamar(HttpMethod.POST, "/api/v1/cuentas/" + cuentaId + "/pedidos", mozo,
+                Map.of("items", List.of(Map.of("productoId", productoId("Inca Kola"), "presentacionId",
+                        presentacionId("Inca Kola", "Personal"), "cantidad", 1))), Map.class);
+        assertThat(((Map) bebida.getBody().get("pedido")).get("estado")).as("RN-17").isEqualTo("ENTREGADO");
+        cocinaEscuchando();
+
+        var anulada = llamar(HttpMethod.POST, "/api/v1/cuentas/" + cuentaId + "/anulacion", tokenAdmin(),
+                Map.of("motivo", "Prueba"), Map.class);
+        assertThat(anulada.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        assertThat(siguiente()).startsWith("MESSAGE").contains("destination:/topic/cocina")
+                .contains("\"tipo\":\"PEDIDO_ANULADO\"").contains("\"pedidoId\":" + pendiente)
+                .contains("\"cuentaId\":" + cuentaId).contains("\"mesa\":5");
+        sinRespuesta(1000);
+        liberarMesa(5);
+    }
+
+    /** Un para llevar sin pagar nunca llego a cocina (RN-03): anularlo no le dice nada. */
+    @Test
+    void anularParaLlevarSinPagar_noPublicaEnCocina_hu31() throws Exception {
+        String cliente = unico("Rosa");
+        Number cuentaId = (Number) pedirParaLlevar(cliente).get("cuentaId");
+        cocinaEscuchando();
+
+        assertThat(llamar(HttpMethod.POST, "/api/v1/cuentas/" + cuentaId + "/anulacion", tokenAdmin(),
+                Map.of("motivo", "No volvio"), Map.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        sinRespuesta(1000);
+        borrarCuentasDeCliente(cliente);
     }
 
     @SuppressWarnings("rawtypes")

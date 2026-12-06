@@ -7,6 +7,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
@@ -28,6 +29,8 @@ import pe.cevicherialourdes.pedidos.domain.model.EstadoPedido;
 import pe.cevicherialourdes.pedidos.domain.model.MesaLiberada;
 import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
+import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorCocina;
+import pe.cevicherialourdes.pedidos.domain.model.PedidoAnulado;
 import pe.cevicherialourdes.pedidos.domain.model.TipoCuenta;
 import pe.cevicherialourdes.pedidos.domain.port.out.CuentaRepositorio;
 import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorMesas;
@@ -44,9 +47,10 @@ class AnularCuentaServiceTest {
     @Mock CuentaRepositorio cuentas;
     @Mock PedidoRepositorio pedidos;
     @Mock NotificadorMesas mesas;
+    @Mock NotificadorCocina cocina;
 
     private AnularCuentaService servicio() {
-        return new AnularCuentaService(cuentas, pedidos, mesas, Clock.fixed(AHORA, ZoneId.of("America/Lima")));
+        return new AnularCuentaService(cuentas, pedidos, mesas, cocina, Clock.fixed(AHORA, ZoneId.of("America/Lima")));
     }
 
     private static Cuenta mesa5(EstadoCuenta estado) {
@@ -76,6 +80,9 @@ class AnularCuentaServiceTest {
         orden.verify(pedidos, org.mockito.Mockito.times(2)).actualizarEstado(anulado.capture());
         assertThat(anulado.getAllValues()).extracting(Pedido::getEstado).containsOnly(EstadoPedido.ANULADO);
         orden.verify(mesas).mesaLiberada(new MesaLiberada(5, 20L, AHORA));
+        verify(cocina).pedidoAnulado(new PedidoAnulado(50L, 20L, 5));
+        verify(cocina).pedidoAnulado(new PedidoAnulado(51L, 20L, 5));
+        verifyNoMoreInteractions(cocina);
     }
 
     @Test
@@ -86,7 +93,7 @@ class AnularCuentaServiceTest {
         when(pedidos.pendientesDeCuenta(30L)).thenReturn(List.of());
 
         assertThat(servicio().anular(30L, "No volvio", 1L).pedidosRetirados()).isZero();
-        verifyNoInteractions(mesas);
+        verifyNoInteractions(mesas, cocina);
     }
 
     @Test
@@ -96,7 +103,7 @@ class AnularCuentaServiceTest {
         assertThatThrownBy(() -> servicio().anular(99L, "x", 1L))
                 .isInstanceOf(RecursoNoEncontradoException.class)
                 .hasFieldOrPropertyWithValue("codigo", "CUENTA_NO_ENCONTRADA");
-        verifyNoInteractions(pedidos, mesas);
+        verifyNoInteractions(pedidos, mesas, cocina);
     }
 
     @Test

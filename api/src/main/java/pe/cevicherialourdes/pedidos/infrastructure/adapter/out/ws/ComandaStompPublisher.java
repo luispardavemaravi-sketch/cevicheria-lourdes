@@ -8,6 +8,7 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import pe.cevicherialourdes.pedidos.domain.model.ComandaRegistrada;
+import pe.cevicherialourdes.pedidos.domain.model.PedidoAnulado;
 
 @Component
 class ComandaStompPublisher {
@@ -29,6 +30,17 @@ class ComandaStompPublisher {
             log.debug("Comanda del pedido {} enviada a cocina", comanda.pedidoId());
         } catch (RuntimeException ex) {
             log.error("No se pudo enviar a cocina la comanda del pedido {}", comanda.pedidoId(), ex);
+        }
+    }
+
+    /** HU-31. Si falla, la cola (HU-14) ya no lo muestra y marcarlo LISTO da 409 PEDIDO_NO_PENDIENTE. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void alConfirmarse(PedidoAnulado anulado) {
+        try {
+            stomp.convertAndSend(TOPICO_COCINA, PedidoAnuladoMensaje.de(anulado));
+            log.debug("Pedido {} retirado de cocina", anulado.pedidoId());
+        } catch (RuntimeException ex) {
+            log.error("No se pudo avisar a cocina que se anulo el pedido {}", anulado.pedidoId(), ex);
         }
     }
 }

@@ -10,10 +10,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.MesaLiberada;
+import pe.cevicherialourdes.pedidos.domain.model.PedidoAnulado;
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
 import pe.cevicherialourdes.pedidos.domain.model.TipoCuenta;
 import pe.cevicherialourdes.pedidos.domain.port.in.AnularCuentaUseCase;
 import pe.cevicherialourdes.pedidos.domain.port.out.CuentaRepositorio;
+import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorCocina;
 import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorMesas;
 import pe.cevicherialourdes.pedidos.domain.port.out.PedidoRepositorio;
 import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
@@ -31,13 +33,15 @@ public class AnularCuentaService implements AnularCuentaUseCase {
     private final CuentaRepositorio cuentas;
     private final PedidoRepositorio pedidos;
     private final NotificadorMesas mesas;
+    private final NotificadorCocina cocina;
     private final Clock clock;
 
     public AnularCuentaService(CuentaRepositorio cuentas, PedidoRepositorio pedidos, NotificadorMesas mesas,
-                               Clock clock) {
+                               NotificadorCocina cocina, Clock clock) {
         this.cuentas = cuentas;
         this.pedidos = pedidos;
         this.mesas = mesas;
+        this.cocina = cocina;
         this.clock = clock;
     }
 
@@ -54,6 +58,11 @@ public class AnularCuentaService implements AnularCuentaUseCase {
             if (pedido.anularSiPendiente()) {
                 pedidos.actualizarEstado(pedido);
                 retirados++;
+                // Solo los que la cocina tenia en pantalla: un para llevar ABIERTA nunca llego (RN-03).
+                if (anulada.admiteCocinaSinPago()) {
+                    cocina.pedidoAnulado(new PedidoAnulado(pedido.getId(), anulada.getId(),
+                            anulada.getMesa().valor()));
+                }
             }
         }
         if (anulada.getTipo() == TipoCuenta.MESA) {

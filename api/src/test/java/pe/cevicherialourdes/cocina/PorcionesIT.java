@@ -140,8 +140,12 @@ class PorcionesIT extends IntegracionBase {
     }
 
     @Test
-    void mozo403() {
+    void mozo403_admin200_rn16() {
         assertThat(llamar(HttpMethod.GET, "/api/v1/cocina/porciones", mozo, null, Map.class).getStatusCode())
                 .isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(llamar(HttpMethod.GET, "/api/v1/cocina/porciones", tokenAdmin(), null, Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
+        assertThat(llamar(HttpMethod.GET, "/api/v1/cocina/cola", tokenAdmin(), null, Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.OK);
     }
 }

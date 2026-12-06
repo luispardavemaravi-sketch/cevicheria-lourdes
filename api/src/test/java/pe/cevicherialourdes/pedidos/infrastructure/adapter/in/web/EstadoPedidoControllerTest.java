@@ -112,9 +112,10 @@ class EstadoPedidoControllerTest {
     }
 
     @Test
-    void comoAdmin_403() throws Exception {
-        enviar(URL, admin(), LISTO).andExpect(status().isForbidden());
-        verifyNoInteractions(cambiar);
+    void comoAdmin_200_heredaCocina_rn16() throws Exception {
+        when(cambiar.marcarListo(50L)).thenReturn(en(EstadoPedido.LISTO, LISTO_EN));
+
+        enviar(URL, admin(), LISTO).andExpect(status().isOk());
     }
 
     @Test

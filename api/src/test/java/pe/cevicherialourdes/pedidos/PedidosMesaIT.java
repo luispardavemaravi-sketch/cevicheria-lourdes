@@ -168,7 +168,7 @@ class PedidosMesaIT extends IntegracionBase {
                 List.of(ceviche(1), Map.of("productoId", id, "cantidad", 1)));
 
         assertThat(r.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
-        assertThat(r.getBody()).containsEntry("code", "PRODUCTO_NO_DISPONIBLE");
+        assertThat(r.getBody()).as("HU-06").containsEntry("code", "PRODUCTO_AGOTADO");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM cuenta WHERE mesa_numero = 5", Integer.class))
                 .isZero();
     }

@@ -155,11 +155,12 @@ class RegistrarPedidoServiceTest {
     void productoAgotado_422_yNoAbreLaCuenta() {
         List<LineaSolicitada> lineas = List.of(new LineaSolicitada(1L, null, 1));
         when(catalogo.cotizar(lineas)).thenReturn(List.of(Optional.of(
-                new ProductoVendible(1L, null, "Ceviche de pescado", Dinero.de("15"), true, false, false))));
+                new ProductoVendible(1L, null, "Ceviche de pescado", Dinero.de("15"), true, false, true, true,
+                        java.util.Map.of()))));
 
         assertThatThrownBy(() -> servicio.enMesa(5, 2L, lineas))
                 .isInstanceOf(ReglaNegocioException.class)
-                .hasFieldOrPropertyWithValue("codigo", "PRODUCTO_NO_DISPONIBLE");
+                .hasFieldOrPropertyWithValue("codigo", "PRODUCTO_AGOTADO");
         verify(cuentas, never()).guardar(any());
         verifyNoInteractions(pedidos, cocina);
     }

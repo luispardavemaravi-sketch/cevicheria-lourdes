@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
+import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
 import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
 import pe.cevicherialourdes.shared.domain.model.Dinero;
 
@@ -31,7 +32,7 @@ public class Producto {
     private final Categoria categoria;
     private Dinero precio;
     private boolean requiereCocina;
-    private final boolean disponible;
+    private boolean disponible;
     private boolean activo;
     /** Todas, incluidas las inactivas (se conservan por los pedidos viejos). */
     private final List<Presentacion> presentaciones;
@@ -233,6 +234,22 @@ public class Producto {
 
     public boolean isRequiereCocina() {
         return requiereCocina;
+    }
+
+    /**
+     * HU-06: agotado ({@code false}) o disponible otra vez ({@code true}). Un producto dado de baja no se marca
+     * (409 PRODUCTO_INACTIVO). Devuelve si cambio algo (marcar lo que ya esta asi no hace nada).
+     */
+    public boolean cambiarDisponibilidad(boolean disponible) {
+        if (!activo) {
+            throw new ConflictoNegocioException("PRODUCTO_INACTIVO",
+                    "'" + nombre + "' esta dado de baja; no se puede marcar agotado ni disponible");
+        }
+        if (this.disponible == disponible) {
+            return false;
+        }
+        this.disponible = disponible;
+        return true;
     }
 
     public boolean isDisponible() {

@@ -372,6 +372,27 @@ class WebSocketIT extends IntegracionBase {
         liberarMesa(5);
     }
 
+    /** HU-06: agotar un plato avisa a cocina tras el commit; marcarlo igual otra vez no publica nada. */
+    @Test
+    @SuppressWarnings("rawtypes")
+    void agotarProducto_publicaEnCocina_hu06() throws Exception {
+        String nombre = unico("Causa");
+        Number id = (Number) llamar(HttpMethod.POST, "/api/v1/productos", tokenAdmin(),
+                Map.of("nombre", nombre, "categoria", "PLATO", "precio", 9), Map.class).getBody().get("id");
+        cocinaEscuchando();
+
+        assertThat(llamar(HttpMethod.PATCH, "/api/v1/productos/" + id + "/disponibilidad", tokenDe("COCINA"),
+                Map.of("disponible", false), Map.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        assertThat(siguiente()).startsWith("MESSAGE").contains("destination:/topic/cocina")
+                .contains("\"tipo\":\"PRODUCTO_AGOTADO\"").contains("\"productoId\":" + id)
+                .contains("\"nombre\":\"" + nombre + "\"");
+
+        llamar(HttpMethod.PATCH, "/api/v1/productos/" + id + "/disponibilidad", tokenDe("COCINA"),
+                Map.of("disponible", false), Map.class);
+        sinRespuesta(1000);
+    }
+
     /** Un para llevar sin pagar nunca llego a cocina (RN-03): anularlo no le dice nada. */
     @Test
     void anularParaLlevarSinPagar_noPublicaEnCocina_hu31() throws Exception {

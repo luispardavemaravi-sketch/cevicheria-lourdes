@@ -96,4 +96,37 @@ class ProductoTest {
                 .extracting("codigo").isEqualTo("PRECIO_INVALIDO");
         assertThat(p.getPrecio()).isEqualTo(Dinero.de("6"));
     }
+
+    // ---- HU-06 -------------------------------------------------------------------------------
+
+    private static Producto chilcano(boolean disponible, boolean activo) {
+        return Producto.reconstituir(3L, "Chilcano", Categoria.PLATO, Dinero.de("6"), true, disponible, activo,
+                List.of(), List.of());
+    }
+
+    @Test
+    void agotar_yVolverADisponible_hu06() {
+        Producto p = chilcano(true, true);
+
+        assertThat(p.cambiarDisponibilidad(false)).isTrue();
+        assertThat(p.isDisponible()).isFalse();
+        assertThat(p.cambiarDisponibilidad(true)).isTrue();
+        assertThat(p.isDisponible()).isTrue();
+    }
+
+    @Test
+    void marcarLoQueYaEstaAsi_noCambiaNada() {
+        assertThat(chilcano(false, true).cambiarDisponibilidad(false)).isFalse();
+        assertThat(chilcano(true, true).cambiarDisponibilidad(true)).isFalse();
+    }
+
+    @Test
+    void dadoDeBaja_409() {
+        Producto p = chilcano(true, false);
+
+        assertThatThrownBy(() -> p.cambiarDisponibilidad(false))
+                .isInstanceOf(pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException.class)
+                .hasFieldOrPropertyWithValue("codigo", "PRODUCTO_INACTIVO");
+        assertThat(p.isDisponible()).isTrue();
+    }
 }

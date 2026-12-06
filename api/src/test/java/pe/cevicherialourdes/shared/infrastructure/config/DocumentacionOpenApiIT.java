@@ -213,6 +213,18 @@ class DocumentacionOpenApiIT extends IntegracionBase {
     }
 
     @Test
+    void disponibilidad_documentaRolYErrores_hu06() throws Exception {
+        JsonNode doc = documento();
+        String ruta = "/api/v1/productos/{id}/disponibilidad";
+        assertThat(doc.path("paths").path(ruta).path("patch").path("description").asText())
+                .startsWith("Rol: ADMIN, COCINA");
+        for (String codigo : new String[] {"400", "401", "403", "404", "409"}) {
+            assertThat(refProblem(respuesta(doc, ruta, "patch", codigo))).as("PATCH %s %s", ruta, codigo)
+                    .isEqualTo(REF_PROBLEM);
+        }
+    }
+
+    @Test
     void gastos_documentaRolYErrores_hu22() throws Exception {
         JsonNode doc = documento();
         String ruta = "/api/v1/gastos";

@@ -161,3 +161,9 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
   - El mes es el actual en Lima (Clock): el cuerpo no puede registrar meses pasados ni futuros (se ignora un `mes`). Un recibo que llega después del fin de mes se registra en el mes en que se paga. Si hace falta imputarlo a otro mes, sería una HU nueva.
   - No hay unicidad por categoría y mes: un recibo puede pagarse en partes y OTROS_FIJOS admite varios. Un doble toque accidental lo cubre la Idempotency-Key.
   - Un FIJO no tiene fecha (CHECK ck_gasto_fecha_mes de V11); RN-12 lo suma por `mes`.
+- [HU-24] `GET /reportes/ventas-dia?fecha=YYYY-MM-DD` (ADMIN). Sin `fecha` usa hoy en Lima; una fecha futura → 422 `FECHA_FUTURA`.
+  - Solo cuentas PAGADA (RN-09), así que las ABIERTA y las ANULADA no suman. Una cuenta cuenta para el día en que se **pagó** (`pagada_en` dentro del día operativo de Lima, RN-14), no para el día en que se abrió: es el día en que entró la plata y coincide con la caja de HU-21.
+  - `total` = suma de `cuenta.total`. `porMetodo` = suma de `pago.monto` por método; EFECTIVO y YAPE vienen siempre, aunque sea en cero.
+  - "Por plato" se entrega como `porProducto` e incluye bebidas (por presentación) y táper, con su `categoria`. Así la suma de los importes cuadra con `total`, y quien quiera ver solo platos filtra por `categoria = PLATO`. La lista no se pagina: está acotada por el tamaño de la carta.
+  - Se cuentan cuentas y pedidos por tipo. Una mesa puede tener varios pedidos (HU-10, HU-13), por eso "n.º de pedidos" y "n.º de cuentas" son números distintos.
+  - Cuatro consultas agregadas en SQL, sin N+1. Usa el índice parcial `ix_cuenta_pagada_en`, que ya existe desde V1. Al principio agregué una V12 que lo duplicaba; la detectó la IT y se retiró antes del PR.

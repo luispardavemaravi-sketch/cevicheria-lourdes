@@ -12,6 +12,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -21,6 +22,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import pe.cevicherialourdes.caja.domain.model.Caja;
+import pe.cevicherialourdes.caja.domain.model.CuentasSinCobrar;
 import pe.cevicherialourdes.caja.domain.model.EstadoCaja;
 import pe.cevicherialourdes.caja.domain.model.MetodoPago;
 import pe.cevicherialourdes.caja.domain.model.VentasPorMetodo;
@@ -55,7 +57,7 @@ class CerrarCajaServiceTest {
     void cierra_conVentasEsperadoYDiferencia_conElUsuarioYLaHoraDelClock() {
         cajaAbierta();
         when(pagos.ventasDeCaja(7L)).thenReturn(VENTAS);
-        when(cuentas.contarAbiertas()).thenReturn(0L);
+        when(cuentas.sinCobrar()).thenReturn(CuentasSinCobrar.NINGUNA);
         when(cajas.guardarCierre(any())).thenAnswer(i -> i.getArgument(0));
 
         var r = servicio().cerrar(7L, Dinero.de("78.00"), "Faltan 2 soles", 4L);
@@ -82,7 +84,8 @@ class CerrarCajaServiceTest {
     void conCuentasAbiertas_409_noGuarda() {
         cajaAbierta();
         when(pagos.ventasDeCaja(7L)).thenReturn(VENTAS);
-        when(cuentas.contarAbiertas()).thenReturn(1L);
+        when(cuentas.sinCobrar()).thenReturn(new CuentasSinCobrar(1, List.of(new CuentasSinCobrar.CuentaSinCobrar(
+                30L, "PARA_LLEVAR", null, "Rosa", new java.math.BigDecimal("15.00"), AHORA))));
 
         assertThatThrownBy(() -> servicio().cerrar(7L, Dinero.de("80.00"), null, 1L))
                 .hasFieldOrPropertyWithValue("codigo", "CUENTAS_ABIERTAS");
@@ -93,7 +96,7 @@ class CerrarCajaServiceTest {
     void diferenciaSinObservacion_422_noGuarda() {
         cajaAbierta();
         when(pagos.ventasDeCaja(7L)).thenReturn(VENTAS);
-        when(cuentas.contarAbiertas()).thenReturn(0L);
+        when(cuentas.sinCobrar()).thenReturn(CuentasSinCobrar.NINGUNA);
 
         assertThatThrownBy(() -> servicio().cerrar(7L, Dinero.de("81.00"), null, 1L))
                 .hasFieldOrPropertyWithValue("codigo", "OBSERVACION_REQUERIDA");

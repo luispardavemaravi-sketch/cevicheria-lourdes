@@ -20,6 +20,8 @@ import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorMesas;
 import pe.cevicherialourdes.pedidos.domain.port.out.PedidoRepositorio;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
 import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
+import pe.cevicherialourdes.shared.domain.model.Pagina;
+import pe.cevicherialourdes.shared.domain.model.Paginacion;
 
 /** Se une a la transaccion del cobro (propagacion REQUIRED): si el pago no se guarda, la cuenta no queda pagada. */
 @Service
@@ -52,8 +54,10 @@ public class LiquidarCuentaService implements LiquidarCuentaUseCase {
 
     @Override
     @Transactional(readOnly = true)
-    public long contarAbiertas() {
-        return cuentas.contarAbiertas();
+    public Pagina<CuentaAbierta> abiertas(Paginacion paginacion) {
+        return cuentas.abiertas(paginacion).mapear(c -> new CuentaAbierta(c.getId(), c.getTipo(),
+                c.getMesa() == null ? null : c.getMesa().valor(), c.getClienteNombre(), c.getTotal(),
+                c.getAbiertaEn()));
     }
 
     @Override

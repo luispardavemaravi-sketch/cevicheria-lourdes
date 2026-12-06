@@ -3,8 +3,10 @@ package pe.cevicherialourdes.caja.domain.model;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -23,6 +25,11 @@ class CierreCajaTest {
     private static final VentasPorMetodo VENTAS = VentasPorMetodo.de(Map.of(
             MetodoPago.EFECTIVO, Dinero.de("120.50"), MetodoPago.YAPE, Dinero.de("80.00")));
 
+    private static final CuentasSinCobrar DOS_ABIERTAS = new CuentasSinCobrar(2, List.of(
+            new CuentasSinCobrar.CuentaSinCobrar(30L, "PARA_LLEVAR", null, "Rosa", new BigDecimal("15.00"),
+                    Instant.parse("2026-12-04T15:00:00Z")),
+            new CuentasSinCobrar.CuentaSinCobrar(31L, "MESA", 5, null, new BigDecimal("42.00"), ABIERTA_EN)));
+
     /** Sencillo inicial S/ 50.00: esperado en efectivo = 170.50. */
     private static Caja abierta() {
         return Caja.reconstituir(7L, HOY, Dinero.de("50.00"), EstadoCaja.ABIERTA, 1L, ABIERTA_EN, null, null);
@@ -37,7 +44,7 @@ class CierreCajaTest {
     void cuadra_cierraSinObservacion_conDiferenciaCero() {
         Caja caja = abierta();
 
-        caja.cerrar(VENTAS, 0, Dinero.de("170.50"), null, 1L, AHORA);
+        caja.cerrar(VENTAS, CuentasSinCobrar.NINGUNA, Dinero.de("170.50"), null, 1L, AHORA);
 
         assertThat(caja.getEstado()).isEqualTo(EstadoCaja.CERRADA);
         assertThat(caja.getDiferencia()).isEqualTo(Dinero.de("0.00"));
@@ -51,7 +58,7 @@ class CierreCajaTest {
     void falta_diferenciaNegativa_conObservacion() {
         Caja caja = abierta();
 
-        caja.cerrar(VENTAS, 0, Dinero.de("165.40"), "  Vuelto mal   dado ", 1L, AHORA);
+        caja.cerrar(VENTAS, CuentasSinCobrar.NINGUNA, Dinero.de("165.40"), "  Vuelto mal   dado ", 1L, AHORA);
 
         assertThat(caja.getDiferencia()).isEqualTo(Dinero.de("-5.10"));
         assertThat(caja.getObservacion()).isEqualTo("Vuelto mal dado");
@@ -61,7 +68,7 @@ class CierreCajaTest {
     void sobra_diferenciaPositiva_conObservacion() {
         Caja caja = abierta();
 
-        caja.cerrar(VENTAS, 0, Dinero.de("171.00"), "Propina en caja", 1L, AHORA);
+        caja.cerrar(VENTAS, CuentasSinCobrar.NINGUNA, Dinero.de("171.00"), "Propina en caja", 1L, AHORA);
 
         assertThat(caja.getDiferencia()).isEqualTo(Dinero.de("0.50"));
     }
@@ -70,7 +77,7 @@ class CierreCajaTest {
     void conDiferencia_sinObservacion_422_yNoCierra() {
         Caja caja = abierta();
 
-        assertThatThrownBy(() -> caja.cerrar(VENTAS, 0, Dinero.de("170.49"), "   ", 1L, AHORA))
+        assertThatThrownBy(() -> caja.cerrar(VENTAS, CuentasSinCobrar.NINGUNA, Dinero.de("170.49"), "   ", 1L, AHORA))
                 .isInstanceOf(ReglaNegocioException.class)
                 .hasFieldOrPropertyWithValue("codigo", "OBSERVACION_REQUERIDA");
         assertThat(caja.estaAbierta()).isTrue();
@@ -79,7 +86,7 @@ class CierreCajaTest {
 
     @Test
     void observacionDeMasDe200_422() {
-        assertThatThrownBy(() -> abierta().cerrar(VENTAS, 0, Dinero.de("170.50"), "x".repeat(201), 1L, AHORA))
+        assertThatThrownBy(() -> abierta().cerrar(VENTAS, CuentasSinCobrar.NINGUNA, Dinero.de("170.50"), "x".repeat(201), 1L, AHORA))
                 .hasFieldOrPropertyWithValue("codigo", "OBSERVACION_INVALIDA");
     }
 
@@ -87,33 +94,38 @@ class CierreCajaTest {
     void conCuentasAbiertas_409_rn11() {
         Caja caja = abierta();
 
-        assertThatThrownBy(() -> caja.cerrar(VENTAS, 2, Dinero.de("170.50"), null, 1L, AHORA))
+        assertThatThrownBy(() -> caja.cerrar(VENTAS, DOS_ABIERTAS, Dinero.de("170.50"), null, 1L, AHORA))
                 .isInstanceOf(ConflictoNegocioException.class)
-                .hasFieldOrPropertyWithValue("codigo", "CUENTAS_ABIERTAS");
+                .hasFieldOrPropertyWithValue("codigo", "CUENTAS_ABIERTAS")
+                .satisfies(e -> {
+                    var detalles = ((ConflictoNegocioException) e).getDetalles();
+                    assertThat(detalles).containsEntry("totalCuentas", 2L);
+                    assertThat(detalles.get("cuentas")).isEqualTo(DOS_ABIERTAS.primeras());
+                });
         assertThat(caja.estaAbierta()).isTrue();
     }
 
     @Test
     void yaCerrada_409_noSeCierraDosVeces() {
         Caja caja = abierta();
-        caja.cerrar(VENTAS, 0, Dinero.de("170.50"), null, 1L, AHORA);
+        caja.cerrar(VENTAS, CuentasSinCobrar.NINGUNA, Dinero.de("170.50"), null, 1L, AHORA);
 
-        assertThatThrownBy(() -> caja.cerrar(VENTAS, 0, Dinero.de("170.50"), null, 1L, AHORA))
+        assertThatThrownBy(() -> caja.cerrar(VENTAS, CuentasSinCobrar.NINGUNA, Dinero.de("170.50"), null, 1L, AHORA))
                 .isInstanceOf(ConflictoNegocioException.class)
                 .hasFieldOrPropertyWithValue("codigo", "CAJA_YA_CERRADA");
     }
 
     @Test
     void contadoNegativoONulo_422() {
-        assertThatThrownBy(() -> abierta().cerrar(VENTAS, 0, Dinero.de("-0.01"), "x", 1L, AHORA))
+        assertThatThrownBy(() -> abierta().cerrar(VENTAS, CuentasSinCobrar.NINGUNA, Dinero.de("-0.01"), "x", 1L, AHORA))
                 .hasFieldOrPropertyWithValue("codigo", "EFECTIVO_CONTADO_INVALIDO");
-        assertThatThrownBy(() -> abierta().cerrar(VENTAS, 0, null, "x", 1L, AHORA))
+        assertThatThrownBy(() -> abierta().cerrar(VENTAS, CuentasSinCobrar.NINGUNA, null, "x", 1L, AHORA))
                 .hasFieldOrPropertyWithValue("codigo", "EFECTIVO_CONTADO_INVALIDO");
     }
 
     @Test
     void sinUsuarioQueCierra_noSeCierra() {
-        assertThatThrownBy(() -> abierta().cerrar(VENTAS, 0, Dinero.de("170.50"), null, null, AHORA))
+        assertThatThrownBy(() -> abierta().cerrar(VENTAS, CuentasSinCobrar.NINGUNA, Dinero.de("170.50"), null, null, AHORA))
                 .isInstanceOf(NullPointerException.class).hasMessageContaining("cerradaPor");
     }
 

@@ -17,6 +17,7 @@ import pe.cevicherialourdes.shared.domain.model.Dinero;
 public final class Cuenta {
 
     public static final int CLIENTE_MAX = 30;
+    public static final int MOTIVO_MAX = 200;
 
     private final Long id;
     private final TipoCuenta tipo;
@@ -26,7 +27,17 @@ public final class Cuenta {
     private Dinero total;
     private final Instant abiertaEn;
     private Instant pagadaEn;
+    private Anulacion anulacion;
     private final Long version;
+
+    /** HU-31: quien anulo (del JWT), cuando (Clock) y por que. */
+    public record Anulacion(Long por, Instant en, String motivo) {
+        public Anulacion {
+            Objects.requireNonNull(por, "por");
+            Objects.requireNonNull(en, "en");
+            Objects.requireNonNull(motivo, "motivo");
+        }
+    }
 
     private Cuenta(Long id, TipoCuenta tipo, NumeroMesa mesa, String clienteNombre, EstadoCuenta estado,
                    Dinero total, Instant abiertaEn, Instant pagadaEn, Long version) {
@@ -75,8 +86,40 @@ public final class Cuenta {
     public static Cuenta reconstituir(Long id, TipoCuenta tipo, NumeroMesa mesa, String clienteNombre,
                                       EstadoCuenta estado, Dinero total, Instant abiertaEn, Instant pagadaEn,
                                       Long version) {
-        return new Cuenta(Objects.requireNonNull(id, "id"), tipo, mesa, clienteNombre, estado, total, abiertaEn,
+        return reconstituir(id, tipo, mesa, clienteNombre, estado, total, abiertaEn, pagadaEn, null, version);
+    }
+
+    /** @param anulacion solo en ANULADA */
+    public static Cuenta reconstituir(Long id, TipoCuenta tipo, NumeroMesa mesa, String clienteNombre,
+                                      EstadoCuenta estado, Dinero total, Instant abiertaEn, Instant pagadaEn,
+                                      Anulacion anulacion, Long version) {
+        Cuenta c = new Cuenta(Objects.requireNonNull(id, "id"), tipo, mesa, clienteNombre, estado, total, abiertaEn,
                 pagadaEn, version);
+        c.anulacion = anulacion;
+        return c;
+    }
+
+    /**
+     * HU-31 (RN-20): solo una cuenta ABIERTA se anula (PAGADA -> 409 CUENTA_PAGADA, RN-09; ANULADA -> 409
+     * CUENTA_ANULADA). Queda ANULADA, inmutable y fuera de las ventas. En MESA libera la mesa (RN-13).
+     *
+     * @param motivo obligatorio, maximo {@value #MOTIVO_MAX} (422 MOTIVO_REQUERIDO / MOTIVO_INVALIDO)
+     * @param por    usuario autenticado (del JWT, nunca del cuerpo)
+     */
+    public void anular(String motivo, Long por, Instant ahora) {
+        Objects.requireNonNull(por, "por");
+        Objects.requireNonNull(ahora, "ahora");
+        exigirAbierta();
+        String limpio = motivo == null ? "" : motivo.strip().replaceAll("\\s+", " ");
+        if (limpio.isEmpty()) {
+            throw new ReglaNegocioException("MOTIVO_REQUERIDO", "Indica el motivo de la anulacion");
+        }
+        if (limpio.length() > MOTIVO_MAX) {
+            throw new ReglaNegocioException("MOTIVO_INVALIDO",
+                    "El motivo admite como maximo " + MOTIVO_MAX + " caracteres");
+        }
+        estado = EstadoCuenta.ANULADA;
+        anulacion = new Anulacion(por, ahora, limpio);
     }
 
     /**
@@ -139,12 +182,15 @@ public final class Cuenta {
      * RN-03: el pedido de esta cuenta ya esta en la cola de cocina: siempre en mesa; para llevar, solo pagada.
      */
     public boolean estaEnCocina() {
-        return tipo == TipoCuenta.MESA || estado == EstadoCuenta.PAGADA;
+        return (tipo == TipoCuenta.MESA && estado != EstadoCuenta.ANULADA) || estado == EstadoCuenta.PAGADA;
     }
 
     private void exigirAbierta() {
-        if (estado != EstadoCuenta.ABIERTA) {
+        if (estado == EstadoCuenta.PAGADA) {
             throw new ConflictoNegocioException("CUENTA_PAGADA", "La cuenta " + id + " ya esta pagada");
+        }
+        if (estado == EstadoCuenta.ANULADA) {
+            throw new ConflictoNegocioException("CUENTA_ANULADA", "La cuenta " + id + " esta anulada (RN-20)");
         }
     }
 
@@ -189,6 +235,11 @@ public final class Cuenta {
     /** null mientras esta ABIERTA. */
     public Instant getPagadaEn() {
         return pagadaEn;
+    }
+
+    /** Solo en ANULADA; null en otro estado. */
+    public Anulacion getAnulacion() {
+        return anulacion;
     }
 
     public Long getVersion() {

@@ -125,3 +125,11 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
   - Un cobro que llega durante el cierre espera y ve la caja CERRADA → 409 `CAJA_NO_ABIERTA`.
   - La IT `cobroYCierreALaVez_ningunPagoQuedaFueraDelArqueo` lo prueba en 5 rondas.
   - Abrir una cuenta nueva (pedido) no se bloquea durante el cierre: se cobra con la caja del día siguiente.
+- [HU-21, decidido por el usuario] RN-11 se mantiene: el cierre cuenta todas las cuentas abiertas de cualquier día. El 409 `CUENTAS_ABIERTAS` trae `totalCuentas` y `cuentas`, cada una con `{id, tipo, mesa|cliente, total, creadaEn}` (`creadaEn` = `cuenta.abierta_en`). La lista va de la más antigua a la más reciente. Como máximo trae 50 cuentas (regla 8); `totalCuentas` dice cuántas hay en total. `DomainException` ahora acepta `detalles` opcionales, que el `GlobalExceptionHandler` agrega como propiedades del ProblemDetail. No llevan datos sensibles.
+- [HU-31 / RN-20, decidido por el usuario] `POST /cuentas/{id}/anulacion` (ADMIN) con `{motivo}` (obligatorio, máx. 200, se recorta) → **200**, porque actúa sobre una cuenta que ya existe.
+  - Solo se anula una cuenta ABIERTA: PAGADA → 409 `CUENTA_PAGADA`; ya ANULADA → 409 `CUENTA_ANULADA`.
+  - Una cuenta ANULADA no admite cobro, pedidos nuevos ni otra anulación (409 `CUENTA_ANULADA`).
+  - V10 agrega `anulada_por`, `anulada_en` y `motivo_anulacion`, y rehace los CHECK de estado de V1 (sin nombre, se buscan por su definición). La base exige la auditoría completa en toda cuenta ANULADA.
+  - El total se conserva para auditoría, pero no suma en ventas: los reportes y el arqueo solo leen `pago`, y una cuenta anulada nunca tiene pago.
+  - Concurrencia con un cobro o un pedido nuevo: `@Version` de la cuenta → gana uno solo y el otro recibe 409.
+- [HU-31] "Lo ya preparado en cocina no se revierte": los pedidos LISTO o ENTREGADO conservan su estado. Los pedidos **PENDIENTE** pasan a ANULADO (estado que ya existía en V1) y salen de la cola. Así el cocinero ya no los ve al recargar la cola, y HU-17 no los cuenta como porciones pendientes. **No** se publica nada nuevo en `/topic/cocina`, para no cambiar el contrato del mensaje de comanda. Si la pantalla ya mostraba esa comanda, al marcarla LISTO recibe 409 `PEDIDO_NO_PENDIENTE`. Avisar a cocina en vivo puede venir con HU-11/HU-16.

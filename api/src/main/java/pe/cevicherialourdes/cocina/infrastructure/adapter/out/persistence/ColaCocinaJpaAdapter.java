@@ -33,7 +33,7 @@ class ColaCocinaJpaAdapter implements ColaCocina {
     /** RN-03: para llevar entra a la cola cuando se paga. */
     private static final String EN_COLA = """
             FROM pedido p JOIN cuenta c ON c.id = p.cuenta_id
-            WHERE p.estado = 'PENDIENTE' AND (c.tipo = 'MESA' OR c.estado = 'PAGADA')""";
+            WHERE p.estado = 'PENDIENTE' AND ((c.tipo = 'MESA' AND c.estado <> 'ANULADA') OR c.estado = 'PAGADA')""";
 
     private static final String LLEGO_EN = "CASE WHEN c.tipo = 'PARA_LLEVAR' THEN c.pagada_en ELSE p.creado_en END";
 

@@ -125,9 +125,23 @@ class LiquidarCuentaServiceTest {
     }
 
     @Test
-    void contarAbiertas_delegaAlRepositorio_hu21() {
-        org.mockito.Mockito.when(cuentas.contarAbiertas()).thenReturn(3L);
+    void abiertas_mapeaMesaYClienteConElTotalYCuandoSeAbrio_hu21() {
+        java.time.Instant abierta = java.time.Instant.parse("2026-12-04T15:00:00Z");
+        var paginacion = new pe.cevicherialourdes.shared.domain.model.Paginacion(0, 50);
+        org.mockito.Mockito.when(cuentas.abiertas(paginacion)).thenReturn(new pe.cevicherialourdes.shared.domain
+                .model.Pagina<>(java.util.List.of(
+                        Cuenta.reconstituir(30L, TipoCuenta.PARA_LLEVAR, null, "Rosa", EstadoCuenta.ABIERTA,
+                                Dinero.de("15.00"), abierta, 1L),
+                        Cuenta.reconstituir(31L, TipoCuenta.MESA, new NumeroMesa(5), null, EstadoCuenta.ABIERTA,
+                                Dinero.de("42.00"), abierta, 1L)), 0, 50, 2));
 
-        org.assertj.core.api.Assertions.assertThat(servicio().contarAbiertas()).isEqualTo(3L);
+        var r = servicio().abiertas(paginacion);
+
+        org.assertj.core.api.Assertions.assertThat(r.totalElementos()).isEqualTo(2);
+        org.assertj.core.api.Assertions.assertThat(r.contenido()).containsExactly(
+                new pe.cevicherialourdes.pedidos.domain.port.in.LiquidarCuentaUseCase.CuentaAbierta(30L,
+                        TipoCuenta.PARA_LLEVAR, null, "Rosa", Dinero.de("15.00"), abierta),
+                new pe.cevicherialourdes.pedidos.domain.port.in.LiquidarCuentaUseCase.CuentaAbierta(31L,
+                        TipoCuenta.MESA, 5, null, Dinero.de("42.00"), abierta));
     }
 }

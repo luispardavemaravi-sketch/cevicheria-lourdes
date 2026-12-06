@@ -49,6 +49,15 @@ class CuentaEntity {
     @Column(name = "pagada_en")
     private Instant pagadaEn;
 
+    @Column(name = "anulada_por")
+    private Long anuladaPor;
+
+    @Column(name = "anulada_en")
+    private Instant anuladaEn;
+
+    @Column(name = "motivo_anulacion", length = 200)
+    private String motivoAnulacion;
+
     /** Regla 11: bloqueo optimista; dos cobros (o un cobro y un pedido nuevo) simultaneos no se pisan. */
     @Version
     @Column(nullable = false)
@@ -67,12 +76,18 @@ class CuentaEntity {
         e.total = c.getTotal().monto();
         e.abiertaEn = c.getAbiertaEn();
         e.pagadaEn = c.getPagadaEn();
+        if (c.getAnulacion() != null) {
+            e.anuladaPor = c.getAnulacion().por();
+            e.anuladaEn = c.getAnulacion().en();
+            e.motivoAnulacion = c.getAnulacion().motivo();
+        }
         e.version = c.getVersion();
         return e;
     }
 
     Cuenta aDominio() {
         return Cuenta.reconstituir(id, tipo, mesaNumero == null ? null : new NumeroMesa(mesaNumero), clienteNombre,
-                estado, Dinero.de(total), abiertaEn, pagadaEn, version);
+                estado, Dinero.de(total), abiertaEn, pagadaEn,
+                anuladaEn == null ? null : new Cuenta.Anulacion(anuladaPor, anuladaEn, motivoAnulacion), version);
     }
 }

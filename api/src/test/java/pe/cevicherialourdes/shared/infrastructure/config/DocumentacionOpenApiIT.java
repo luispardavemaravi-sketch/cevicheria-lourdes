@@ -167,6 +167,19 @@ class DocumentacionOpenApiIT extends IntegracionBase {
     }
 
     @Test
+    void anulacionDeCuenta_documentaRolYErrores_hu31() throws Exception {
+        JsonNode doc = documento();
+        String ruta = "/api/v1/cuentas/{id}/anulacion";
+        assertThat(doc.path("paths").path(ruta).path("post").path("description").asText()).startsWith("Rol: ADMIN");
+        for (String codigo : new String[] {"400", "401", "403", "404", "409", "422"}) {
+            assertThat(refProblem(respuesta(doc, ruta, "post", codigo))).as("POST %s %s", ruta, codigo)
+                    .isEqualTo(REF_PROBLEM);
+        }
+        assertThat(respuesta(doc, ruta, "post", "409").path("description").asText()).contains("CUENTA_PAGADA")
+                .contains("CUENTA_ANULADA");
+    }
+
+    @Test
     void cierreDeCaja_documentaRolYErrores_hu21() throws Exception {
         JsonNode doc = documento();
         String ruta = "/api/v1/cajas/{id}/cierre";

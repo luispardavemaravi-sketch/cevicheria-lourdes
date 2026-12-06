@@ -43,7 +43,7 @@ public class CerrarCajaService implements CerrarCajaUseCase {
         Caja caja = cajas.buscarParaCerrar(cajaId).orElseThrow(() -> new RecursoNoEncontradoException(
                 "CAJA_NO_ENCONTRADA", "No existe la caja " + cajaId));
         VentasPorMetodo ventas = pagos.ventasDeCaja(cajaId);
-        caja.cerrar(ventas, cuentas.contarAbiertas(), efectivoContado, observacion, cerradaPor, clock.instant());
+        caja.cerrar(ventas, cuentas.sinCobrar(), efectivoContado, observacion, cerradaPor, clock.instant());
         Caja cerrada = cajas.guardarCierre(caja);
         log.info("Caja {} ({}) cerrada: ventas {}, diferencia {}", cajaId, cerrada.getFecha(), ventas.total(),
                 cerrada.getDiferencia());

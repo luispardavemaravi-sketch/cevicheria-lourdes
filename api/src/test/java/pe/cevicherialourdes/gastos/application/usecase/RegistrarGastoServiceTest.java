@@ -48,6 +48,19 @@ class RegistrarGastoServiceTest {
         assertThat(g.getRegistradoPor()).isEqualTo(1L);
     }
 
+    /** 03:30Z del 1 de enero = 22:30 del 31 de diciembre en Lima: el gasto fijo es de diciembre (RN-14). */
+    @Test
+    void fijo_mesDelClockEnLima_hu23() {
+        var servicio = new RegistrarGastoService(gastos, Clock.fixed(Instant.parse("2027-01-01T03:30:00Z"),
+                ZoneId.of("America/Lima")));
+        when(gastos.guardar(any())).thenAnswer(i -> i.getArgument(0));
+
+        Gasto g = servicio.registrar(CategoriaGasto.LOCAL, Dinero.de("1500"), null, 1L);
+
+        assertThat(g.getMes()).isEqualTo(java.time.YearMonth.of(2026, 12));
+        assertThat(g.getFecha()).isNull();
+    }
+
     @Test
     void montoInvalido_noGuarda() {
         assertThatThrownBy(() -> servicio().registrar(CategoriaGasto.VERDURAS, Dinero.CERO, null, 1L))

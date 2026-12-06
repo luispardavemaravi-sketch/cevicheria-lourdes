@@ -157,3 +157,7 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
   - V11 agrega `registrado_por` y `registrado_en`. Los CHECKs ck_gasto_registrado, ck_gasto_categoria (por tipo) y ck_gasto_fecha_mes (un DIARIO tiene fecha y `mes` = su mes; un FIJO no tiene fecha) son NOT VALID, igual que en V9. También agrega el índice parcial `ix_gasto_fecha` para HU-25.
   - Se agregó `/gastos` a las rutas con Idempotency-Key: un doble toque duplicaría el gasto y rebajaría la ganancia del mes (RN-12).
   - Un gasto no se edita ni se borra (no hay endpoint). Corregir un error queda fuera del alcance de HU-22.
+- [HU-23] Gasto fijo mensual por el mismo `POST /gastos`, con las categorías LOCAL, LUZ, AGUA, GAS u OTROS_FIJOS.
+  - El mes es el actual en Lima (Clock): el cuerpo no puede registrar meses pasados ni futuros (se ignora un `mes`). Un recibo que llega después del fin de mes se registra en el mes en que se paga. Si hace falta imputarlo a otro mes, sería una HU nueva.
+  - No hay unicidad por categoría y mes: un recibo puede pagarse en partes y OTROS_FIJOS admite varios. Un doble toque accidental lo cubre la Idempotency-Key.
+  - Un FIJO no tiene fecha (CHECK ck_gasto_fecha_mes de V11); RN-12 lo suma por `mes`.

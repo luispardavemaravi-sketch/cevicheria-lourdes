@@ -7,7 +7,12 @@ public enum CategoriaGasto {
     VERDURAS(TipoGasto.DIARIO),
     ABARROTES(TipoGasto.DIARIO),
     BEBIDAS(TipoGasto.DIARIO),
-    OTROS(TipoGasto.DIARIO);
+    OTROS(TipoGasto.DIARIO),
+    LOCAL(TipoGasto.FIJO),
+    LUZ(TipoGasto.FIJO),
+    AGUA(TipoGasto.FIJO),
+    GAS(TipoGasto.FIJO),
+    OTROS_FIJOS(TipoGasto.FIJO);
 
     private final TipoGasto tipo;
 

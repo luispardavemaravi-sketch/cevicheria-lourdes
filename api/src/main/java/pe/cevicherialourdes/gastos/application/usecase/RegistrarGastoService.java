@@ -30,7 +30,7 @@ public class RegistrarGastoService implements RegistrarGastoUseCase {
     @Override
     @Transactional
     public Gasto registrar(CategoriaGasto categoria, Dinero monto, String nota, Long registradoPor) {
-        Gasto guardado = gastos.guardar(Gasto.diario(categoria, monto, nota, LocalDate.now(clock), registradoPor,
+        Gasto guardado = gastos.guardar(Gasto.registrar(categoria, monto, nota, LocalDate.now(clock), registradoPor,
                 clock.instant()));
         log.info("Gasto {} {} {} de S/ {} registrado por el usuario {}", guardado.getId(), guardado.getTipo(),
                 guardado.getCategoria(), guardado.getMonto(), registradoPor);

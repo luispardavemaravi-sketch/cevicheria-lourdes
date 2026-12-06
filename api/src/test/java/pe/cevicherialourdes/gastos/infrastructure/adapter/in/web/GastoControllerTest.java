@@ -72,6 +72,19 @@ class GastoControllerTest {
     }
 
     @Test
+    void fijo_201_conMesSinFecha_hu23() throws Exception {
+        when(registrar.registrar(CategoriaGasto.LUZ, Dinero.de("230"), null, 1L)).thenReturn(Gasto.reconstituir(10L,
+                CategoriaGasto.LUZ, Dinero.de("230.00"), null, YearMonth.of(2026, 12), null, 1L,
+                Instant.parse("2026-12-06T12:30:00Z")));
+
+        enviar(admin(), "{\"categoria\":\"LUZ\",\"monto\":230}")
+           .andExpect(status().isCreated())
+           .andExpect(jsonPath("$.tipo").value("FIJO"))
+           .andExpect(jsonPath("$.mes").value("2026-12"))
+           .andExpect(jsonPath("$.fecha").doesNotExist());
+    }
+
+    @Test
     void registradoPorYFecha_salenDelBackend_nuncaDelCuerpo() throws Exception {
         when(registrar.registrar(any(), any(), any(), anyLong())).thenReturn(pescado());
 

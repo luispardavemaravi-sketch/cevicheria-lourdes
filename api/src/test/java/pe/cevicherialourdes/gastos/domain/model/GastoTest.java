@@ -56,9 +56,45 @@ class GastoTest {
     }
 
     @Test
-    void todasLasCategoriasDeHu22SonDiarias() {
-        assertThat(CategoriaGasto.values()).extracting(CategoriaGasto::tipo).containsOnly(TipoGasto.DIARIO);
-        assertThat(CategoriaGasto.values()).extracting(Enum::name).containsExactly("PESCADO_MARISCOS", "POTA",
-                "VERDURAS", "ABARROTES", "BEBIDAS", "OTROS");
+    void categoriasPorTipo_comoElCheckDeV11() {
+        assertThat(java.util.Arrays.stream(CategoriaGasto.values()).filter(c -> c.tipo() == TipoGasto.DIARIO))
+                .extracting(Enum::name)
+                .containsExactly("PESCADO_MARISCOS", "POTA", "VERDURAS", "ABARROTES", "BEBIDAS", "OTROS");
+        assertThat(java.util.Arrays.stream(CategoriaGasto.values()).filter(c -> c.tipo() == TipoGasto.FIJO))
+                .extracting(Enum::name).containsExactly("LOCAL", "LUZ", "AGUA", "GAS", "OTROS_FIJOS");
+    }
+
+    // ---- HU-23 -------------------------------------------------------------------------------
+
+    @Test
+    void registrar_categoriaFija_esGastoDelMes_sinFecha_hu23() {
+        Gasto g = Gasto.registrar(CategoriaGasto.LUZ, Dinero.de("230"), "Recibo de noviembre", HOY, 1L, AHORA);
+
+        assertThat(g.getTipo()).isEqualTo(TipoGasto.FIJO);
+        assertThat(g.getFecha()).isNull();
+        assertThat(g.getMes()).isEqualTo(YearMonth.of(2026, 12));
+        assertThat(g.getMonto()).isEqualTo(Dinero.de("230.00"));
+    }
+
+    @Test
+    void registrar_categoriaDiaria_esGastoDelDia() {
+        Gasto g = Gasto.registrar(CategoriaGasto.POTA, Dinero.de("40"), null, HOY, 1L, AHORA);
+
+        assertThat(g.getTipo()).isEqualTo(TipoGasto.DIARIO);
+        assertThat(g.getFecha()).isEqualTo(HOY);
+    }
+
+    @Test
+    void fijo_montoNoPositivo_422() {
+        assertThatThrownBy(() -> Gasto.registrar(CategoriaGasto.LOCAL, Dinero.CERO, null, HOY, 1L, AHORA))
+                .hasFieldOrPropertyWithValue("codigo", "MONTO_INVALIDO");
+    }
+
+    @Test
+    void tipoYCategoriaNoSeMezclan() {
+        assertThatThrownBy(() -> Gasto.diario(CategoriaGasto.LUZ, Dinero.de("1"), null, HOY, 1L, AHORA))
+                .hasFieldOrPropertyWithValue("codigo", "CATEGORIA_NO_ES_DIARIA");
+        assertThatThrownBy(() -> Gasto.fijo(CategoriaGasto.POTA, Dinero.de("1"), null, YearMonth.of(2026, 12), 1L,
+                AHORA)).hasFieldOrPropertyWithValue("codigo", "CATEGORIA_NO_ES_FIJA");
     }
 }

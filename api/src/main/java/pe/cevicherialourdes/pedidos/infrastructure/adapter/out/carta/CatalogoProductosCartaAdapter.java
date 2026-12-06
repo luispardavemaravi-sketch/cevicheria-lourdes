@@ -43,6 +43,11 @@ class CatalogoProductosCartaAdapter implements CatalogoProductos {
                 .toList();
     }
 
+    @Override
+    public Optional<ProductoVendible> taper() {
+        return carta.buscarTaper().map(p -> vendible(p, new LineaSolicitada(p.getId(), null, 1)));
+    }
+
     private static ProductoVendible vendible(Producto producto, LineaSolicitada linea) {
         Dinero precio = producto.precioPara(linea.presentacionId());
         return new ProductoVendible(producto.getId(), linea.presentacionId(), descripcion(producto, linea), precio,

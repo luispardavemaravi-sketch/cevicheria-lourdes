@@ -15,4 +15,7 @@ public interface CatalogoProductos {
      * PRESENTACION_NO_VALIDA, PRESENTACION_NO_APLICA) segun las reglas de la carta (HU-04).
      */
     List<Optional<ProductoVendible>> cotizar(List<LineaSolicitada> lineas);
+
+    /** HU-13: el taper de la carta con su precio (RN-05); vacio si la carta no tiene uno activo. */
+    Optional<ProductoVendible> taper();
 }

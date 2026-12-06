@@ -42,6 +42,22 @@ class GastoIT extends IntegracionBase {
     }
 
     @Test
+    void fijo_delMesEnCursoEnLima_sinFecha_hu23() {
+        String nota = unico("Alquiler");
+        ResponseEntity<Map> r = registrar(tokenAdmin(), Map.of("categoria", "LOCAL", "monto", new BigDecimal("1500"),
+                "nota", nota, "mes", "2020-01"));
+
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(r.getBody()).containsEntry("tipo", "FIJO").containsEntry("mes", hoyEnLima().toString()
+                .substring(0, 7)).doesNotContainKey("fecha");
+        Map<String, Object> fila = jdbc.queryForMap("SELECT tipo, fecha, mes, registrado_por FROM gasto WHERE nota = ?",
+                nota);
+        assertThat(fila.get("fecha")).isNull();
+        assertThat(fila.get("mes")).isEqualTo(hoyEnLima().toString().substring(0, 7));
+        assertThat(((Number) fila.get("registrado_por")).longValue()).isEqualTo(idAdmin());
+    }
+
+    @Test
     void mismaIdempotencyKey_unSoloGasto() {
         String nota = unico("Doble toque");
         String clave = UUID.randomUUID().toString();
@@ -84,5 +100,13 @@ class GastoIT extends IntegracionBase {
                 INSERT INTO gasto (tipo, fecha, mes, categoria, monto, registrado_por, registrado_en)
                 VALUES ('DIARIO', current_date, to_char(current_date, 'YYYY-MM'), 'POTA', 0, ?, now())""", admin))
                 .as("monto 0").isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO gasto (tipo, fecha, mes, categoria, monto, registrado_por, registrado_en)
+                VALUES ('FIJO', current_date, to_char(current_date, 'YYYY-MM'), 'LUZ', 10, ?, now())""", admin))
+                .as("un FIJO no lleva fecha").isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO gasto (tipo, mes, categoria, monto, registrado_por, registrado_en)
+                VALUES ('FIJO', '2026-12', 'POTA', 10, ?, now())""", admin))
+                .as("categoria diaria en un FIJO").isInstanceOf(DataIntegrityViolationException.class);
     }
 }

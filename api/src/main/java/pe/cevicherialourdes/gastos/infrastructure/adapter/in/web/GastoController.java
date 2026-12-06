@@ -33,9 +33,11 @@ public class GastoController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Registrar un gasto [HU-22]",
-            description = "Rol: ADMIN. Gasto diario (PESCADO_MARISCOS, POTA, VERDURAS, ABARROTES, BEBIDAS, OTROS) "
-                    + "del dia operativo de Lima (RN-14): la fecha la pone el backend. Monto en soles, mayor que 0. "
+    @Operation(summary = "Registrar un gasto diario o fijo [HU-22, HU-23]",
+            description = "Rol: ADMIN. El tipo lo decide la categoria. Diario (PESCADO_MARISCOS, POTA, VERDURAS, "
+                    + "ABARROTES, BEBIDAS, OTROS): del dia operativo de Lima (RN-14). Fijo mensual (LOCAL, LUZ, AGUA, "
+                    + "GAS, OTROS_FIJOS): del mes en curso en Lima, sin fecha. La fecha y el mes los pone el backend. "
+                    + "Monto en soles, mayor que 0. "
                     + "Queda registrado quien lo registro (del token, nunca del cuerpo). Exige Idempotency-Key: un "
                     + "doble toque no registra el gasto dos veces.")
     @ApiResponse(responseCode = "201", description = "Gasto registrado")

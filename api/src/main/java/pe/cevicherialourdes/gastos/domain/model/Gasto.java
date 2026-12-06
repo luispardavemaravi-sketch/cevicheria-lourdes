@@ -49,6 +49,27 @@ public final class Gasto {
                 ahora);
     }
 
+    /** HU-23: gasto fijo del mes {@code mes} (sin fecha). */
+    public static Gasto fijo(CategoriaGasto categoria, Dinero monto, String nota, YearMonth mes, Long por,
+                             Instant ahora) {
+        Objects.requireNonNull(categoria, "categoria");
+        if (categoria.tipo() != TipoGasto.FIJO) {
+            throw new ReglaNegocioException("CATEGORIA_NO_ES_FIJA",
+                    "La categoria " + categoria + " no es de gasto fijo");
+        }
+        return new Gasto(null, categoria, montoValido(monto), null, Objects.requireNonNull(mes, "mes"),
+                notaValida(nota), por, ahora);
+    }
+
+    /** HU-22 / HU-23: el tipo lo decide la categoria; la fecha y el mes salen de {@code hoy} (Clock). */
+    public static Gasto registrar(CategoriaGasto categoria, Dinero monto, String nota, LocalDate hoy, Long por,
+                                  Instant ahora) {
+        Objects.requireNonNull(categoria, "categoria");
+        return categoria.tipo() == TipoGasto.DIARIO
+                ? diario(categoria, monto, nota, hoy, por, ahora)
+                : fijo(categoria, monto, nota, YearMonth.from(hoy), por, ahora);
+    }
+
     public static Gasto reconstituir(Long id, CategoriaGasto categoria, Dinero monto, LocalDate fecha, YearMonth mes,
                                      String nota, Long registradoPor, Instant registradoEn) {
         return new Gasto(Objects.requireNonNull(id, "id"), categoria, monto, fecha, mes, nota, registradoPor,

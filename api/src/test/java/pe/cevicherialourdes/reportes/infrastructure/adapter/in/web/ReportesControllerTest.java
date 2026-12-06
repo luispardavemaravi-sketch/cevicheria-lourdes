@@ -26,6 +26,7 @@ import pe.cevicherialourdes.reportes.domain.model.MetodoCobro;
 import pe.cevicherialourdes.reportes.domain.model.VentaProducto;
 import pe.cevicherialourdes.reportes.domain.model.Ventas;
 import pe.cevicherialourdes.reportes.domain.model.VentasDelDia;
+import pe.cevicherialourdes.reportes.domain.port.in.ConsultarGananciaMesUseCase;
 import pe.cevicherialourdes.reportes.domain.port.in.ConsultarVentasDiaUseCase;
 import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
 import pe.cevicherialourdes.shared.domain.model.Dinero;
@@ -39,6 +40,7 @@ class ReportesControllerTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean ConsultarVentasDiaUseCase ventasDia;
+    @MockitoBean ConsultarGananciaMesUseCase gananciaMes;
 
     @Test
     void comoAdmin_200_hu24() throws Exception {
@@ -99,5 +101,50 @@ class ReportesControllerTest {
         mvc.perform(get(URL).param("fecha", "2030-01-01").with(admin()))
            .andExpect(status().isUnprocessableEntity())
            .andExpect(jsonPath("$.code").value("FECHA_FUTURA"));
+    }
+
+    // ---- HU-25 -------------------------------------------------------------------------------
+
+    private static final String URL_GANANCIA = "/api/v1/reportes/ganancia-mes";
+
+    @Test
+    void ganancia_comoAdmin_200_hu25() throws Exception {
+        when(gananciaMes.gananciaDelMes(java.time.YearMonth.of(2026, 11))).thenReturn(
+                new pe.cevicherialourdes.reportes.domain.model.GananciaMes(java.time.YearMonth.of(2026, 11),
+                        Dinero.de("1000"), Dinero.de("300"), Dinero.de("800"), List.of(
+                        new pe.cevicherialourdes.reportes.domain.model.DiaSinGasto(LocalDate.of(2026, 11, 3),
+                                Dinero.de("120.50")))));
+
+        mvc.perform(get(URL_GANANCIA).param("mes", "2026-11").with(admin()))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.mes").value("2026-11"))
+           .andExpect(jsonPath("$.ventas").value(1000.00))
+           .andExpect(jsonPath("$.gastosDiarios").value(300.00))
+           .andExpect(jsonPath("$.gastosFijos").value(800.00))
+           .andExpect(jsonPath("$.ganancia").value(-100.00))
+           .andExpect(jsonPath("$.diasConVentasSinGasto[0].fecha").value("2026-11-03"))
+           .andExpect(jsonPath("$.diasConVentasSinGasto[0].ventas").value(120.50));
+    }
+
+    @Test
+    void ganancia_sinMes_pasaNull_yMesMalFormado_400() throws Exception {
+        when(gananciaMes.gananciaDelMes(null)).thenReturn(new pe.cevicherialourdes.reportes.domain.model.GananciaMes(
+                java.time.YearMonth.of(2026, 12), Dinero.CERO, Dinero.CERO, Dinero.CERO, List.of()));
+
+        mvc.perform(get(URL_GANANCIA).with(admin())).andExpect(status().isOk());
+        verify(gananciaMes).gananciaDelMes(null);
+        mvc.perform(get(URL_GANANCIA).param("mes", "2026-13").with(admin()))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.code").value("PARAMETRO_INVALIDO"));
+    }
+
+    @Test
+    void ganancia_sinToken401_mozo403_mesFuturo422() throws Exception {
+        mvc.perform(get(URL_GANANCIA)).andExpect(status().isUnauthorized());
+        mvc.perform(get(URL_GANANCIA).with(mozo())).andExpect(status().isForbidden());
+        when(gananciaMes.gananciaDelMes(any())).thenThrow(new ReglaNegocioException("MES_FUTURO", "No"));
+        mvc.perform(get(URL_GANANCIA).param("mes", "2030-01").with(admin()))
+           .andExpect(status().isUnprocessableEntity())
+           .andExpect(jsonPath("$.code").value("MES_FUTURO"));
     }
 }

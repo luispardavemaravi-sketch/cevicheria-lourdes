@@ -151,3 +151,9 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
   - Reemplaza lo decidido en HU-31 ("no se publica nada nuevo en cocina").
   - Solo se publica en cuentas de MESA: un para llevar ABIERTA nunca llegó a la pantalla de cocina (RN-03), así que avisar de su anulación sería ruido. Los pedidos ya LISTO o ENTREGADO no se publican: lo preparado no se revierte (RN-20).
   - El mensaje de comanda nueva sigue sin campo `tipo` (contrato de HU-07). El cliente distingue PEDIDO_ANULADO por `tipo`.
+- [HU-22] `POST /gastos` (ADMIN) con `{categoria, monto, nota?}` → 201. Es un solo endpoint para los dos tipos de gasto: el tipo se deduce de la categoría, porque las categorías de DIARIO y FIJO no se repiten (OTROS ≠ OTROS_FIJOS). HU-23 agrega las categorías fijas.
+  - La fecha es hoy en Lima (Clock, RN-14) y `mes` sale de ella. `registrado_por` viene del JWT y `registrado_en` del Clock. El cuerpo nunca los fija; se ignoran si vienen.
+  - El monto es `Dinero` > 0 (Bean Validation → 400; el dominio también lo valida → 422 `MONTO_INVALIDO`). La nota es opcional: se le quitan los espacios de más y admite hasta 120 caracteres (el tamaño de la columna de V1).
+  - V11 agrega `registrado_por` y `registrado_en`. Los CHECKs ck_gasto_registrado, ck_gasto_categoria (por tipo) y ck_gasto_fecha_mes (un DIARIO tiene fecha y `mes` = su mes; un FIJO no tiene fecha) son NOT VALID, igual que en V9. También agrega el índice parcial `ix_gasto_fecha` para HU-25.
+  - Se agregó `/gastos` a las rutas con Idempotency-Key: un doble toque duplicaría el gasto y rebajaría la ganancia del mes (RN-12).
+  - Un gasto no se edita ni se borra (no hay endpoint). Corregir un error queda fuera del alcance de HU-22.

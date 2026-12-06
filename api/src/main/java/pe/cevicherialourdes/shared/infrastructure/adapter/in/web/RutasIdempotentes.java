@@ -14,7 +14,8 @@ public final class RutasIdempotentes {
             "/api/v1/pedidos/para-llevar",
             "/api/v1/cuentas/{id}/pedidos",
             "/api/v1/cuentas/{id}/taper",
-            "/api/v1/cuentas/{id}/pagos");
+            "/api/v1/cuentas/{id}/pagos",
+            "/api/v1/gastos");
 
     private static final List<PathPattern> PATRONES =
             PLANTILLAS.stream().map(PathPatternParser.defaultInstance::parse).toList();

@@ -1,5 +1,8 @@
 package pe.cevicherialourdes.carta.application.usecase;
 
+import pe.cevicherialourdes.carta.domain.port.in.GestionarProductosUseCase.FiltroProductos;
+import pe.cevicherialourdes.carta.domain.model.Categoria;
+import java.util.Optional;
 import java.util.Collection;
 import java.util.List;
 
@@ -75,6 +78,13 @@ public class GestionarProductosService implements GestionarProductosUseCase, Con
     @Transactional(readOnly = true)
     public List<Producto> buscarPorIds(Collection<Long> ids) {
         return ids.isEmpty() ? List.of() : repositorio.buscarPorIds(ids);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Producto> buscarTaper() {
+        return repositorio.listar(new FiltroProductos(Categoria.TAPER, false), new Paginacion(0, 1)).contenido()
+                .stream().findFirst();
     }
 
     private void exigirNombreLibre(String nombre, Long excluirId) {

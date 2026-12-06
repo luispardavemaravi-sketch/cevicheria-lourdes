@@ -55,4 +55,26 @@ public class CuentaController {
                 mapper.aLineas(request.items()));
         return mapper.aResponse(registrado);
     }
+
+    @PostMapping("/{id}/taper")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('MOZO')")
+    @Operation(summary = "Agregar taper a una cuenta de mesa abierta [HU-13]",
+            description = "Rol: MOZO (ADMIN tambien, RN-16). RN-05: el taper (S/ 1.00, precio de la carta) solo se "
+                    + "cobra en cuentas de MESA; en PARA_LLEVAR -> 422 TAPER_SOLO_EN_MESA (ya va incluido). Se "
+                    + "registra como un pedido aparte que nace ENTREGADO y no va a cocina (RN-06, RN-17); el total "
+                    + "de la cuenta lo incluye.")
+    @ApiResponse(responseCode = "201", description = "Taper agregado; totalCuenta ya lo incluye")
+    @ApiResponse(responseCode = "400", description = "VALIDACION_FALLIDA (cantidad ausente o fuera de 1-99), "
+            + "CUERPO_INVALIDO, PARAMETRO_INVALIDO")
+    @ApiResponse(responseCode = "401", description = "NO_AUTENTICADO")
+    @ApiResponse(responseCode = "403", description = "ACCESO_DENEGADO (solo MOZO o ADMIN)")
+    @ApiResponse(responseCode = "404", description = "CUENTA_NO_ENCONTRADA")
+    @ApiResponse(responseCode = "409", description = "CUENTA_PAGADA, CUENTA_ANULADA, CONFLICTO_CONCURRENTE")
+    @ApiResponse(responseCode = "422", description = "TAPER_SOLO_EN_MESA, TAPER_NO_DISPONIBLE, "
+            + "PRODUCTO_NO_DISPONIBLE, CANTIDAD_INVALIDA")
+    public PedidoRegistradoResponse agregarTaper(@PathVariable Long id, @Valid @RequestBody AgregarTaperRequest request,
+                                                 @Parameter(hidden = true) @AuthenticationPrincipal Jwt usuario) {
+        return mapper.aResponse(registrar.agregarTaper(id, Long.valueOf(usuario.getSubject()), request.cantidad()));
+    }
 }

@@ -13,6 +13,7 @@ public final class RutasIdempotentes {
             "/api/v1/pedidos/mesa",
             "/api/v1/pedidos/para-llevar",
             "/api/v1/cuentas/{id}/pedidos",
+            "/api/v1/cuentas/{id}/taper",
             "/api/v1/cuentas/{id}/pagos");
 
     private static final List<PathPattern> PATRONES =

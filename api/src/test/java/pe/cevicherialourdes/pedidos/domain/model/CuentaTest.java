@@ -178,4 +178,45 @@ class CuentaTest {
                 .isInstanceOf(ReglaNegocioException.class);
         assertThat(cuenta.getTotal()).isEqualTo(Dinero.de("10.00"));
     }
+
+    // ---- HU-13: taper (RN-05) -----------------------------------------------------------------
+
+    @Test
+    void agregarTaper_enMesa_pedidoEntregadoQueSumaAlTotal_hu13() {
+        Cuenta cuenta = abiertaEnMesa5(Dinero.de("30.00"));
+
+        Pedido pedido = cuenta.agregarTaper(2L, DetallePedido.nuevo(new ProductoVendible(9L, null, "Taper",
+                Dinero.de("1.00"), false, true, true), 3), AHORA);
+
+        assertThat(cuenta.getTotal()).isEqualTo(Dinero.de("33.00"));
+        assertThat(pedido.getEstado()).isEqualTo(EstadoPedido.ENTREGADO);
+        assertThat(pedido.vaACocina()).isFalse();
+    }
+
+    @Test
+    void agregarTaper_paraLlevar_422_aunquePagada_rn05() {
+        assertThatThrownBy(paraLlevarGuardada()::exigirQueAdmitaTaper)
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasFieldOrPropertyWithValue("codigo", "TAPER_SOLO_EN_MESA");
+        Cuenta pagada = Cuenta.reconstituir(30L, TipoCuenta.PARA_LLEVAR, null, "Rosa", EstadoCuenta.PAGADA,
+                Dinero.de("15"), AHORA, AHORA, 2L);
+        assertThatThrownBy(() -> pagada.agregarTaper(2L, taper(), AHORA))
+                .hasFieldOrPropertyWithValue("codigo", "TAPER_SOLO_EN_MESA");
+    }
+
+    @Test
+    void agregarTaper_mesaPagada_409() {
+        Cuenta pagada = Cuenta.reconstituir(20L, TipoCuenta.MESA, new NumeroMesa(5), null, EstadoCuenta.PAGADA,
+                Dinero.de("15"), AHORA, AHORA, 3L);
+
+        assertThatThrownBy(() -> pagada.agregarTaper(2L, taper(), AHORA))
+                .isInstanceOf(ConflictoNegocioException.class)
+                .hasFieldOrPropertyWithValue("codigo", "CUENTA_PAGADA");
+    }
+
+    @Test
+    void agregarTaper_conAlgoQueNoEsTaper_esErrorDeProgramacion() {
+        assertThatThrownBy(() -> abiertaEnMesa5(Dinero.CERO).agregarTaper(2L, ceviche(1), AHORA))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

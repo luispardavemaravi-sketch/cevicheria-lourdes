@@ -158,4 +158,58 @@ class CuentaControllerTest {
            .andExpect(status().isUnprocessableEntity())
            .andExpect(jsonPath("$.code").value("CUENTA_NO_ES_DE_MESA"));
     }
+
+    // ---- HU-13 -----------------------------------------------------------------------------
+
+    private static final String URL_TAPER = "/api/v1/cuentas/20/taper";
+
+    private static PedidoRegistrado taper() {
+        Cuenta cuenta = Cuenta.reconstituir(20L, TipoCuenta.MESA, new NumeroMesa(5), null, EstadoCuenta.ABIERTA,
+                Dinero.de("32.00"), AHORA, 3L);
+        Pedido pedido = Pedido.reconstituir(52L, 20L, 2L, EstadoPedido.ENTREGADO, AHORA, null, AHORA, List.of(
+                DetallePedido.reconstituir(111L, 9L, null, "Taper", 2, Dinero.de("1.00"), false, true)));
+        return new PedidoRegistrado(cuenta, pedido);
+    }
+
+    @Test
+    void taper_comoMozo_201_hu13() throws Exception {
+        when(registrar.agregarTaper(20L, 2L, 2)).thenReturn(taper());
+
+        enviar(URL_TAPER, mozo(), "{\"cantidad\":2}")
+           .andExpect(status().isCreated())
+           .andExpect(jsonPath("$.totalCuenta").value(32.00))
+           .andExpect(jsonPath("$.pedido.estado").value("ENTREGADO"))
+           .andExpect(jsonPath("$.pedido.subtotal").value(2.00));
+    }
+
+    @Test
+    void taper_cantidadAusenteOFueraDeRango_400() throws Exception {
+        for (String cuerpo : new String[] {"{}", "{\"cantidad\":0}", "{\"cantidad\":100}"}) {
+            enviar(URL_TAPER, mozo(), cuerpo)
+               .andExpect(status().isBadRequest())
+               .andExpect(jsonPath("$.fields[?(@.campo == 'cantidad')]").exists());
+        }
+        verifyNoInteractions(registrar);
+    }
+
+    @Test
+    void taper_sinToken401_cocina403() throws Exception {
+        enviar(URL_TAPER, null, "{\"cantidad\":1}").andExpect(status().isUnauthorized());
+        enviar(URL_TAPER, cocina(), "{\"cantidad\":1}").andExpect(status().isForbidden());
+        verifyNoInteractions(registrar);
+    }
+
+    @Test
+    void taper_errores404_409_422() throws Exception {
+        when(registrar.agregarTaper(anyLong(), any(), org.mockito.ArgumentMatchers.anyInt()))
+                .thenThrow(new RecursoNoEncontradoException("CUENTA_NO_ENCONTRADA", "No"))
+                .thenThrow(new ConflictoNegocioException("CUENTA_PAGADA", "Pagada"))
+                .thenThrow(new ReglaNegocioException("TAPER_SOLO_EN_MESA", "Solo mesa"));
+
+        enviar(URL_TAPER, mozo(), "{\"cantidad\":1}").andExpect(status().isNotFound());
+        enviar(URL_TAPER, mozo(), "{\"cantidad\":1}").andExpect(status().isConflict());
+        enviar(URL_TAPER, mozo(), "{\"cantidad\":1}")
+           .andExpect(status().isUnprocessableEntity())
+           .andExpect(jsonPath("$.code").value("TAPER_SOLO_EN_MESA"));
+    }
 }

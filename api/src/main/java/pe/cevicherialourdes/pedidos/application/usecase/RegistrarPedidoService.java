@@ -92,6 +92,19 @@ public class RegistrarPedidoService implements RegistrarPedidoUseCase {
         return guardarYNotificar(cuenta, pedido, detalles.size());
     }
 
+    @Override
+    @Transactional
+    public PedidoRegistrado agregarTaper(Long cuentaId, Long creadoPor, int cantidad) {
+        Cuenta cuenta = cuentas.buscarPorId(cuentaId)
+                .orElseThrow(() -> new RecursoNoEncontradoException("CUENTA_NO_ENCONTRADA",
+                        "La cuenta " + cuentaId + " no existe"));
+        cuenta.exigirQueAdmitaTaper();
+        ProductoVendible taper = catalogo.taper().orElseThrow(() -> new ReglaNegocioException("TAPER_NO_DISPONIBLE",
+                "La carta no tiene un taper activo"));
+        Pedido pedido = cuenta.agregarTaper(creadoPor, DetallePedido.nuevo(taper, cantidad), clock.instant());
+        return guardarYNotificar(cuenta, pedido, 1);
+    }
+
     private PedidoRegistrado registrar(Cuenta nueva, Long creadoPor, List<DetallePedido> detalles, Instant ahora) {
         Cuenta cuenta = cuentas.guardar(nueva);
         Pedido pedido = cuenta.registrarPedido(creadoPor, detalles, ahora);

@@ -172,6 +172,29 @@ public final class Cuenta {
         exigirAbierta();
     }
 
+    /**
+     * HU-13 (RN-05): el taper solo se cobra en cuentas de MESA; en PARA_LLEVAR -> 422 TAPER_SOLO_EN_MESA (antes que
+     * RN-09: aunque este pagada, la respuesta es la misma). Va como un pedido aparte que nace ENTREGADO (RN-06,
+     * RN-17) y suma al total.
+     */
+    public Pedido agregarTaper(Long creadoPor, DetallePedido taper, Instant ahora) {
+        exigirQueAdmitaTaper();
+        Objects.requireNonNull(taper, "taper");
+        if (!taper.esTaper()) {
+            throw new IllegalArgumentException("El detalle no es un taper");
+        }
+        return agregarPedido(creadoPor, List.of(taper), ahora);
+    }
+
+    /** HU-13: RN-05 (422 TAPER_SOLO_EN_MESA) y luego RN-09/RN-20 (409 CUENTA_PAGADA / CUENTA_ANULADA). */
+    public void exigirQueAdmitaTaper() {
+        if (tipo != TipoCuenta.MESA) {
+            throw new ReglaNegocioException("TAPER_SOLO_EN_MESA",
+                    "El taper solo se cobra en cuentas de mesa; para llevar ya va incluido");
+        }
+        exigirAbierta();
+    }
+
     /** HU-10: nuevo pedido en una cuenta de mesa ya abierta (misma cuenta, el total se acumula). */
     public Pedido agregarPedido(Long creadoPor, List<DetallePedido> detalles, Instant ahora) {
         exigirQueAdmitaNuevosPedidos();

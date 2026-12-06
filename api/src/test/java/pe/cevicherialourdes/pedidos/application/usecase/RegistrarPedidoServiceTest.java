@@ -341,4 +341,67 @@ class RegistrarPedidoServiceTest {
                 .hasFieldOrPropertyWithValue("codigo", "PEDIDO_DEMASIADO_GRANDE");
         verifyNoInteractions(catalogo);
     }
+
+    // ---- HU-13: taper -----------------------------------------------------------------------
+
+    private static final ProductoVendible TAPER =
+            new ProductoVendible(9L, null, "Taper", Dinero.de("1.00"), false, true, true);
+
+    @Test
+    void agregarTaper_enMesa_sumaAlTotal_yNoVaACocina_hu13() {
+        when(cuentas.buscarPorId(20L)).thenReturn(Optional.of(mesa5Abierta("30.00")));
+        when(catalogo.taper()).thenReturn(Optional.of(TAPER));
+        persistenciaSimulada();
+
+        PedidoRegistrado r = servicio.agregarTaper(20L, 2L, 2);
+
+        assertThat(r.cuenta().getTotal()).isEqualTo(Dinero.de("32.00"));
+        assertThat(r.pedido().getEstado()).as("RN-06/RN-17").isEqualTo(EstadoPedido.ENTREGADO);
+        assertThat(r.pedido().getDetalles()).singleElement().satisfies(d -> {
+            assertThat(d.esTaper()).isTrue();
+            assertThat(d.getPrecioUnitario()).isEqualTo(Dinero.de("1.00"));
+            assertThat(d.getCantidad()).isEqualTo(2);
+        });
+        verifyNoInteractions(cocina);
+    }
+
+    @Test
+    void agregarTaper_paraLlevar_422_sinConsultarLaCarta_rn05() {
+        when(cuentas.buscarPorId(30L)).thenReturn(Optional.of(Cuenta.reconstituir(30L, TipoCuenta.PARA_LLEVAR, null,
+                "Rosa", EstadoCuenta.ABIERTA, Dinero.de("15"), AHORA, 1L)));
+
+        assertThatThrownBy(() -> servicio.agregarTaper(30L, 2L, 1))
+                .isInstanceOf(ReglaNegocioException.class)
+                .hasFieldOrPropertyWithValue("codigo", "TAPER_SOLO_EN_MESA");
+        verifyNoInteractions(catalogo, pedidos, cocina);
+        verify(cuentas, never()).guardar(any());
+    }
+
+    @Test
+    void agregarTaper_sinTaperEnLaCarta_422() {
+        when(cuentas.buscarPorId(20L)).thenReturn(Optional.of(mesa5Abierta("30.00")));
+        when(catalogo.taper()).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> servicio.agregarTaper(20L, 2L, 1))
+                .hasFieldOrPropertyWithValue("codigo", "TAPER_NO_DISPONIBLE");
+        verify(cuentas, never()).guardar(any());
+    }
+
+    @Test
+    void agregarTaper_cuentaPagada_409_rn09() {
+        when(cuentas.buscarPorId(20L)).thenReturn(Optional.of(Cuenta.reconstituir(20L, TipoCuenta.MESA,
+                new NumeroMesa(5), null, EstadoCuenta.PAGADA, Dinero.de("30"), AHORA, 5L)));
+
+        assertThatThrownBy(() -> servicio.agregarTaper(20L, 2L, 1))
+                .hasFieldOrPropertyWithValue("codigo", "CUENTA_PAGADA");
+        verifyNoInteractions(catalogo);
+    }
+
+    @Test
+    void agregarTaper_inexistente_404() {
+        when(cuentas.buscarPorId(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> servicio.agregarTaper(99L, 2L, 1))
+                .hasFieldOrPropertyWithValue("codigo", "CUENTA_NO_ENCONTRADA");
+    }
 }

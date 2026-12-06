@@ -12,6 +12,15 @@ import pe.cevicherialourdes.pedidos.domain.model.Pedido;
 public interface RegistrarPedidoUseCase {
 
     /**
+     * HU-13: agrega {@code cantidad} tapers (precio de la carta, RN-05) a una cuenta de MESA abierta, como un pedido
+     * aparte que nace ENTREGADO (no va a cocina, RN-06/RN-17).
+     *
+     * @throws pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException 422 TAPER_SOLO_EN_MESA,
+     *         TAPER_NO_DISPONIBLE, CANTIDAD_INVALIDA
+     */
+    PedidoRegistrado agregarTaper(Long cuentaId, Long creadoPor, int cantidad);
+
+    /**
      * @param presentacionId     obligatorio en bebidas (HU-04); null en el resto
      * @param nota               HU-09: opcional, maximo 80 ("bien picante")
      * @param sinAcompanamientos HU-09: ids de acompanamientos del plato que se quitan (RN-01: mismo precio)

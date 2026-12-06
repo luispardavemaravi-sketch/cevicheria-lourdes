@@ -78,7 +78,8 @@ class IdempotenciaFilterTest {
         assertThat(RutasIdempotentes.aplica("POST", "/api/v1/cuentas/20/pagos")).isTrue();
         assertThat(RutasIdempotentes.aplica("GET", "/api/v1/pedidos/mesa")).isFalse();
         assertThat(RutasIdempotentes.aplica("POST", "/api/v1/avisos")).isFalse();
-        assertThat(RutasIdempotentes.aplica("POST", "/api/v1/cuentas/20/taper")).isFalse();
+        assertThat(RutasIdempotentes.aplica("POST", "/api/v1/cuentas/20/taper")).as("HU-13 crea un pedido").isTrue();
+        assertThat(RutasIdempotentes.aplica("POST", "/api/v1/cuentas/20/anulacion")).isFalse();
         assertThat(RutasIdempotentes.aplica("POST", "/api/v1/auth/login")).isFalse();
     }
 

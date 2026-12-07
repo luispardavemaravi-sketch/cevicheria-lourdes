@@ -19,9 +19,14 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
+
+import org.junit.jupiter.api.BeforeEach;
+
+import pe.cevicherialourdes.shared.domain.port.out.VerificadorCredenciales;
 
 /** Valida el filtro JWT real (firma, expiracion, emisor) y RN-16: ADMIN hereda los permisos de MOZO. */
 @WebMvcTest(controllers = SeguridadProbeController.class)
@@ -30,6 +35,13 @@ class SeguridadJwtTest {
 
     @Autowired MockMvc mvc;
     @Autowired JwtEncoder encoder;
+    @MockitoBean VerificadorCredenciales verificador;
+
+    /** Usuario 1 con version de credenciales 0: vigente salvo que la prueba diga lo contrario. */
+    @BeforeEach
+    void credencialesVigentes() {
+        org.mockito.Mockito.when(verificador.vigentes(1L, 0L)).thenReturn(true);
+    }
 
     private String token(String rol) {
         return token(encoder, rol, Instant.now().plusSeconds(3600), JwtConfig.EMISOR);
@@ -42,6 +54,7 @@ class SeguridadJwtTest {
                 .issuedAt(expira.minusSeconds(7200))
                 .expiresAt(expira)
                 .claim(JwtConfig.CLAIM_ROL, rol)
+                .claim(JwtConfig.CLAIM_VERSION, 0L)
                 .build();
         return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();
@@ -120,5 +133,54 @@ class SeguridadJwtTest {
     void mozoNoEsCocina_403() throws Exception {
         mvc.perform(get("/test/seguridad/cocina").header("Authorization", "Bearer " + token("MOZO")))
            .andExpect(status().isForbidden());
+    }
+
+    // ---- Issue #10 / HU-02: credenciales revocadas ----------------------------------------------------
+
+    @Test
+    void credencialesRevocadas_401_issue10() throws Exception {
+        org.mockito.Mockito.when(verificador.vigentes(1L, 0L)).thenReturn(false);
+
+        mvc.perform(get("/test/seguridad/autenticado").header("Authorization", "Bearer " + token("ADMIN")))
+           .andExpect(status().isUnauthorized())
+           .andExpect(jsonPath("$.code").value("NO_AUTENTICADO"));
+    }
+
+    @Test
+    void tokenSinClaimVer_401_sinConsultarLaBase() throws Exception {
+        JwtClaimsSet claims = JwtClaimsSet.builder().issuer(JwtConfig.EMISOR).subject("1")
+                .issuedAt(Instant.now().minusSeconds(60)).expiresAt(Instant.now().plusSeconds(3600))
+                .claim(JwtConfig.CLAIM_ROL, "ADMIN").build();
+        String viejo = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
+                .getTokenValue();
+
+        mvc.perform(get("/test/seguridad/autenticado").header("Authorization", "Bearer " + viejo))
+           .andExpect(status().isUnauthorized());
+        org.mockito.Mockito.verifyNoInteractions(verificador);
+    }
+
+    @Test
+    void tokenVencido_noConsultaLaBase() throws Exception {
+        org.mockito.Mockito.reset(verificador);
+        String vencido = token(encoder, "ADMIN", Instant.now().minusSeconds(60), JwtConfig.EMISOR);
+
+        mvc.perform(get("/test/seguridad/autenticado").header("Authorization", "Bearer " + vencido))
+           .andExpect(status().isUnauthorized());
+        org.mockito.Mockito.verifyNoInteractions(verificador);
+    }
+
+    /** Falla cerrada: si no se puede consultar la base, 503 y nunca 401 (el cliente no debe cerrar la sesion). */
+    @Test
+    void baseCaida_503_nunca401() throws Exception {
+        org.mockito.Mockito.when(verificador.vigentes(1L, 0L))
+                .thenThrow(new org.springframework.dao.DataAccessResourceFailureException("conexion rechazada"));
+
+        mvc.perform(get("/test/seguridad/autenticado").header("Authorization", "Bearer " + token("ADMIN")))
+           .andExpect(status().isServiceUnavailable())
+           .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                   .string("Retry-After", "5"))
+           .andExpect(jsonPath("$.code").value("SERVICIO_NO_DISPONIBLE"))
+           .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.not(
+                   org.hamcrest.Matchers.containsString("conexion"))));
     }
 }

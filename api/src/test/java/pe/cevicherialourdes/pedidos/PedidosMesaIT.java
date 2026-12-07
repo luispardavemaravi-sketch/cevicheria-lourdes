@@ -16,7 +16,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtEncoder;
 
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
@@ -24,7 +23,6 @@ import pe.cevicherialourdes.pedidos.domain.port.out.CuentaRepositorio;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
 import pe.cevicherialourdes.shared.domain.model.Dinero;
 import pe.cevicherialourdes.support.IntegracionBase;
-import pe.cevicherialourdes.support.TokensDePrueba;
 
 /** HU-07 contra PostgreSQL real: cuenta, pedido, detalles con precio congelado, mesa ocupada y rollback. */
 @SuppressWarnings({"rawtypes", "unchecked"})
@@ -34,7 +32,6 @@ class PedidosMesaIT extends IntegracionBase {
 
     @Autowired CuentaRepositorio cuentas;
     @Autowired JwtDecoder jwtDecoder;
-    @Autowired JwtEncoder encoder;
 
     private ResponseEntity<Map> pedir(String token, int mesa, List<Map<String, Object>> items) {
         return llamar(HttpMethod.POST, URL, token, Map.of("mesa", mesa, "items", items), Map.class);
@@ -233,17 +230,22 @@ class PedidosMesaIT extends IntegracionBase {
     void otraViolacionDeIntegridad_porHttpEsRestriccionVioladaNoMesaOcupada() {
         liberarMesa(11);
         String token = tokenDe("MOZO");
-        // Token valido de un usuario que no existe en "usuario": el INSERT del pedido viola la FK
-        // pedido.creado_por. Es otra violacion de integridad en el mismo caso de uso: no debe salir MESA_OCUPADA.
-        String tokenFantasma = TokensDePrueba.emitir(encoder, 987654321L, "MOZO",
-                Instant.now().minusSeconds(60), Instant.now().plusSeconds(3600));
+        String vetado = tokenDe("MOZO");
+        long vetadoId = Long.parseLong(jwtDecoder.decode(vetado).getSubject());
+        // Otra violacion de integridad en el mismo caso de uso: un CHECK temporal que solo rechaza los pedidos de
+        // "vetado". Antes se usaba un token de un usuario inexistente (FK pedido.creado_por), pero desde HU-02 ese
+        // token da 401 en el filtro y no llega al caso de uso (CredencialesRevocadasIT). No debe salir MESA_OCUPADA.
+        jdbc.execute("ALTER TABLE pedido ADD CONSTRAINT ck_tmp_vetado CHECK (creado_por <> " + vetadoId + ") NOT VALID");
+        try {
+            ResponseEntity<Map> r = pedir(vetado, 11, List.of(ceviche(1)));
 
-        ResponseEntity<Map> r = pedir(tokenFantasma, 11, List.of(ceviche(1)));
-
-        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(r.getBody()).containsEntry("code", "RESTRICCION_VIOLADA");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM cuenta WHERE mesa_numero = 11", Integer.class))
-                .as("rollback").isZero();
+            assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+            assertThat(r.getBody()).containsEntry("code", "RESTRICCION_VIOLADA");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM cuenta WHERE mesa_numero = 11", Integer.class))
+                    .as("rollback").isZero();
+        } finally {
+            jdbc.execute("ALTER TABLE pedido DROP CONSTRAINT ck_tmp_vetado");
+        }
         assertThat(pedir(token, 11, List.of(ceviche(1))).getStatusCode()).isEqualTo(HttpStatus.CREATED);
         liberarMesa(11);
     }

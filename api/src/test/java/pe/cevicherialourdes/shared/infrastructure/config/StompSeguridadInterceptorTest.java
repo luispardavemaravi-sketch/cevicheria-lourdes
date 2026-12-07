@@ -30,10 +30,19 @@ class StompSeguridadInterceptorTest {
     private static final JwtProperties PROPIEDADES =
             new JwtProperties("secreto-de-pruebas-con-mas-de-32-bytes-0123456789", Duration.ofHours(8));
 
+    /** Usuarios cuyos tokens ya no valen (issue #10). */
+    private final java.util.Set<Long> revocados = new java.util.HashSet<>();
+    private boolean baseCaida;
     private final JwtConfig jwtConfig = new JwtConfig();
     private final JwtEncoder encoder = jwtConfig.jwtEncoder(PROPIEDADES);
     private final StompSeguridadInterceptor interceptor = new StompSeguridadInterceptor(
-            jwtConfig.jwtDecoder(PROPIEDADES, Clock.fixed(AHORA, ZoneId.of("America/Lima"))),
+            jwtConfig.jwtDecoder(PROPIEDADES, Clock.fixed(AHORA, ZoneId.of("America/Lima")),
+                    (usuarioId, version) -> {
+                        if (baseCaida) {
+                            throw new org.springframework.dao.DataAccessResourceFailureException("sin conexion");
+                        }
+                        return !revocados.contains(usuarioId);
+                    }),
             jwtConfig.jwtAuthenticationConverter(), SecurityConfig.roleHierarchy());
 
     private String token(String rol) {
@@ -80,6 +89,27 @@ class StompSeguridadInterceptorTest {
     void connectConEsquemaDistintoDeBearer_rechazado() {
         assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.CONNECT, "Basic bWFtYToxMjM0", null, null), null))
                 .isInstanceOf(BadCredentialsException.class);
+    }
+
+    /** Issue #10 / HU-02: un token bien firmado de un usuario desactivado o con PIN cambiado no conecta. */
+    @Test
+    void connectConCredencialesRevocadas_rechazado_issue10() {
+        String token = token("COCINA");
+        revocados.add(3L);
+
+        assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.CONNECT, "Bearer " + token, null, null), null))
+                .isInstanceOf(BadCredentialsException.class);
+    }
+
+    /** Falla cerrada en STOMP: no conecta, y el mensaje pide reintentar en vez de iniciar sesion. */
+    @Test
+    void connectConBaseCaida_rechazado_conMensajeDeReintento() {
+        String token = token("COCINA");
+        baseCaida = true;
+
+        assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.CONNECT, "Bearer " + token, null, null), null))
+                .isInstanceOf(org.springframework.messaging.MessageDeliveryException.class)
+                .hasMessageContaining("intenta de nuevo");
     }
 
     @Test

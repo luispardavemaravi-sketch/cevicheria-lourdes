@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
+import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
 import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
 
 /**
@@ -22,14 +23,16 @@ public class Usuario {
     private final Long id;
     private final String nombre;
     private final String username;
-    private final String pinHash;
-    private final Rol rol;
-    private final boolean activo;
+    private String pinHash;
+    private Rol rol;
+    private boolean activo;
     private int intentosFallidos;
     private Instant bloqueadoHasta;
+    /** Issue #10: va en el claim "ver" del JWT; si cambia, los tokens anteriores dejan de servir. */
+    private long versionCredenciales;
 
     private Usuario(Long id, String nombre, String username, String pinHash, Rol rol, boolean activo,
-                    int intentosFallidos, Instant bloqueadoHasta) {
+                    int intentosFallidos, Instant bloqueadoHasta, long versionCredenciales) {
         this.id = id;
         this.nombre = nombre;
         this.username = username;
@@ -38,17 +41,74 @@ public class Usuario {
         this.activo = activo;
         this.intentosFallidos = intentosFallidos;
         this.bloqueadoHasta = bloqueadoHasta;
+        if (versionCredenciales < 0) {
+            throw new IllegalArgumentException("versionCredenciales negativa");
+        }
+        this.versionCredenciales = versionCredenciales;
     }
 
     public static Usuario nuevo(String nombre, String username, String pinHash, Rol rol) {
-        return new Usuario(null, validarNombre(nombre), normalizarUsername(username), pinHash, rol, true, 0, null);
+        return new Usuario(null, validarNombre(nombre), normalizarUsername(username), pinHash, rol, true, 0, null, 0);
     }
 
     /** Solo para adaptadores de persistencia: rehidrata un usuario ya validado. */
     public static Usuario reconstituir(Long id, String nombre, String username, String pinHash, Rol rol,
-                                       boolean activo, int intentosFallidos, Instant bloqueadoHasta) {
+                                       boolean activo, int intentosFallidos, Instant bloqueadoHasta,
+                                       long versionCredenciales) {
         return new Usuario(Objects.requireNonNull(id, "id"), nombre, username, pinHash, rol, activo,
-                intentosFallidos, bloqueadoHasta);
+                intentosFallidos, bloqueadoHasta, versionCredenciales);
+    }
+
+    /** Version de credenciales 0. */
+    public static Usuario reconstituir(Long id, String nombre, String username, String pinHash, Rol rol,
+                                       boolean activo, int intentosFallidos, Instant bloqueadoHasta) {
+        return reconstituir(id, nombre, username, pinHash, rol, activo, intentosFallidos, bloqueadoHasta, 0);
+    }
+
+    public boolean esAdminActivo() {
+        return activo && rol == Rol.ADMIN;
+    }
+
+    /**
+     * HU-02: aplica los cambios pedidos (null = no cambia). Nunca deja el sistema sin ADMIN activo: si este es el
+     * unico y se lo desactiva o se le quita el rol, 409 ULTIMO_ADMIN sin cambiar nada.
+     * Desactivar, cambiar PIN o cambiar rol incrementan la version de credenciales (los tokens anteriores mueren);
+     * reactivar no (los tokens viejos ya murieron al desactivar). Cambiar el PIN tambien levanta el bloqueo.
+     *
+     * @param nuevoPinHash  ya cifrado; null = no cambia
+     * @param adminsActivos cuantos ADMIN activos hay ahora (incluido este, si lo es)
+     * @return si revoco los tokens anteriores
+     */
+    public boolean actualizar(Boolean nuevoActivo, String nuevoPinHash, Rol nuevoRol, long adminsActivos) {
+        boolean dejaDeSerAdmin = esAdminActivo()
+                && (Boolean.FALSE.equals(nuevoActivo) || (nuevoRol != null && nuevoRol != Rol.ADMIN));
+        if (dejaDeSerAdmin && adminsActivos <= 1) {
+            throw new ConflictoNegocioException("ULTIMO_ADMIN",
+                    "Es el unico ADMIN activo: no se puede desactivar ni quitarle el rol");
+        }
+        boolean revoca = false;
+        if (nuevoRol != null && nuevoRol != rol) {
+            rol = nuevoRol;
+            revoca = true;
+        }
+        if (nuevoPinHash != null) {
+            pinHash = nuevoPinHash;
+            registrarAccesoExitoso();
+            revoca = true;
+        }
+        if (nuevoActivo != null && nuevoActivo != activo) {
+            activo = nuevoActivo;
+            revoca |= !nuevoActivo;
+        }
+        if (revoca) {
+            versionCredenciales++;
+        }
+        return revoca;
+    }
+
+    /** Issue #10: el token con version {@code version} sigue valiendo. */
+    public boolean credencialesVigentes(long version) {
+        return activo && versionCredenciales == version;
     }
 
     /** Forma canonica para buscar: "Mama" y "mama " son el mismo usuario. No valida (un login nunca da 422). */
@@ -134,5 +194,9 @@ public class Usuario {
 
     public Instant getBloqueadoHasta() {
         return bloqueadoHasta;
+    }
+
+    public long getVersionCredenciales() {
+        return versionCredenciales;
     }
 }

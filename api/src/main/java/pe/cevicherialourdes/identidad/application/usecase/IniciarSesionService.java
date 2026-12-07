@@ -45,7 +45,7 @@ public class IniciarSesionService implements IniciarSesionUseCase {
     @Transactional(noRollbackFor = {NoAutenticadoException.class, AccesoBloqueadoException.class})
     public SesionIniciada iniciarSesion(String username, String pin) {
         Instant ahora = clock.instant();
-        Optional<Usuario> encontrado = repositorio.buscarPorUsername(Usuario.claveDeBusqueda(username));
+        Optional<Usuario> encontrado = repositorio.buscarParaLogin(Usuario.claveDeBusqueda(username));
 
         if (encontrado.isEmpty() || !encontrado.get().isActivo()) {
             codificador.simularVerificacion(pin);

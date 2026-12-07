@@ -30,7 +30,8 @@ import pe.cevicherialourdes.shared.infrastructure.config.ProblemDetailSecurityHa
 import pe.cevicherialourdes.shared.infrastructure.config.SecurityConfig;
 
 @WebMvcTest(controllers = AuthController.class)
-@Import({ClockConfig.class, SecurityConfig.class, ProblemDetailSecurityHandler.class, LoginWebMapperImpl.class})
+@Import({ClockConfig.class, SecurityConfig.class, ProblemDetailSecurityHandler.class, LoginWebMapperImpl.class,
+        pe.cevicherialourdes.support.CredencialesVigentesPrueba.class})
 class AuthControllerTest {
 
     private static final String URL = "/api/v1/auth/login";

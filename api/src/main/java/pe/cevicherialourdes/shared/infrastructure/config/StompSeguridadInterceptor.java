@@ -90,6 +90,10 @@ public class StompSeguridadInterceptor implements ChannelInterceptor {
                 throw new BadCredentialsException("Debes iniciar sesion");
             }
             return autenticacion;
+        } catch (CredencialesNoVerificablesException ex) {
+            // Falla cerrada: no conecta, pero el mensaje distingue "reintenta" de "inicia sesion" (ya se registro).
+            log.warn("STOMP CONNECT rechazado: no se pudo verificar las credenciales");
+            throw new org.springframework.messaging.MessageDeliveryException(ex.getMessage());
         } catch (JwtException ex) {
             // Incluye firma invalida, otro emisor y token expirado. Nunca se registra el token.
             log.info("STOMP CONNECT rechazado: token invalido o expirado");

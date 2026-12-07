@@ -180,3 +180,26 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
   - Vale para cualquier producto activo, no solo para platos: una bebida también se agota.
   - Lo que ya estaba pedido no se toca.
   - `producto` no tiene `@Version`: si un PUT de ADMIN y un PATCH de COCINA coinciden, gana el último. El riesgo es bajo porque solo cambia el flag.
+- [HU-02 / issue #10] Revocación inmediata de tokens.
+  - V12 agrega `usuario.version_credenciales` (BIGINT ≥ 0) y el JWT lleva el claim `"ver"`.
+  - La validación vive en el `JwtDecoder`, mediante `CredencialesVigentesValidator`, así que se aplica igual a REST y al `CONNECT` de STOMP sin duplicar lógica. Exige: usuario existe, está activo y `ver == version_credenciales`, con una consulta por PK.
+  - Primero se validan firma, vigencia y emisor; un token malo no toca la base.
+  - Se eligió sin caché: un SELECT por PK por request es trivial a este volumen (≤ 200 pedidos/día) y no deja ventana de revocación.
+  - Un token sin `"ver"` (emitido antes de este cambio) da 401: tras el despliegue todos vuelven a iniciar sesión una vez.
+  - `shared` define el puerto `VerificadorCredenciales`; identidad lo implementa, para que `shared` no dependa de identidad.
+- [HU-02] Qué incrementa la versión:
+  - Desactivar y cambiar el PIN, como pide la HU.
+  - Cambiar el rol (decisión propia): el token lleva el rol, y sin revocar un MOZO degradado conservaría permisos hasta 8 h.
+  - Reactivar NO la incrementa: los tokens viejos ya murieron al desactivar.
+  - Cambiar el PIN también levanta el bloqueo por intentos fallidos.
+  - Un ADMIN puede desactivarse a sí mismo si hay otro ADMIN activo. Si cambia su propio PIN, su token actual muere y debe volver a entrar.
+- [HU-02] `ULTIMO_ADMIN` (409) bajo concurrencia.
+  - `actualizar` bloquea con `SELECT … FOR UPDATE` primero las filas de los ADMIN activos (en orden de id) y después la del usuario.
+  - Así, si dos ADMIN se desactivan el uno al otro a la vez, el segundo espera, recuenta y recibe 409, o 401 si su propio token ya fue revocado. Lo prueba `UsuariosIT.dosAdminsSeDesactivanALaVez_siempreQuedaUno`.
+  - El login también bloquea la fila del usuario, para que un fallo de PIN concurrente no pise un cambio de PIN o una desactivación (`usuario` no tiene `@Version`).
+- [HU-02] `PedidosMesaIT.otraViolacionDeIntegridad…` usaba un token de un usuario inexistente para violar la FK `pedido.creado_por`. Ese token ahora da 401 en el filtro.
+  - La prueba conserva su objetivo y sus aserciones: otra violación de integridad da `RESTRICCION_VIOLADA` y no `MESA_OCUPADA`.
+  - Ahora provoca la violación con un CHECK temporal `NOT VALID` que solo afecta a un usuario de prueba y se elimina en `finally`.
+- [HU-02] Riesgo residual, sin HU que lo cierre: la validación ocurre en el `CONNECT`.
+  - Una sesión STOMP que ya estaba abierta al desactivar al usuario sigue recibiendo mensajes hasta que se desconecte.
+  - Cerrarla exigiría registrar las sesiones por usuario y forzar su cierre al revocar. Queda para que el usuario decida si se crea una HU.

@@ -93,6 +93,15 @@ public abstract class IntegracionBase {
                 RETURNING id""", Long.class, hoyEnLima(), idAdmin());
     }
 
+    /** Id del usuario de un token ("sub"). Solo lee el token: la firma ya la valido la API al emitirlo. */
+    protected static long usuarioDe(String token) {
+        try {
+            return Long.parseLong(com.nimbusds.jwt.SignedJWT.parse(token).getJWTClaimsSet().getSubject());
+        } catch (java.text.ParseException ex) {
+            throw new IllegalArgumentException("token ilegible", ex);
+        }
+    }
+
     /** Id del ADMIN inicial (el de {@link #tokenAdmin()}). */
     protected long idAdmin() {
         return jdbc.queryForObject("SELECT id FROM usuario WHERE username = ?", Long.class, ADMIN_USERNAME);

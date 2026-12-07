@@ -119,6 +119,41 @@ class WebSocketIT extends IntegracionBase {
         assertThat(siguiente()).startsWith("ERROR");
     }
 
+    /** HU-02 / issue #10: token emitido, usuario desactivado, el mismo token ya no conecta. */
+    @Test
+    void connectConTokenDeUsuarioDesactivado_error_hu02() throws Exception {
+        String token = tokenDe("COCINA");
+        abrir(null);
+        connect(token);
+        assertThat(siguiente()).as("antes de desactivar conecta").startsWith("CONNECTED");
+        sesion.close();
+
+        assertThat(llamar(HttpMethod.PATCH, "/api/v1/usuarios/" + usuarioDe(token), tokenAdmin(),
+                Map.of("activo", false), Map.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        abrir(null);
+        connect(token);
+        assertThat(siguiente()).startsWith("ERROR");
+    }
+
+    /** Cambiar el PIN tambien revoca: el token anterior no conecta y el del nuevo login si. */
+    @Test
+    void connectTrasCambiarPin_tokenViejoError_tokenNuevoConecta_hu02() throws Exception {
+        String viejo = tokenDe("COCINA");
+        long id = usuarioDe(viejo);
+        String username = jdbc.queryForObject("SELECT username FROM usuario WHERE id = ?", String.class, id);
+        llamar(HttpMethod.PATCH, "/api/v1/usuarios/" + id, tokenAdmin(), Map.of("pin", "8642"), Map.class);
+
+        abrir(null);
+        connect(viejo);
+        assertThat(siguiente()).startsWith("ERROR");
+        sesion.close();
+
+        abrir(null);
+        connect(token(username, "8642"));
+        assertThat(siguiente()).startsWith("CONNECTED");
+    }
+
     @Test
     void rechazo4_subscribeSinConnectAutenticado_error() throws Exception {
         abrir(null);

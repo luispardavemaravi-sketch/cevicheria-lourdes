@@ -200,6 +200,13 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
 - [HU-02] `PedidosMesaIT.otraViolacionDeIntegridad…` usaba un token de un usuario inexistente para violar la FK `pedido.creado_por`. Ese token ahora da 401 en el filtro.
   - La prueba conserva su objetivo y sus aserciones: otra violación de integridad da `RESTRICCION_VIOLADA` y no `MESA_OCUPADA`.
   - Ahora provoca la violación con un CHECK temporal `NOT VALID` que solo afecta a un usuario de prueba y se elimina en `finally`.
-- [HU-02] Riesgo residual, sin HU que lo cierre: la validación ocurre en el `CONNECT`.
-  - Una sesión STOMP que ya estaba abierta al desactivar al usuario sigue recibiendo mensajes hasta que se desconecte.
-  - Cerrarla exigiría registrar las sesiones por usuario y forzar su cierre al revocar. Queda para que el usuario decida si se crea una HU.
+- [HU-02] Falla cerrada si la base no responde.
+  - Si la consulta de credenciales falla por la base (`DataAccessException` o `TransactionException`, por ejemplo sin conexiones), la API responde **503 `SERVICIO_NO_DISPONIBLE`** con `Retry-After: 5`, nunca 401.
+  - Un 401 haría que el cliente cierre la sesión aunque el token sea válido.
+  - En STOMP, el `CONNECT` se rechaza con un mensaje de "intenta de nuevo", distinto de "inicia sesión".
+  - Antes de corregirlo, la excepción salía del filtro, Tomcat la redirigía a `/error` (sin autenticación) y terminaba en 401.
+  - `CredencialesNoVerificablesException` hereda de `AuthenticationException` y no de `AuthenticationServiceException`, porque esta última la relanza el filtro bearer y vuelve a terminar en 401. Lo prueban `CredencialesBaseCaidaIT` (servidor real, repositorio espiado) y `SeguridadJwtTest.baseCaida_503_nunca401`.
+  - Cualquier otro error inesperado del verificador (un bug, no la base) no se convierte en 503.
+- [HU-02] Riesgo residual: la validación ocurre en el `CONNECT`, así que una sesión STOMP que ya estaba abierta al desactivar al usuario sigue recibiendo mensajes hasta que se desconecte.
+  - Se acepta hasta después del go-live; lo cierra **HU-32 (issue #37)**: cerrar las sesiones WebSocket del usuario al revocar sus credenciales.
+  - No lleva test `@Disabled` porque HU-32 aún no está en ningún sprint de CLAUDE.md.

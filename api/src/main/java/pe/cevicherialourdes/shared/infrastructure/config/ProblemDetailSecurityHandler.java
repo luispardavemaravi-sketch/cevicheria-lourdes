@@ -21,10 +21,14 @@ import jakarta.servlet.http.HttpServletResponse;
 
 /**
  * Los 401 y 403 que corta el filtro de seguridad no pasan por @RestControllerAdvice.
- * Este handler les da el mismo formato ProblemDetail que el resto de la API.
+ * Este handler les da el mismo formato ProblemDetail que el resto de la API. Si no se pudo verificar el token por
+ * una falla de la base (issue #10), responde 503 SERVICIO_NO_DISPONIBLE con Retry-After: falla cerrada sin
+ * desloguear al cliente.
  */
 @Component
 public class ProblemDetailSecurityHandler implements AuthenticationEntryPoint, AccessDeniedHandler {
+
+    static final String SEGUNDOS_REINTENTO = "5";
 
     private final ObjectMapper objectMapper;
     private final Clock clock;
@@ -37,6 +41,12 @@ public class ProblemDetailSecurityHandler implements AuthenticationEntryPoint, A
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response,
                          AuthenticationException authException) throws IOException {
+        if (authException instanceof CredencialesNoVerificablesException) {
+            response.setHeader("Retry-After", SEGUNDOS_REINTENTO);
+            escribir(response, HttpStatus.SERVICE_UNAVAILABLE, "SERVICIO_NO_DISPONIBLE",
+                    "Servicio no disponible, intenta de nuevo en unos segundos");
+            return;
+        }
         escribir(response, HttpStatus.UNAUTHORIZED, "NO_AUTENTICADO", "Debes iniciar sesion");
     }
 

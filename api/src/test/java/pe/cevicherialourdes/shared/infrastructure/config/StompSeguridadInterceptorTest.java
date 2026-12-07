@@ -32,11 +32,17 @@ class StompSeguridadInterceptorTest {
 
     /** Usuarios cuyos tokens ya no valen (issue #10). */
     private final java.util.Set<Long> revocados = new java.util.HashSet<>();
+    private boolean baseCaida;
     private final JwtConfig jwtConfig = new JwtConfig();
     private final JwtEncoder encoder = jwtConfig.jwtEncoder(PROPIEDADES);
     private final StompSeguridadInterceptor interceptor = new StompSeguridadInterceptor(
             jwtConfig.jwtDecoder(PROPIEDADES, Clock.fixed(AHORA, ZoneId.of("America/Lima")),
-                    (usuarioId, version) -> !revocados.contains(usuarioId)),
+                    (usuarioId, version) -> {
+                        if (baseCaida) {
+                            throw new org.springframework.dao.DataAccessResourceFailureException("sin conexion");
+                        }
+                        return !revocados.contains(usuarioId);
+                    }),
             jwtConfig.jwtAuthenticationConverter(), SecurityConfig.roleHierarchy());
 
     private String token(String rol) {
@@ -93,6 +99,17 @@ class StompSeguridadInterceptorTest {
 
         assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.CONNECT, "Bearer " + token, null, null), null))
                 .isInstanceOf(BadCredentialsException.class);
+    }
+
+    /** Falla cerrada en STOMP: no conecta, y el mensaje pide reintentar en vez de iniciar sesion. */
+    @Test
+    void connectConBaseCaida_rechazado_conMensajeDeReintento() {
+        String token = token("COCINA");
+        baseCaida = true;
+
+        assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.CONNECT, "Bearer " + token, null, null), null))
+                .isInstanceOf(org.springframework.messaging.MessageDeliveryException.class)
+                .hasMessageContaining("intenta de nuevo");
     }
 
     @Test

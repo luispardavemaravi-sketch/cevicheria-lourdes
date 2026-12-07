@@ -168,4 +168,19 @@ class SeguridadJwtTest {
            .andExpect(status().isUnauthorized());
         org.mockito.Mockito.verifyNoInteractions(verificador);
     }
+
+    /** Falla cerrada: si no se puede consultar la base, 503 y nunca 401 (el cliente no debe cerrar la sesion). */
+    @Test
+    void baseCaida_503_nunca401() throws Exception {
+        org.mockito.Mockito.when(verificador.vigentes(1L, 0L))
+                .thenThrow(new org.springframework.dao.DataAccessResourceFailureException("conexion rechazada"));
+
+        mvc.perform(get("/test/seguridad/autenticado").header("Authorization", "Bearer " + token("ADMIN")))
+           .andExpect(status().isServiceUnavailable())
+           .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                   .string("Retry-After", "5"))
+           .andExpect(jsonPath("$.code").value("SERVICIO_NO_DISPONIBLE"))
+           .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.not(
+                   org.hamcrest.Matchers.containsString("conexion"))));
+    }
 }

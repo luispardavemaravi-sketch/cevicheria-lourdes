@@ -59,4 +59,21 @@ class CredencialesVigentesValidatorTest {
         assertThat(validador(false).validate(jwt("7", 2L)).hasErrors()).isTrue();
         assertThat(consultas).isEmpty();
     }
+
+    /** Falla cerrada: un error de la base no es "token invalido" (401) sino 503 en el entry point. */
+    @Test
+    void baseCaida_lanzaCredencialesNoVerificables_noDevuelveFallo() {
+        for (RuntimeException caida : new RuntimeException[] {
+            new org.springframework.dao.DataAccessResourceFailureException("sin conexion"),
+            new org.springframework.transaction.CannotCreateTransactionException("pool agotado")}) {
+            CredencialesVigentesValidator validador = new CredencialesVigentesValidator(
+                    jwt -> OAuth2TokenValidatorResult.success(), (id, version) -> {
+                        throw caida;
+                    });
+
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> validador.validate(jwt("7", 2L)))
+                    .isInstanceOf(CredencialesNoVerificablesException.class)
+                    .hasCause(caida);
+        }
+    }
 }

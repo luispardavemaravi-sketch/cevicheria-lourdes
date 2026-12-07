@@ -9,6 +9,7 @@ import pe.cevicherialourdes.shared.infrastructure.config.SecurityConfig;
 
 /** Lo minimo para un @WebMvcTest con la seguridad real (JWT, roles, ProblemDetail). */
 @TestConfiguration
-@Import({ClockConfig.class, SecurityConfig.class, ProblemDetailSecurityHandler.class})
+@Import({ClockConfig.class, SecurityConfig.class, ProblemDetailSecurityHandler.class,
+        CredencialesVigentesPrueba.class})
 public class ConfigWebPrueba {
 }

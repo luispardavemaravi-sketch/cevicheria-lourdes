@@ -21,7 +21,8 @@ import pe.cevicherialourdes.shared.infrastructure.config.ProblemDetailSecurityHa
 import pe.cevicherialourdes.shared.infrastructure.config.SecurityConfig;
 
 @WebMvcTest(controllers = ErrorProbeController.class)
-@Import({ClockConfig.class, SecurityConfig.class, ProblemDetailSecurityHandler.class})
+@Import({ClockConfig.class, SecurityConfig.class, ProblemDetailSecurityHandler.class,
+        pe.cevicherialourdes.support.CredencialesVigentesPrueba.class})
 class GlobalExceptionHandlerTest {
 
     private static final String BASE = "/test/errores";

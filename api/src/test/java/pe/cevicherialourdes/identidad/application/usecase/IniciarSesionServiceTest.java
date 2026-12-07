@@ -54,7 +54,7 @@ class IniciarSesionServiceTest {
     @Test
     void pinCorrecto_emiteTokenYReiniciaIntentos() {
         Usuario u = usuario(true, 3, null);
-        when(repositorio.buscarPorUsername("hijo")).thenReturn(Optional.of(u));
+        when(repositorio.buscarParaLogin("hijo")).thenReturn(Optional.of(u));
         when(codificador.coincide("1234", "$hash")).thenReturn(true);
         when(emisor.emitir(u)).thenReturn(new TokenEmitido("jwt", AHORA.plusSeconds(8 * 3600)));
 
@@ -70,7 +70,7 @@ class IniciarSesionServiceTest {
 
     @Test
     void usuarioInexistente_401YSimulaLaVerificacionParaNoRevelarloPorTiempo() {
-        when(repositorio.buscarPorUsername("nadie")).thenReturn(Optional.empty());
+        when(repositorio.buscarParaLogin("nadie")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> servicio.iniciarSesion("nadie", "1234"))
                 .isInstanceOf(NoAutenticadoException.class)
@@ -81,7 +81,7 @@ class IniciarSesionServiceTest {
 
     @Test
     void usuarioDesactivado_noEntra() {
-        when(repositorio.buscarPorUsername("hijo")).thenReturn(Optional.of(usuario(false, 0, null)));
+        when(repositorio.buscarParaLogin("hijo")).thenReturn(Optional.of(usuario(false, 0, null)));
 
         assertThatThrownBy(() -> servicio.iniciarSesion("hijo", "1234"))
                 .isInstanceOf(NoAutenticadoException.class)
@@ -93,7 +93,7 @@ class IniciarSesionServiceTest {
 
     @Test
     void pinIncorrecto_401YGuardaElIntentoFallido() {
-        when(repositorio.buscarPorUsername("hijo")).thenReturn(Optional.of(usuario(true, 0, null)));
+        when(repositorio.buscarParaLogin("hijo")).thenReturn(Optional.of(usuario(true, 0, null)));
         when(codificador.coincide("9999", "$hash")).thenReturn(false);
 
         assertThatThrownBy(() -> servicio.iniciarSesion("hijo", "9999"))
@@ -108,7 +108,7 @@ class IniciarSesionServiceTest {
     @Test
     void quintoPinIncorrecto_bloqueaYResponde423() {
         Usuario u = usuario(true, 4, null);
-        when(repositorio.buscarPorUsername("hijo")).thenReturn(Optional.of(u));
+        when(repositorio.buscarParaLogin("hijo")).thenReturn(Optional.of(u));
         when(codificador.coincide("9999", "$hash")).thenReturn(false);
 
         assertThatThrownBy(() -> servicio.iniciarSesion("hijo", "9999"))
@@ -120,7 +120,7 @@ class IniciarSesionServiceTest {
 
     @Test
     void usuarioBloqueado_423SinVerificarElPinNiContarIntentos() {
-        when(repositorio.buscarPorUsername("hijo"))
+        when(repositorio.buscarParaLogin("hijo"))
                 .thenReturn(Optional.of(usuario(true, 0, AHORA.plusSeconds(120))));
 
         assertThatThrownBy(() -> servicio.iniciarSesion("hijo", "1234"))
@@ -133,7 +133,7 @@ class IniciarSesionServiceTest {
     @Test
     void bloqueoVencido_permiteEntrarConPinCorrecto() {
         Usuario u = usuario(true, 0, AHORA.minusSeconds(1));
-        when(repositorio.buscarPorUsername("hijo")).thenReturn(Optional.of(u));
+        when(repositorio.buscarParaLogin("hijo")).thenReturn(Optional.of(u));
         when(codificador.coincide("1234", "$hash")).thenReturn(true);
         when(emisor.emitir(u)).thenReturn(new TokenEmitido("jwt", AHORA.plusSeconds(60)));
 

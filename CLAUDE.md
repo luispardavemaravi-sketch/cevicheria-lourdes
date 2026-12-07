@@ -128,6 +128,7 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 - HU-06 Marcar plato agotado/disponible (ADMIN, COCINA).
 
 **Sprint 6**
+
 - HU-11 Estado de las 14 mesas (libre, ocupada, pedido listo).
 - HU-12 Anular ítem (ADMIN, motivo obligatorio).
 - HU-16 Marcar ENTREGADO + aviso al mozo en `/topic/pedidos-listos`.

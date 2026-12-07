@@ -43,6 +43,9 @@ class UsuarioEntity {
     @Column(name = "bloqueado_hasta")
     private Instant bloqueadoHasta;
 
+    @Column(name = "version_credenciales", nullable = false)
+    private long versionCredenciales;
+
     protected UsuarioEntity() {
     }
 
@@ -56,10 +59,12 @@ class UsuarioEntity {
         e.activo = u.isActivo();
         e.intentosFallidos = (short) u.getIntentosFallidos();
         e.bloqueadoHasta = u.getBloqueadoHasta();
+        e.versionCredenciales = u.getVersionCredenciales();
         return e;
     }
 
     Usuario aDominio() {
-        return Usuario.reconstituir(id, nombre, username, pinHash, rol, activo, intentosFallidos, bloqueadoHasta);
+        return Usuario.reconstituir(id, nombre, username, pinHash, rol, activo, intentosFallidos, bloqueadoHasta,
+                versionCredenciales);
     }
 }

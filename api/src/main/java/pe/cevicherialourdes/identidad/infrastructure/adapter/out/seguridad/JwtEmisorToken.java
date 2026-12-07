@@ -40,6 +40,7 @@ class JwtEmisorToken implements EmisorToken {
                 .issuedAt(ahora)
                 .expiresAt(expira)
                 .claim(JwtConfig.CLAIM_ROL, usuario.getRol().name())
+                .claim(JwtConfig.CLAIM_VERSION, usuario.getVersionCredenciales())
                 .build();
         String valor = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();

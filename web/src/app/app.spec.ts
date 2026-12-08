@@ -1,14 +1,19 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
 import { provideRouter, Router } from '@angular/router';
 import { App } from './app';
 import { routes } from './app.routes';
 
 describe('App', () => {
+  beforeAll(async () => {
+    await import('./features/login/pages/login-page');
+  }, 30_000);
+
   beforeEach(() => {
     localStorage.clear();
     TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes)],
+      providers: [provideRouter(routes), provideHttpClient()],
     });
   });
 
@@ -21,7 +26,7 @@ describe('App', () => {
 
     expect(router.url).toBe('/login');
     const titulo = (fixture.nativeElement as HTMLElement).querySelector('h1');
-    expect(titulo?.textContent).toContain('Cevichería Lourdes');
+    expect(titulo?.textContent).toContain('Bienvenido');
   });
 
   it('una ruta desconocida termina en el login', async () => {

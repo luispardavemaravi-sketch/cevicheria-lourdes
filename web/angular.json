@@ -38,6 +38,12 @@
           },
           "configurations": {
             "production": {
+              "fileReplacements": [
+                {
+                  "replace": "src/app/rutas-desarrollo.ts",
+                  "with": "src/app/rutas-desarrollo.prod.ts"
+                }
+              ],
               "budgets": [
                 {
                   "type": "initial",

@@ -21,6 +21,23 @@ public interface PedidoRepositorio {
      */
     Pedido actualizarEstado(Pedido pedido);
 
+    /**
+     * HU-12: como {@link #buscarPorId}, pero la version del pedido subira al confirmar la transaccion aunque su fila
+     * no cambie (bloqueo optimista forzado). Asi, anular un item choca con un cambio de estado simultaneo (p. ej.
+     * MARCAR_LISTO): quien confirme segundo falla con 409 CONFLICTO_CONCURRENTE.
+     */
+    Optional<Pedido> buscarParaModificarItems(Long id);
+
+    /** HU-12: true si el pedido tiene esa linea y ya esta anulada. */
+    boolean itemAnulado(Long pedidoId, Long itemId);
+
+    /**
+     * HU-12: marca la linea como anulada (motivo, quien, cuando) y guarda el estado nuevo del pedido.
+     *
+     * @return el pedido con sus lineas vigentes
+     */
+    Pedido registrarAnulacion(Pedido pedido, Pedido.ItemAnulado item);
+
     /** HU-19 (RN-03): los pedidos PENDIENTE de la cuenta, en orden de creacion. */
     List<Pedido> pendientesDeCuenta(Long cuentaId);
 }

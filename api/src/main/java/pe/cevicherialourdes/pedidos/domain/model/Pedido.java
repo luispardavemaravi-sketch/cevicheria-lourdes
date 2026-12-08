@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Objects;
 
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
+import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
 import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
 import pe.cevicherialourdes.shared.domain.model.Dinero;
 
@@ -24,6 +25,8 @@ public final class Pedido {
 
     public static final int MAX_LINEAS = 30;
     public static final Duration VENTANA_DESHACER = Duration.ofSeconds(10);
+    /** RN-10: lo que admite {@code detalle_pedido.motivo_anulacion} (V1). */
+    public static final int MOTIVO_ANULACION_MAX = 120;
 
     private final Long id;
     private final Long cuentaId;
@@ -32,8 +35,27 @@ public final class Pedido {
     private final Instant creadoEn;
     private Instant listoEn;
     private Instant entregadoEn;
-    private final List<DetallePedido> detalles;
+    /** Solo las lineas vigentes (no anuladas). */
+    private List<DetallePedido> detalles;
     private final Long version;
+
+    /**
+     * HU-12 (RN-10): lo que se anulo, para auditarlo y descontarlo de la cuenta.
+     *
+     * @param motivo         ya normalizado
+     * @param por            usuario autenticado (del JWT)
+     * @param salioDeCocina  el pedido estaba en la cola (PENDIENTE) y ya no le queda nada que cocinar
+     */
+    public record ItemAnulado(Long pedidoId, Long detalleId, Dinero importe, String motivo, Long por, Instant en,
+                              boolean salioDeCocina) {
+        public ItemAnulado {
+            Objects.requireNonNull(detalleId, "detalleId");
+            Objects.requireNonNull(importe, "importe");
+            Objects.requireNonNull(motivo, "motivo");
+            Objects.requireNonNull(por, "por");
+            Objects.requireNonNull(en, "en");
+        }
+    }
 
     private Pedido(Long id, Long cuentaId, Long creadoPor, EstadoPedido estado, Instant creadoEn, Instant listoEn,
                    Instant entregadoEn, List<DetallePedido> detalles, Long version) {
@@ -118,6 +140,52 @@ public final class Pedido {
         }
         estado = EstadoPedido.ANULADO;
         return true;
+    }
+
+    /** HU-12: true si la linea esta vigente en este pedido. */
+    public boolean tieneItem(Long detalleId) {
+        return detalles.stream().anyMatch(d -> Objects.equals(d.getId(), detalleId));
+    }
+
+    /**
+     * HU-12 (RN-10): anulacion logica de una linea, con motivo obligatorio (maximo {@value #MOTIVO_ANULACION_MAX}).
+     * El precio no se toca (RN-02): el importe anulado se descuenta de la cuenta en {@link Cuenta#quitarConsumo}.
+     * <ul>
+     *   <li>Si no le queda ninguna linea, el pedido queda ANULADO.</li>
+     *   <li>Si estaba PENDIENTE y solo le quedan lineas que no se cocinan (bebidas, taper, RN-06), sale de la cola
+     *       y queda ENTREGADO, igual que si hubiera nacido asi (RN-17).</li>
+     *   <li>LISTO o ENTREGADO conservan su estado: lo ya preparado no se revierte.</li>
+     * </ul>
+     * 404 ITEM_NO_ENCONTRADO si la linea no esta vigente en el pedido; 409 PEDIDO_ANULADO; 422 MOTIVO_REQUERIDO /
+     * MOTIVO_INVALIDO.
+     */
+    public ItemAnulado anularItem(Long detalleId, String motivo, Long por, Instant ahora) {
+        Objects.requireNonNull(por, "por");
+        Objects.requireNonNull(ahora, "ahora");
+        if (estado == EstadoPedido.ANULADO) {
+            throw new ConflictoNegocioException("PEDIDO_ANULADO", "El pedido " + id + " esta anulado");
+        }
+        DetallePedido item = detalles.stream().filter(d -> Objects.equals(d.getId(), detalleId)).findFirst()
+                .orElseThrow(() -> new RecursoNoEncontradoException("ITEM_NO_ENCONTRADO",
+                        "El pedido " + id + " no tiene el item " + detalleId));
+        String limpio = motivo == null ? "" : motivo.strip().replaceAll("\\s+", " ");
+        if (limpio.isEmpty()) {
+            throw new ReglaNegocioException("MOTIVO_REQUERIDO", "Indica el motivo de la anulacion");
+        }
+        if (limpio.length() > MOTIVO_ANULACION_MAX) {
+            throw new ReglaNegocioException("MOTIVO_INVALIDO",
+                    "El motivo admite como maximo " + MOTIVO_ANULACION_MAX + " caracteres");
+        }
+        boolean estabaEnCola = estado == EstadoPedido.PENDIENTE;
+        detalles = detalles.stream().filter(d -> d != item).toList();
+        if (detalles.isEmpty()) {
+            estado = EstadoPedido.ANULADO;
+        } else if (estabaEnCola && detalles.stream().noneMatch(DetallePedido::requiereCocina)) {
+            estado = EstadoPedido.ENTREGADO;
+            entregadoEn = ahora;
+        }
+        return new ItemAnulado(id, detalleId, item.importe(), limpio, por, ahora,
+                estabaEnCola && estado != EstadoPedido.PENDIENTE);
     }
 
     /** Hasta cuando se puede deshacer el LISTO; null si no esta LISTO. */

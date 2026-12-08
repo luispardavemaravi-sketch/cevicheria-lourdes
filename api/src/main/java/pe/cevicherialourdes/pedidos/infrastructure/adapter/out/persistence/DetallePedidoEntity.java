@@ -1,6 +1,7 @@
 package pe.cevicherialourdes.pedidos.infrastructure.adapter.out.persistence;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -60,6 +61,16 @@ class DetallePedidoEntity {
     @Column(nullable = false)
     private boolean anulado;
 
+    /** HU-12 (RN-10): auditoria de la anulacion; el CHECK de V1 exige los tres cuando anulado = TRUE. */
+    @Column(name = "motivo_anulacion", length = 120)
+    private String motivoAnulacion;
+
+    @Column(name = "anulado_por")
+    private Long anuladoPor;
+
+    @Column(name = "anulado_en")
+    private Instant anuladoEn;
+
     protected DetallePedidoEntity() {
     }
 
@@ -75,6 +86,18 @@ class DetallePedidoEntity {
         d.getSinAcompanamientos().forEach(a -> e.sinAcompanamientos.add(a.id()));
         e.anulado = false;
         return e;
+    }
+
+    Long pedidoId() {
+        return pedido.getId();
+    }
+
+    /** HU-12: anulacion logica; la linea se conserva para auditoria. */
+    void anular(String motivo, Long por, Instant en) {
+        anulado = true;
+        motivoAnulacion = motivo;
+        anuladoPor = por;
+        anuladoEn = en;
     }
 
     DetallePedido aDominio(DetallePedido original) {

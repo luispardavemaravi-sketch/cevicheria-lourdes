@@ -1,0 +1,168 @@
+package pe.cevicherialourdes.pedidos.application.usecase;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
+import pe.cevicherialourdes.pedidos.domain.model.DetallePedido;
+import pe.cevicherialourdes.pedidos.domain.model.EstadoCuenta;
+import pe.cevicherialourdes.pedidos.domain.model.EstadoPedido;
+import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
+import pe.cevicherialourdes.pedidos.domain.model.Pedido;
+import pe.cevicherialourdes.pedidos.domain.model.PedidoAnulado;
+import pe.cevicherialourdes.pedidos.domain.model.TipoCuenta;
+import pe.cevicherialourdes.pedidos.domain.port.out.CuentaRepositorio;
+import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorCocina;
+import pe.cevicherialourdes.pedidos.domain.port.out.PedidoRepositorio;
+import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
+import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
+import pe.cevicherialourdes.shared.domain.model.Dinero;
+
+@ExtendWith(MockitoExtension.class)
+class AnularItemServiceTest {
+
+    private static final Instant CREADO = Instant.parse("2026-12-06T15:00:00Z");
+    private static final Instant AHORA = Instant.parse("2026-12-06T15:05:00Z");
+
+    @Mock PedidoRepositorio pedidos;
+    @Mock CuentaRepositorio cuentas;
+    @Mock NotificadorCocina cocina;
+
+    private AnularItemService servicio() {
+        return new AnularItemService(pedidos, cuentas, cocina, Clock.fixed(AHORA, ZoneId.of("America/Lima")));
+    }
+
+    private static Cuenta mesa5(EstadoCuenta estado) {
+        return Cuenta.reconstituir(20L, TipoCuenta.MESA, new NumeroMesa(5), null, estado, Dinero.de("53.50"), CREADO,
+                estado == EstadoCuenta.PAGADA ? AHORA : null, 3L);
+    }
+
+    private static Cuenta paraLlevarSinPagar() {
+        return Cuenta.reconstituir(20L, TipoCuenta.PARA_LLEVAR, null, "Rosa", EstadoCuenta.ABIERTA,
+                Dinero.de("53.50"), CREADO, 3L);
+    }
+
+    private static DetallePedido ceviche(long id) {
+        return DetallePedido.reconstituir(id, 1L, null, "Ceviche de pescado", 2, Dinero.de("25.00"), true, false);
+    }
+
+    private static DetallePedido incaKola(long id) {
+        return DetallePedido.reconstituir(id, 2L, 5L, "Inca Kola Personal", 1, Dinero.de("3.50"), false, false);
+    }
+
+    private static Pedido pendiente(DetallePedido... lineas) {
+        return Pedido.reconstituir(50L, 20L, 2L, EstadoPedido.PENDIENTE, CREADO, null, null, List.of(lineas), 0L);
+    }
+
+    private void dado(Pedido pedido, Cuenta cuenta) {
+        when(pedidos.buscarParaModificarItems(50L)).thenReturn(Optional.of(pedido));
+        when(cuentas.buscarPorId(20L)).thenReturn(Optional.of(cuenta));
+    }
+
+    private void guardaTalCual() {
+        when(cuentas.guardar(any())).thenAnswer(i -> i.getArgument(0));
+        when(pedidos.registrarAnulacion(any(), any())).thenAnswer(i -> i.getArgument(0));
+    }
+
+    @Test
+    void descuentaDeLaCuenta_auditaDelJwt_yNoAvisaSiSigueEnLaCola() {
+        dado(pendiente(ceviche(101L), ceviche(102L)), mesa5(EstadoCuenta.ABIERTA));
+        guardaTalCual();
+
+        var r = servicio().anular(50L, 101L, "Cambio de plato", 1L);
+
+        assertThat(r.cuenta().getTotal()).isEqualTo(Dinero.de("3.50"));
+        assertThat(r.pedido().getEstado()).isEqualTo(EstadoPedido.PENDIENTE);
+        assertThat(r.item()).isEqualTo(new Pedido.ItemAnulado(50L, 101L, Dinero.de("50.00"), "Cambio de plato", 1L,
+                AHORA, false));
+        InOrder orden = inOrder(pedidos, cuentas);
+        orden.verify(pedidos).buscarParaModificarItems(50L);
+        orden.verify(cuentas).guardar(any());
+        orden.verify(pedidos).registrarAnulacion(any(), any());
+        verifyNoInteractions(cocina);
+    }
+
+    @Test
+    void sinItemsDeCocina_publicaPedidoAnuladoEnCocina() {
+        dado(pendiente(ceviche(101L), incaKola(102L)), mesa5(EstadoCuenta.ABIERTA));
+        guardaTalCual();
+
+        var r = servicio().anular(50L, 101L, "No hay pescado", 1L);
+
+        assertThat(r.pedido().getEstado()).isEqualTo(EstadoPedido.ENTREGADO);
+        ArgumentCaptor<PedidoAnulado> evento = ArgumentCaptor.forClass(PedidoAnulado.class);
+        verify(cocina).pedidoAnulado(evento.capture());
+        assertThat(evento.getValue()).isEqualTo(new PedidoAnulado(50L, 20L, 5));
+    }
+
+    @Test
+    void paraLlevarSinPagar_noAvisaACocina_nuncaLlego_rn03() {
+        dado(pendiente(ceviche(101L)), paraLlevarSinPagar());
+        guardaTalCual();
+
+        var r = servicio().anular(50L, 101L, "Se arrepintio", 1L);
+
+        assertThat(r.pedido().getEstado()).isEqualTo(EstadoPedido.ANULADO);
+        verifyNoInteractions(cocina);
+    }
+
+    @Test
+    void pedidoInexistente_404() {
+        when(pedidos.buscarParaModificarItems(50L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> servicio().anular(50L, 101L, "x", 1L))
+                .isInstanceOf(RecursoNoEncontradoException.class)
+                .extracting("codigo").isEqualTo("PEDIDO_NO_ENCONTRADO");
+    }
+
+    @Test
+    void cuentaPagada_409_sinTocarNada_rn09() {
+        dado(pendiente(ceviche(101L)), mesa5(EstadoCuenta.PAGADA));
+
+        assertThatThrownBy(() -> servicio().anular(50L, 101L, "x", 1L))
+                .isInstanceOf(ConflictoNegocioException.class).extracting("codigo").isEqualTo("CUENTA_PAGADA");
+        verify(cuentas, never()).guardar(any());
+        verify(pedidos, never()).registrarAnulacion(any(), any());
+        verifyNoInteractions(cocina);
+    }
+
+    @Test
+    void itemYaAnulado_409() {
+        dado(pendiente(ceviche(102L)), mesa5(EstadoCuenta.ABIERTA));
+        when(pedidos.itemAnulado(50L, 101L)).thenReturn(true);
+
+        assertThatThrownBy(() -> servicio().anular(50L, 101L, "x", 1L))
+                .isInstanceOf(ConflictoNegocioException.class).extracting("codigo").isEqualTo("ITEM_YA_ANULADO");
+        verify(cuentas, never()).guardar(any());
+    }
+
+    @Test
+    void itemQueNoEsDelPedido_404() {
+        dado(pendiente(ceviche(102L)), mesa5(EstadoCuenta.ABIERTA));
+        when(pedidos.itemAnulado(50L, 999L)).thenReturn(false);
+
+        assertThatThrownBy(() -> servicio().anular(50L, 999L, "x", 1L))
+                .isInstanceOf(RecursoNoEncontradoException.class)
+                .extracting("codigo").isEqualTo("ITEM_NO_ENCONTRADO");
+        verify(cuentas, never()).guardar(any());
+    }
+}

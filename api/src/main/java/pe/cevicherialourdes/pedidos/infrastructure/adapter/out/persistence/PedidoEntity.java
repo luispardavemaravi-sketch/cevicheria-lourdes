@@ -89,6 +89,10 @@ class PedidoEntity {
         return Pedido.reconstituir(id, cuentaId, creadoPor, estado, creadoEn, listoEn, entregadoEn, lineas, version);
     }
 
+    Long getId() {
+        return id;
+    }
+
     Long getVersion() {
         return version;
     }

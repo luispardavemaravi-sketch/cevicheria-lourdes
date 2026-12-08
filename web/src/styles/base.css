@@ -1,0 +1,57 @@
+/* Estilos base: tipografia, foco visible, comportamiento tactil y tema oscuro de cocina. */
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-fondo);
+    color: var(--color-texto);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100dvh;
+    -webkit-font-smoothing: antialiased;
+    /* Evita que el gesto de recargar del celular interrumpa un pedido. */
+    overscroll-behavior-y: none;
+  }
+
+  /* Sin destello gris al tocar ni seleccion accidental de texto en botones. */
+  button,
+  [role='button'],
+  a {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    user-select: none;
+  }
+
+  /* Los inputs de 16 px evitan que iOS haga zoom al enfocarlos. */
+  input,
+  select,
+  textarea {
+    font-size: max(1rem, 1em);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-foco);
+    outline-offset: 2px;
+  }
+
+  /* Dinero y tiempos: cifras de ancho fijo para que no "bailen". */
+  .cifras {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Tema oscuro de la pantalla de cocina: mismos nombres de token, otros valores. */
+.tema-cocina {
+  --color-fondo: var(--color-neutral-950);
+  --color-superficie: var(--color-neutral-900);
+  --color-superficie-alta: var(--color-neutral-800);
+  --color-borde: var(--color-neutral-700);
+  --color-texto: var(--color-neutral-50);
+  --color-texto-suave: var(--color-neutral-400);
+  --color-foco: var(--color-primary-400);
+  --color-aviso-nada: var(--color-neutral-700);
+  --color-sobre-aviso-nada: var(--color-neutral-50);
+  color-scheme: dark;
+}

@@ -41,6 +41,7 @@ class ReportesControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean ConsultarVentasDiaUseCase ventasDia;
     @MockitoBean ConsultarGananciaMesUseCase gananciaMes;
+    @MockitoBean pe.cevicherialourdes.reportes.domain.port.in.ConsultarRankingUseCase ranking;
 
     @Test
     void comoAdmin_200_hu24() throws Exception {

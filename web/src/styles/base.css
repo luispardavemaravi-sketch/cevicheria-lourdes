@@ -2,6 +2,8 @@
 
 /* Pantallas tactiles (celular, tablet): `tactil:` para ajustes que solo aplican con el dedo. */
 @custom-variant tactil (@media (pointer: coarse));
+/* Pantallas bajas (iPhone SE 375x667, celulares en horizontal): teclas de 64 px y menos texto de ayuda. */
+@custom-variant bajo (@media (max-height: 720px));
 
 @layer base {
   html {
@@ -136,6 +138,10 @@
 }
 @utility pt-seguro {
   padding-top: max(1rem, env(safe-area-inset-top));
+}
+/* Borde inferior con aire extra: "Entrar" no queda contra la barra de gestos. */
+@utility pb-seguro-holgado {
+  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
 }
 @utility px-seguro {
   padding-left: max(1rem, env(safe-area-inset-left));

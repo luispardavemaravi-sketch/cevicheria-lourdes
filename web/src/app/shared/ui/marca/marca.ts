@@ -9,7 +9,13 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'inline-flex items-center gap-3' },
   template: `
-    <svg class="size-11 shrink-0" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+    <svg
+      class="shrink-0"
+      [class]="compacta() ? 'size-9' : 'size-11'"
+      viewBox="0 0 44 44"
+      fill="none"
+      aria-hidden="true"
+    >
       <circle cx="22" cy="22" r="21" class="fill-white" />
       <circle cx="22" cy="22" r="21" class="fill-none stroke-borde-fuerte" stroke-width="1" />
       <circle cx="22" cy="22" r="17.5" class="stroke-primary-200" stroke-width="1.5" />
@@ -28,13 +34,19 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
     @if (!soloLogo()) {
       <span class="flex flex-col leading-none">
         <span
-          class="font-display text-xl font-bold tracking-tight"
-          [class]="sobreFondoClaro() ? 'text-texto' : 'text-white'"
+          class="font-display font-bold tracking-tight"
+          [class]="[
+            sobreFondoClaro() ? 'text-texto' : 'text-white',
+            compacta() ? 'text-lg' : 'text-xl',
+          ]"
           >Cevichería</span
         >
         <span
-          class="font-display text-base font-medium"
-          [class]="sobreFondoClaro() ? 'text-enlace' : 'text-primary-100'"
+          class="font-display font-medium"
+          [class]="[
+            sobreFondoClaro() ? 'text-enlace' : 'text-primary-100',
+            compacta() ? 'text-sm' : 'text-base',
+          ]"
           >Lourdes</span
         >
       </span>
@@ -46,4 +58,6 @@ export class Marca {
   readonly soloLogo = input(false);
   /** Nombre en colores de texto del tema (para superficies claras o la superficie del tema cocina). */
   readonly sobreFondoClaro = input(false);
+  /** Sello y nombre mas chicos (franja del login en celular). */
+  readonly compacta = input(false);
 }

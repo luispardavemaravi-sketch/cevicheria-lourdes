@@ -19,7 +19,8 @@ import { Marca } from '../../../../shared/ui/marca/marca';
     <!-- Olas: dos bandas del doble de ancho que derivan a distinta velocidad. -->
     <div class="pointer-events-none absolute inset-x-0 bottom-0 -z-10" aria-hidden="true">
       <svg
-        class="block h-24 ancho-doble animate-deriva-lenta lg:h-40"
+        class="block ancho-doble animate-deriva-lenta"
+        [class]="compacto() ? 'h-14' : 'h-24 lg:h-40'"
         viewBox="0 0 1600 160"
         preserveAspectRatio="none"
       >
@@ -29,7 +30,8 @@ import { Marca } from '../../../../shared/ui/marca/marca';
         />
       </svg>
       <svg
-        class="absolute bottom-0 block h-16 ancho-doble animate-deriva-media lg:h-28"
+        class="absolute bottom-0 block ancho-doble animate-deriva-media"
+        [class]="compacto() ? 'h-10' : 'h-16 lg:h-28'"
         viewBox="0 0 1600 120"
         preserveAspectRatio="none"
       >
@@ -48,8 +50,8 @@ import { Marca } from '../../../../shared/ui/marca/marca';
     </div>
 
     @if (compacto()) {
-      <div class="flex items-center px-seguro pt-seguro pb-8">
-        <app-marca />
+      <div class="flex items-center px-seguro pt-seguro pb-9">
+        <app-marca [compacta]="true" />
       </div>
     } @else {
       <div class="flex h-full flex-col justify-center gap-8 px-10 py-12 xl:px-16">

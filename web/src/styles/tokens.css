@@ -255,6 +255,9 @@
   /* Tamanos minimos de toque. */
   --spacing-toque: 3rem;
   --spacing-toque-grande: 4.5rem;
+  /* Teclas del teclado numerico: 72 px; 64 px en pantallas bajas (nunca menos). */
+  --spacing-tecla: 4.5rem;
+  --spacing-tecla-compacta: 4rem;
 
   /* Movimiento. */
   --ease-estandar: cubic-bezier(0.2, 0, 0, 1);

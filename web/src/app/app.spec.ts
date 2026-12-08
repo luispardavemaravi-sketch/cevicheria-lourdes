@@ -5,27 +5,31 @@ import { routes } from './app.routes';
 
 describe('App', () => {
   beforeEach(() => {
+    localStorage.clear();
     TestBed.configureTestingModule({
       imports: [App],
       providers: [provideRouter(routes)],
     });
   });
 
-  it('muestra la pantalla de inicio en la ruta raiz', async () => {
+  it('sin sesion, la raiz lleva al login', async () => {
     const fixture = TestBed.createComponent(App);
-    await TestBed.inject(Router).navigateByUrl('/');
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/');
     await fixture.whenStable();
 
+    expect(router.url).toBe('/login');
     const titulo = (fixture.nativeElement as HTMLElement).querySelector('h1');
     expect(titulo?.textContent).toContain('Cevichería Lourdes');
   });
 
-  it('redirige una ruta desconocida a la raiz', async () => {
+  it('una ruta desconocida termina en el login', async () => {
     TestBed.createComponent(App);
     const router = TestBed.inject(Router);
 
     await router.navigateByUrl('/no-existe');
 
-    expect(router.url).toBe('/');
+    expect(router.url).toBe('/login');
   });
 });

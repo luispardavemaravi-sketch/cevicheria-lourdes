@@ -1,0 +1,147 @@
+/*
+ * Design tokens (CLAUDE.md, seccion Frontend). UNICO archivo con valores de color.
+ * La paleta por defecto de Tailwind se anula: solo existen las utilidades de estos tokens.
+ * scripts/verificar-estilos.mjs rechaza colores y valores arbitrarios fuera de este archivo.
+ */
+@theme {
+  --color-*: initial;
+
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  /* Primario: 700 = #0E7490. Texto blanco solo desde 700 (600 no llega a AA). */
+  --color-primary-50: #ecfeff;
+  --color-primary-100: #cffafe;
+  --color-primary-200: #a5f3fc;
+  --color-primary-300: #67e8f9;
+  --color-primary-400: #22d3ee;
+  --color-primary-500: #06b6d4;
+  --color-primary-600: #0891b2;
+  --color-primary-700: #0e7490;
+  --color-primary-800: #155e75;
+  --color-primary-900: #164e63;
+  --color-primary-950: #083344;
+
+  /* Acento: 500 = #84CC16. Confirmacion y exito; texto neutral-900 encima. */
+  --color-accent-50: #f7fee7;
+  --color-accent-100: #ecfccb;
+  --color-accent-200: #d9f99d;
+  --color-accent-300: #bef264;
+  --color-accent-400: #a3e635;
+  --color-accent-500: #84cc16;
+  --color-accent-600: #65a30d;
+  --color-accent-700: #4d7c0f;
+  --color-accent-800: #3f6212;
+  --color-accent-900: #365314;
+  --color-accent-950: #1a2e05;
+
+  /* Coral: 500 = #F97316. Solo prioridad URGENTE de un aviso de insumo; texto neutral-900 encima. */
+  --color-coral-50: #fff7ed;
+  --color-coral-100: #ffedd5;
+  --color-coral-200: #fed7aa;
+  --color-coral-300: #fdba74;
+  --color-coral-400: #fb923c;
+  --color-coral-500: #f97316;
+  --color-coral-600: #ea580c;
+  --color-coral-700: #c2410c;
+  --color-coral-800: #9a3412;
+  --color-coral-900: #7c2d12;
+  --color-coral-950: #431407;
+
+  /* Neutros (slate). */
+  --color-neutral-50: #f8fafc;
+  --color-neutral-100: #f1f5f9;
+  --color-neutral-200: #e2e8f0;
+  --color-neutral-300: #cbd5e1;
+  --color-neutral-400: #94a3b8;
+  --color-neutral-500: #64748b;
+  --color-neutral-600: #475569;
+  --color-neutral-700: #334155;
+  --color-neutral-800: #1e293b;
+  --color-neutral-900: #0f172a;
+  --color-neutral-950: #020617;
+
+  /* Peligro: 600 = #DC2626. Errores, anular, espera critica, aviso PENDIENTE; texto blanco desde 600. */
+  --color-peligro-50: #fef2f2;
+  --color-peligro-100: #fee2e2;
+  --color-peligro-200: #fecaca;
+  --color-peligro-300: #fca5a5;
+  --color-peligro-400: #f87171;
+  --color-peligro-500: #ef4444;
+  --color-peligro-600: #dc2626;
+  --color-peligro-700: #b91c1c;
+  --color-peligro-800: #991b1b;
+  --color-peligro-900: #7f1d1d;
+
+  /* Escalas de estado (fuente de los tokens semanticos de abajo). */
+  --color-exito-50: #f0fdf4;
+  --color-exito-100: #dcfce7;
+  --color-exito-600: #16a34a;
+  --color-exito-700: #15803d;
+  --color-atencion-50: #fffbeb;
+  --color-atencion-100: #fef3c7;
+  --color-atencion-500: #f59e0b;
+  --color-atencion-700: #b45309;
+  --color-info-50: #eff6ff;
+  --color-info-100: #dbeafe;
+  --color-info-600: #2563eb;
+  --color-info-700: #1d4ed8;
+
+  /* Semanticos de pantalla. Cada uno con su color de texto (contraste AA). */
+  --color-mesa-libre: var(--color-exito-700);
+  --color-sobre-mesa-libre: var(--color-white);
+  --color-mesa-ocupada: var(--color-atencion-500);
+  --color-sobre-mesa-ocupada: var(--color-neutral-900);
+  --color-mesa-listo: var(--color-info-600);
+  --color-sobre-mesa-listo: var(--color-white);
+
+  --color-espera-ok: var(--color-exito-700);
+  --color-espera-media: var(--color-atencion-500);
+  --color-espera-alta: var(--color-peligro-600);
+
+  --color-aviso-nada: var(--color-neutral-300);
+  --color-sobre-aviso-nada: var(--color-neutral-900);
+  --color-aviso-pendiente: var(--color-peligro-600);
+  --color-sobre-aviso-pendiente: var(--color-white);
+  --color-aviso-preparando: var(--color-atencion-500);
+  --color-sobre-aviso-preparando: var(--color-neutral-900);
+  --color-aviso-listo: var(--color-exito-700);
+  --color-sobre-aviso-listo: var(--color-white);
+
+  /* Superficies: el tema oscuro de cocina (.tema-cocina, base.css) las redefine con los mismos nombres. */
+  --color-fondo: var(--color-neutral-50);
+  --color-superficie: var(--color-white);
+  --color-superficie-alta: var(--color-neutral-100);
+  --color-borde: var(--color-neutral-200);
+  --color-texto: var(--color-neutral-900);
+  --color-texto-suave: var(--color-neutral-600);
+  --color-foco: var(--color-primary-600);
+
+  /* Tipografia (Inter local, @fontsource-variable/inter). */
+  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --text-cocina: 1.5rem;
+  --text-cocina--line-height: 2rem;
+  --text-mesa: 3.5rem;
+  --text-mesa--line-height: 1;
+
+  /* Tamanos minimos de toque. */
+  --spacing-toque: 3rem;
+  --spacing-toque-grande: 4.5rem;
+
+  /* Movimiento. */
+  --ease-estandar: cubic-bezier(0.2, 0, 0, 1);
+  --animate-pulso: pulso 1.6s var(--ease-estandar) infinite;
+  --animate-parpadeo: parpadeo 1s steps(2, jump-none) infinite;
+  --animate-destello: destello 900ms var(--ease-estandar) 1;
+  --animate-entrada: entrada var(--duration-base) var(--ease-estandar) both;
+  --animate-salida: salida var(--duration-fast) var(--ease-estandar) both;
+}
+
+:root {
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 250ms;
+  --press-scale: 0.97;
+}

@@ -243,7 +243,7 @@ web/src/
 | `coral-*` | escala de #F97316 | solo prioridad URGENTE de un aviso de insumo; texto `neutral-900` |
 | `neutral-*` | slate | superficies y texto |
 | `peligro-*` | rojo (#DC2626) | errores, anular, espera crítica, aviso PENDIENTE; texto blanco |
-| `mesa-libre` / `mesa-ocupada` / `mesa-listo` | verde #16A34A / ámbar #F59E0B / azul #2563EB + pulso | texto blanco / `neutral-900` / blanco |
+| `mesa-libre` / `mesa-ocupada` / `mesa-listo` | verde #15803D / ámbar #F59E0B / azul #2563EB + pulso | texto blanco / `neutral-900` / blanco (el verde #16A34A da 3,3:1 con blanco: no llega a AA) |
 | `espera-ok` / `espera-media` / `espera-alta` | verde / ámbar / rojo | cocina, umbrales de `config.json` |
 | `aviso-nada` / `aviso-pendiente` / `aviso-preparando` / `aviso-listo` | gris / rojo / ámbar / verde | cuadrícula de insumos |
 | `duration-fast` / `-base` / `-slow` | 150 / 200 / 250 ms | easing `cubic-bezier(.2, 0, 0, 1)` |

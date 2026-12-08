@@ -186,11 +186,120 @@ Contrato de mensajes (todos se publican después del commit; un campo nulo se om
 | `/topic/mesas` | `{tipo: "MESA_ESTADO_CAMBIADO", mesa, estado}` con `estado` = `LIBRE` \| `OCUPADA` \| `PEDIDO_LISTO` (HU-11) | Único evento del tópico (HU-16), solo si el estado cambia: abrir cuenta → OCUPADA; pedido listo → PEDIDO_LISTO; deshacer, entregar o anular el pedido listo → OCUPADA (o sigue PEDIDO_LISTO si hay otro, y entonces no se publica); pagar o anular la cuenta → LIBRE |
 | `/topic/pedidos-listos` | `{tipo: "PEDIDO_LISTO" \| "PEDIDO_LISTO_DESHECHO" \| "PEDIDO_ENTREGADO" \| "PEDIDO_ANULADO", pedidoId, cuentaId, mesa \| cliente, en}` | Cocina marca LISTO (HU-15); lo deshace dentro de los 10 s; un mozo lo marca ENTREGADO (HU-16) y las demás pantallas quitan el aviso; ADMIN anula el último ítem de un pedido LISTO (HU-12) y el pedido queda ANULADO, o anula la cuenta (HU-31): un `PEDIDO_ANULADO` por cada pedido LISTO de la cuenta (el pedido sigue LISTO, RN-20); en ambos casos ya no hay nada que llevar |
 
+## Frontend (`web/`)
+
+Corre en red local (laptop servidor + router), por HTTP y sin internet. Mozos en celulares y tablets, caja en tablet (ADMIN), cocina en pantalla fija (COCINA).
+
+### Stack (no se cambia)
+
+Angular 22 (standalone, zoneless, signals, control flow nuevo) · Tailwind CSS 4 (tokens con `@theme`) · TypeScript estricto · `@stomp/stompjs` · Vitest · Playwright + `@axe-core/playwright` · `openapi-typescript` (dev, solo tipos desde `/v3/api-docs`).
+Se sirve con Nginx en docker-compose: `/` → build; `/api` y `/ws` → proxy a la API (mismo origen, sin CORS). `WS_ALLOWED_ORIGINS` incluye el origen de la red local (IP fija reservada en el router).
+
+### Comandos
+
+- `cd web && npm ci && npm run lint && npm test && npm run build`
+- `npm run e2e` (necesita `docker compose --env-file ../.env --profile full up -d --build`).
+- `npm run api:types` regenera `src/app/core/api/schema.d.ts` desde la API local.
+
+### Estructura
+
+```
+web/src/
+├── styles/          tokens.css (@theme), base.css, motion.css
+└── app/
+    ├── core/        auth/ (store, guards por rol), http/ (interceptores: jwt, error, reintento-503, idempotencia),
+    │                realtime/ (StompService, resync), config/ (config.json en runtime), api/ (schema.d.ts generado),
+    │                errores/ (code de ProblemDetail → mensaje), tiempo/ (hora del servidor)
+    ├── shared/ui/   design system: boton, tarjeta, chip, skeleton, toast, dialogo, hoja-inferior, teclado-numerico, badge-estado
+    ├── shared/util/ formato-dinero, espera, haptica, sonido, uuid
+    └── features/<area>/<pantalla>/   data-access/ · ui/ (presentacionales) · pages/ (rutas lazy)
+        login · mozo · cocina · caja · avisos · admin
+```
+
+### Reglas (violación = rechazo)
+
+1. Standalone, `ChangeDetectionStrategy.OnPush`, `inject()`, `input()/output()/model()`, `@if/@for (track)`. Sin NgModules, sin `any`, sin `@angular/animations` (deprecado desde v20.2).
+2. Estado con signals (`signal`, `computed`, `linkedSignal`, `httpResource` para GET). RxJS solo en `core/http` y `core/realtime`.
+3. El front no calcula dinero ni reglas de negocio: totales, vuelto y estados vienen del backend. El dinero solo se formatea (`Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' })`, `tabular-nums`).
+4. HTTP: interceptor JWT; 401 → limpiar sesión e ir a `/login`; 403 → toast, sin cerrar sesión; 503 → reintento con backoff (respeta `Retry-After`) sin cerrar sesión; un POST sin Idempotency-Key no se reintenta solo. ProblemDetail → mensaje en español según `code` (tabla en `core/errores`).
+5. Idempotency-Key: una por acción del usuario, uuid v4 con `crypto.getRandomValues` (`crypto.randomUUID` no existe en HTTP). Se reusa en los reintentos y se regenera si cambia el cuerpo. Rutas = `RutasIdempotentes` del backend.
+6. WebSocket solo vía `StompService`: JWT en el header del `CONNECT` (nunca en la URL), reconexión con backoff, heartbeats de 10 s. Al reconectar, cada pantalla vuelve a cargar su estado (`/mesas`, `/cocina/cola`, `/avisos`) antes de aplicar eventos. Indicador de conexión siempre visible.
+7. Hora: sin internet los relojes de las tablets se desfasan. Esperas y "hace X min" se calculan con la hora del servidor (desfase medido con el header `Date` de la API), nunca con `Date.now()` solo.
+8. Configuración de operación en runtime, no en el código: el contenedor web genera `/config.json` desde variables de entorno (`COCINA_ESPERA_AMBAR_MIN=10`, `COCINA_ESPERA_ROJO_MIN=20`, `AVISO_LISTO_VISIBLE_SEG=30`) y la app lo carga al arrancar. Variables nuevas van a `.env.example`.
+9. Colores, radios, sombras, duraciones y z-index solo por token. La paleta por defecto de Tailwind se anula (`--color-*: initial`); el lint prohíbe valores arbitrarios (`bg-[#…]`, `text-[13px]`).
+10. Movimiento: CSS + `animate.enter`/`animate.leave`, 150–250 ms, solo `transform`/`opacity`. Con `prefers-reduced-motion` no hay pulsos, parpadeos, destellos ni cascadas; el estado se sigue viendo por color y texto.
+11. Accesibilidad AA: targets ≥ 48 px, foco visible, `aria-live` en toasts, comandas y avisos nuevos; el color nunca es la única señal (icono o texto).
+12. Mobile-first. Pedido de mesa en máx. 3 toques (mesa → platos → Enviar).
+13. Sonido: el navegador no reproduce audio sin un gesto previo; cocina arranca con "Iniciar turno" (activa sonido y pantalla completa). Vibración solo si `navigator.vibrate` existe.
+14. Sesión en `localStorage` (sobrevive recargas de tablet y kiosko). CSP estricta en Nginx. Nunca registrar JWT ni PIN; sin `console.log` (lint).
+15. Sin recursos de internet: fuentes (Inter) y sonidos van dentro del build. Sin dependencias nuevas sin justificarlas en el PR.
+
+### Design tokens (`styles/tokens.css`)
+
+| Token | Valor | Uso / texto encima |
+| --- | --- | --- |
+| `primary-50…950` | escala de #0E7490 (700 = #0E7490) | acciones principales; texto blanco |
+| `accent-*` | escala de #84CC16 | confirmación, éxito; texto `neutral-900` |
+| `coral-*` | escala de #F97316 | solo prioridad URGENTE de un aviso de insumo; texto `neutral-900` |
+| `neutral-*` | slate | superficies y texto |
+| `peligro-*` | rojo (#DC2626) | errores, anular, espera crítica, aviso PENDIENTE; texto blanco |
+| `mesa-libre` / `mesa-ocupada` / `mesa-listo` | verde #16A34A / ámbar #F59E0B / azul #2563EB + pulso | texto blanco / `neutral-900` / blanco |
+| `espera-ok` / `espera-media` / `espera-alta` | verde / ámbar / rojo | cocina, umbrales de `config.json` |
+| `aviso-nada` / `aviso-pendiente` / `aviso-preparando` / `aviso-listo` | gris / rojo / ámbar / verde | cuadrícula de insumos |
+| `duration-fast` / `-base` / `-slow` | 150 / 200 / 250 ms | easing `cubic-bezier(.2, 0, 0, 1)` |
+| `press` | `scale(.97)` | todo elemento tocable |
+| Tipografía | Inter local, `tabular-nums` en dinero y tiempos | cocina: base 24 px, n.º de mesa ≥ 56 px |
+
+Tema oscuro (`.tema-cocina`) redefine las superficies con los mismos nombres de token.
+
+### Avisos de insumo (cuadrícula)
+
+Un solo componente (`features/avisos`) con dos modos: **pedir** (Caja y Mozo) y **atender** (Cocina, siempre visible junto a la cola). Estado de cada insumo activo, desde `GET /avisos` + `/topic/avisos`:
+
+| Estado | Botón |
+| --- | --- |
+| Sin aviso | gris |
+| PENDIENTE | rojo; si es URGENTE, parpadea y lleva chip coral "URGENTE" |
+| PREPARANDO | ámbar (chip coral si es URGENTE, sin parpadeo) |
+| LISTO | verde durante `AVISO_LISTO_VISIBLE_SEG` desde `listoEn` (hora del servidor), luego gris en todas las pantallas. Solo visual: el aviso queda LISTO en la base |
+
+- Pedir: gris o verde → `POST /avisos` NORMAL; rojo NORMAL → `POST` URGENTE (escala, RN-19); rojo URGENTE → toast "Ya está como urgente", sin llamada; ámbar → toast "Cocina ya lo está preparando", sin llamada.
+- Atender: rojo → `PATCH` PREPARANDO; ámbar → `PATCH` LISTO; gris o verde → nada.
+- Cocina suena al llegar un aviso nuevo o escalado; el URGENTE con un sonido más fuerte.
+- El botón muestra el estado en texto, se bloquea mientras espera respuesta y confirma con press + vibración.
+
+### Historias de frontend (orden obligatorio)
+
+`B-XX` = historia de backend (DoD del backend), justo antes de la F-HU que la usa. ⏸ = detente para revisión.
+
+**F1 Base**: F-01 proyecto Angular, tokens, lint, Vitest, Playwright, openapi-typescript · F-02 Nginx + Dockerfile + compose + `config.json` · F-03 design system (`shared/ui`) · F-04 núcleo HTTP, auth, guards, layouts por rol ⏸ · F-05 login con teclado de PIN · F-06 tiempo real (STOMP, reconexión, resync, hora del servidor) ⏸.
+
+**F2 Mozo**: F-07 mapa de 14 mesas · F-08 pedido de mesa en 3 toques (HU-07/09) · B-01 `GET /cuentas/{id}` (detalle con ítems y total) · F-09 ver cuenta, agregar ítems y táper (HU-10/13) · F-10 para llevar (HU-08) · B-02 `GET /cuentas?estado=&tipo=` paginado · F-11 pedidos listos y ENTREGADO (HU-16).
+
+**F3 Cocina y avisos**: F-13 kiosko con la cola, LISTO con deshacer 10 s, anulados (HU-14/15) ⏸ · B-04 `GET /avisos?activos=true` (MOZO, COCINA) y MOZO en `/topic/avisos` (actualiza la tabla de WebSocket) · B-05 migración de insumos · F-12 cuadrícula de insumos en modo pedir, en Caja y Mozo (HU-28) · F-14 cuadrícula en modo atender junto a la cola, porciones y agotado (HU-29, HU-17, HU-06).
+
+**F4 Caja**: B-03 `GET /cajas/actual` (200 o 404) · F-15 estado y apertura de caja (HU-18) · F-16 cobrar mesa y para llevar (HU-19) ⏸ · F-17 cerrar caja con arqueo y `CUENTAS_ABIERTAS` (HU-21) ⏸ · F-18 anular cuenta e ítem (HU-31, HU-12).
+
+**F5 Go-live (25-dic)**: F-21 usuarios (HU-02) · F-24 e2e del día completo, accesibilidad y carga de un domingo en el kiosko.
+
+**Después del go-live si no llegan**: F-19 carta · F-20 insumos (reordenar, desactivar) · F-22 gastos · F-23 reportes.
+
+B-05: nueva migración que deja activos, en este orden, Ceviche, Jugo de ceviche, Pescado de ceviche, Cancha, Camote, Chicharrón, Cebolla, Fideos, Arroz con mariscos. No borra filas (los avisos referencian `insumo` por FK): desactiva (`activo = false`) los que no están, crea los que faltan y reactiva o reordena los que ya existen (comparando sin mayúsculas, como V7).
+
+### Definition of Done (frontend)
+
+- [ ] Criterios de aceptación cubiertos por pruebas de componente (Vitest + TestBed): éxito, cargando (skeleton), vacío y error por `code`.
+- [ ] Servicios e interceptores probados con `HttpTestingController`; tiempo real con un `StompService` falso.
+- [ ] e2e Playwright del flujo de la HU (390×844 mozo, 1024×768 caja, 1920×1080 cocina) + axe sin violaciones serias ni críticas.
+- [ ] Revisado con `prefers-reduced-motion` y probado en un celular real por la red local.
+- [ ] `npm run lint`, `npm test` y `npm run build` en verde (bundle inicial ≤ 250 kB gzip).
+- [ ] Un commit por HU: `feat(web-<area>): <qué> [F-XX]`.
+
 ## Flujo Git
 
-- Una rama por HU desde `origin/main` actualizado: `feature/HU-XX-descripcion`. Nunca ramas apiladas.
+- Una rama por HU desde `origin/main` actualizado: `feature/HU-XX-descripcion` (frontend: `feature/F-XX-descripcion`). Nunca ramas apiladas.
 - Si el PR anterior no está mergeado, detente y avisa; no empieces la siguiente HU encima.
-- `./mvnw verify` completo (con IT) en local antes de abrir el PR.
+- `./mvnw verify` completo (con IT) en local antes de abrir el PR; en frontend, `lint`, `test`, `build` y `e2e`.
 - PR con `gh pr create --base main`; la descripción enlaza la HU e indica archivos clave a revisar, RN implementadas y cómo probarlo en Swagger.
 - Nunca hagas merge: lo hace el usuario.
 - Brechas conocidas: se registran en `docs/decisiones.md` + test `@Disabled` con motivo y HU de cierre.
@@ -199,4 +308,5 @@ Contrato de mensajes (todos se publican después del commit; un campo nulo se om
 
 - Editar migraciones que ya están en `main`, desactivar o debilitar pruebas para que pasen, `@Disabled` sin motivo escrito.
 - Subir secretos. Variables nuevas van a `.env.example` con valor de ejemplo.
-- Implementar frontend, delivery, facturación SUNAT o integración con Yape.
+- Implementar delivery, facturación SUNAT o integración con Yape.
+- En `web/`: colores sueltos o valores arbitrarios de Tailwind, `@angular/animations`, recursos de internet (CDN, fuentes remotas), calcular dinero en el front, token en la URL.

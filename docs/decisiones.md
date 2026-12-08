@@ -252,3 +252,12 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
   - El pedido **sigue LISTO** en la base: RN-20 dice que lo preparado no se revierte. `PEDIDO_ANULADO` en este tópico significa "ya no hay nada que llevar", no que el estado del pedido sea ANULADO.
   - Los PENDIENTE no se avisan aquí, porque el mozo nunca tuvo aviso de ellos. Salen de la cola con `PEDIDO_ANULADO` en `/topic/cocina`, como antes.
   - Los ids salen de una sola consulta (`PedidoRepositorio.idsListosDeCuenta`). En la práctica solo pasa en cuentas de MESA: un para llevar ABIERTO nunca llegó a cocina (RN-03) y uno PAGADO no se anula.
+- [Frontend, plan] (decidido por el usuario, 2026-12-08) Reglas y orden en la sección "Frontend" de `CLAUDE.md`. Lo que no se deduce del código:
+  - Servido por HTTP en la red local, sin internet. Consecuencias: `crypto.randomUUID`, Wake Lock y PWA no están disponibles (contexto no seguro); la Idempotency-Key se genera con `crypto.getRandomValues`; el kiosko de cocina usa el modo kiosko del navegador y un botón "Iniciar turno" para habilitar sonido y pantalla completa.
+  - La Idempotency-Key es una por acción del usuario: los reintentos automáticos (503, caída de red) la reusan; si el cuerpo cambia, se genera otra (si no, 422 `IDEMPOTENCY_KEY_REUTILIZADA`).
+  - Sin NTP los relojes de las tablets se desfasan: las esperas se calculan con la hora del servidor (header `Date`).
+  - Umbrales de espera de cocina (10/20 min) y los 30 s en verde de un aviso LISTO son configurables por variables de entorno del contenedor web (`/config.json`), no constantes.
+  - Sesión en `localStorage`. Tipos de la API con `openapi-typescript` (solo dev).
+  - Avisos de insumo: la cuadrícula para pedir va en Caja (ADMIN) y en Mozo; en Cocina, para atender, junto a la cola. MOZO se suscribirá a `/topic/avisos` (B-04) para ver el estado en vivo. PENDIENTE = rojo; URGENTE = parpadeo + chip coral; PREPARANDO = ámbar (tocarlo desde caja o mozo solo muestra un toast); LISTO = verde 30 s y luego gris, solo en pantalla.
+  - Faltaban lecturas para las pantallas: B-01 `GET /cuentas/{id}`, B-02 `GET /cuentas?estado=&tipo=`, B-03 `GET /cajas/actual`, B-04 `GET /avisos`. Cada una entra justo antes de la F-HU que la usa.
+  - Insumos (B-05): migración nueva que desactiva y crea sin borrar filas, porque `aviso_insumo.insumo_id` es FK. No renombra un insumo viejo a uno nuevo (p. ej. Lechuga → Jugo de ceviche): los avisos históricos pasarían a nombrar otro insumo.

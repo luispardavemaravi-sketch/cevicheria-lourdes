@@ -35,7 +35,8 @@ public class AnulacionItemController {
                     + "importe se descuenta del total de la cuenta, que debe estar ABIERTA (RN-09). Si el pedido "
                     + "estaba en la cola y ya no le queda nada que cocinar, sale de la cola y se publica "
                     + "PEDIDO_ANULADO en /topic/cocina despues del commit; sin items queda ANULADO, y con solo "
-                    + "bebidas o taper queda ENTREGADO (RN-17). Lo ya preparado (LISTO, ENTREGADO) conserva su "
+                    + "bebidas o taper queda ENTREGADO (RN-17). Si sigue en la cola y se anulo un plato, se publica "
+                    + "ITEM_ANULADO para tacharlo de la comanda. Lo ya preparado (LISTO, ENTREGADO) conserva su "
                     + "estado. Si cocina cambia el pedido a la vez, gana uno y el otro recibe 409 "
                     + "CONFLICTO_CONCURRENTE.")
     @ApiResponse(responseCode = "200", description = "Item anulado; trae el total que queda en la cuenta")

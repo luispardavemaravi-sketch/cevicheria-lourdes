@@ -63,7 +63,7 @@ class AnulacionItemControllerTest {
         Cuenta cuenta = Cuenta.reconstituir(20L, TipoCuenta.MESA, new NumeroMesa(5), null, EstadoCuenta.ABIERTA,
                 Dinero.de("3.50"), AHORA, 5L);
         return new AnularItemUseCase.ItemAnulado(pedido, cuenta, new Pedido.ItemAnulado(50L, 101L,
-                Dinero.de("50.00"), "Cambio de plato", 1L, AHORA, true));
+                Dinero.de("50.00"), "Cambio de plato", 1L, AHORA, true, false));
     }
 
     @Test

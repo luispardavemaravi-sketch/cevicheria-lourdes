@@ -26,6 +26,7 @@ import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.DetallePedido;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoCuenta;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoPedido;
+import pe.cevicherialourdes.pedidos.domain.model.ItemDeComandaAnulado;
 import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
 import pe.cevicherialourdes.pedidos.domain.model.PedidoAnulado;
@@ -84,7 +85,7 @@ class AnularItemServiceTest {
     }
 
     @Test
-    void descuentaDeLaCuenta_auditaDelJwt_yNoAvisaSiSigueEnLaCola() {
+    void descuentaDeLaCuenta_auditaDelJwt_yTachaElPlatoDeLaComanda() {
         dado(pendiente(ceviche(101L), ceviche(102L)), mesa5(EstadoCuenta.ABIERTA));
         guardaTalCual();
 
@@ -93,11 +94,22 @@ class AnularItemServiceTest {
         assertThat(r.cuenta().getTotal()).isEqualTo(Dinero.de("3.50"));
         assertThat(r.pedido().getEstado()).isEqualTo(EstadoPedido.PENDIENTE);
         assertThat(r.item()).isEqualTo(new Pedido.ItemAnulado(50L, 101L, Dinero.de("50.00"), "Cambio de plato", 1L,
-                AHORA, false));
-        InOrder orden = inOrder(pedidos, cuentas);
+                AHORA, false, true));
+        InOrder orden = inOrder(pedidos, cuentas, cocina);
         orden.verify(pedidos).buscarParaModificarItems(50L);
         orden.verify(cuentas).guardar(any());
         orden.verify(pedidos).registrarAnulacion(any(), any());
+        orden.verify(cocina).itemAnulado(new ItemDeComandaAnulado(50L, 101L, 5));
+        verify(cocina, never()).pedidoAnulado(any());
+    }
+
+    @Test
+    void anularUnaBebida_noAvisaACocina_rn06() {
+        dado(pendiente(ceviche(101L), incaKola(102L)), mesa5(EstadoCuenta.ABIERTA));
+        guardaTalCual();
+
+        servicio().anular(50L, 102L, "Ya no la quiere", 1L);
+
         verifyNoInteractions(cocina);
     }
 
@@ -112,6 +124,7 @@ class AnularItemServiceTest {
         ArgumentCaptor<PedidoAnulado> evento = ArgumentCaptor.forClass(PedidoAnulado.class);
         verify(cocina).pedidoAnulado(evento.capture());
         assertThat(evento.getValue()).isEqualTo(new PedidoAnulado(50L, 20L, 5));
+        verify(cocina, never()).itemAnulado(any());
     }
 
     @Test

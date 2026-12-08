@@ -39,7 +39,7 @@ class AnulacionItemTest {
         Pedido.ItemAnulado r = p.anularItem(101L, "  El cliente   cambio de plato ", 1L, AHORA);
 
         assertThat(r).isEqualTo(new Pedido.ItemAnulado(50L, 101L, Dinero.de("50.00"), "El cliente cambio de plato",
-                1L, AHORA, false));
+                1L, AHORA, false, true));
         assertThat(p.getEstado()).isEqualTo(EstadoPedido.PENDIENTE);
         assertThat(p.getDetalles()).extracting(DetallePedido::getId).containsExactly(102L);
         assertThat(p.tieneItem(101L)).isFalse();
@@ -53,6 +53,7 @@ class AnulacionItemTest {
         Pedido.ItemAnulado r = p.anularItem(101L, "No hay pescado", 1L, AHORA);
 
         assertThat(r.salioDeCocina()).isTrue();
+        assertThat(r.quitadoDeComanda()).as("excluyentes: se publica PEDIDO_ANULADO, no ITEM_ANULADO").isFalse();
         assertThat(p.getEstado()).isEqualTo(EstadoPedido.ENTREGADO);
         assertThat(p.getEntregadoEn()).isEqualTo(AHORA);
         assertThat(p.getListoEn()).isNull();
@@ -76,6 +77,7 @@ class AnulacionItemTest {
         Pedido.ItemAnulado r = p.anularItem(101L, "Llego frio", 1L, AHORA);
 
         assertThat(r.salioDeCocina()).as("ya no estaba en la cola").isFalse();
+        assertThat(r.quitadoDeComanda()).isFalse();
         assertThat(p.getEstado()).isEqualTo(EstadoPedido.LISTO);
     }
 
@@ -87,6 +89,17 @@ class AnulacionItemTest {
 
         assertThat(r.salioDeCocina()).isFalse();
         assertThat(p.getEstado()).isEqualTo(EstadoPedido.ANULADO);
+    }
+
+    @Test
+    void pendienteQueSigueEnLaCola_alAnularUnaBebida_noTocaLaComanda() {
+        Pedido p = pedido(EstadoPedido.PENDIENTE, ceviche(101L), incaKola(102L));
+
+        Pedido.ItemAnulado r = p.anularItem(102L, "Ya no la quiere", 1L, AHORA);
+
+        assertThat(r.salioDeCocina()).isFalse();
+        assertThat(r.quitadoDeComanda()).as("RN-06: la bebida nunca estuvo en la comanda").isFalse();
+        assertThat(p.getEstado()).isEqualTo(EstadoPedido.PENDIENTE);
     }
 
     @Test

@@ -8,6 +8,7 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 import pe.cevicherialourdes.pedidos.domain.model.ComandaRegistrada;
+import pe.cevicherialourdes.pedidos.domain.model.ItemDeComandaAnulado;
 import pe.cevicherialourdes.pedidos.domain.model.PedidoAnulado;
 
 @Component
@@ -41,6 +42,18 @@ class ComandaStompPublisher {
             log.debug("Pedido {} retirado de cocina", anulado.pedidoId());
         } catch (RuntimeException ex) {
             log.error("No se pudo avisar a cocina que se anulo el pedido {}", anulado.pedidoId(), ex);
+        }
+    }
+
+    /** HU-12. Si falla, la cola (HU-14) ya no muestra la linea al recargarse. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void alConfirmarse(ItemDeComandaAnulado anulado) {
+        try {
+            stomp.convertAndSend(TOPICO_COCINA, ItemAnuladoMensaje.de(anulado));
+            log.debug("Item {} del pedido {} tachado en cocina", anulado.itemId(), anulado.pedidoId());
+        } catch (RuntimeException ex) {
+            log.error("No se pudo avisar a cocina que se anulo el item {} del pedido {}", anulado.itemId(),
+                    anulado.pedidoId(), ex);
         }
     }
 }

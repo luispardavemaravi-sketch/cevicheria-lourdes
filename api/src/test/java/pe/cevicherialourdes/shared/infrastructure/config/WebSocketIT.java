@@ -408,12 +408,14 @@ class WebSocketIT extends IntegracionBase {
     }
 
     /**
-     * HU-12: anular un plato de un pedido que conserva otro no publica nada; anular el ultimo plato (queda solo la
-     * bebida) retira el pedido de la cola con PEDIDO_ANULADO en /topic/cocina tras el commit.
+     * HU-12: anular un plato de un pedido que conserva otro publica ITEM_ANULADO (se tacha de la comanda); anular la
+     * bebida no publica nada (RN-06, nunca estuvo en la comanda); anular el ultimo plato
+     * retira el pedido de la cola con PEDIDO_ANULADO (y no ademas ITEM_ANULADO). Todo en /topic/cocina tras el
+     * commit.
      */
     @Test
     @SuppressWarnings({"rawtypes", "unchecked"})
-    void anularUltimoPlato_publicaPedidoAnuladoEnCocina_hu12() throws Exception {
+    void anularPlatos_publicaItemAnuladoYLuegoPedidoAnuladoEnCocina_hu12() throws Exception {
         liberarMesa(5);
         ResponseEntity<Map> r = llamar(HttpMethod.POST, "/api/v1/pedidos/mesa", tokenDe("MOZO"), Map.of("mesa", 5,
                 "items", List.of(Map.of("productoId", productoId("Ceviche de pescado"), "cantidad", 1),
@@ -429,6 +431,13 @@ class WebSocketIT extends IntegracionBase {
 
         assertThat(llamar(HttpMethod.DELETE, url + items.get(0).get("id"), tokenAdmin(), Map.of("motivo", "Prueba"),
                 Map.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(siguiente()).startsWith("MESSAGE").contains("destination:/topic/cocina")
+                .contains("\"tipo\":\"ITEM_ANULADO\"").contains("\"pedidoId\":" + pedidoId)
+                .contains("\"itemId\":" + items.get(0).get("id")).contains("\"mesa\":5");
+        sinRespuesta(500);
+
+        assertThat(llamar(HttpMethod.DELETE, url + items.get(2).get("id"), tokenAdmin(), Map.of("motivo", "Prueba"),
+                Map.class).getStatusCode()).isEqualTo(HttpStatus.OK);
         sinRespuesta(1000);
 
         assertThat(llamar(HttpMethod.DELETE, url + items.get(1).get("id"), tokenAdmin(), Map.of("motivo", "Prueba"),
@@ -436,6 +445,7 @@ class WebSocketIT extends IntegracionBase {
         assertThat(siguiente()).startsWith("MESSAGE").contains("destination:/topic/cocina")
                 .contains("\"tipo\":\"PEDIDO_ANULADO\"").contains("\"pedidoId\":" + pedidoId)
                 .contains("\"cuentaId\":" + cuentaId).contains("\"mesa\":5");
+        sinRespuesta(1000);
         liberarMesa(5);
     }
 

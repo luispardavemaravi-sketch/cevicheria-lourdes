@@ -44,16 +44,21 @@ public final class Pedido {
      *
      * @param motivo         ya normalizado
      * @param por            usuario autenticado (del JWT)
-     * @param salioDeCocina  el pedido estaba en la cola (PENDIENTE) y ya no le queda nada que cocinar
+     * @param salioDeCocina     el pedido estaba en la cola (PENDIENTE) y ya no le queda nada que cocinar
+     * @param quitadoDeComanda  el pedido sigue en la cola y la linea anulada se cocinaba (estaba en la comanda);
+     *                          excluyente con {@code salioDeCocina}
      */
     public record ItemAnulado(Long pedidoId, Long detalleId, Dinero importe, String motivo, Long por, Instant en,
-                              boolean salioDeCocina) {
+                              boolean salioDeCocina, boolean quitadoDeComanda) {
         public ItemAnulado {
             Objects.requireNonNull(detalleId, "detalleId");
             Objects.requireNonNull(importe, "importe");
             Objects.requireNonNull(motivo, "motivo");
             Objects.requireNonNull(por, "por");
             Objects.requireNonNull(en, "en");
+            if (salioDeCocina && quitadoDeComanda) {
+                throw new IllegalArgumentException("El pedido no puede salir de cocina y seguir en ella");
+            }
         }
     }
 
@@ -184,8 +189,9 @@ public final class Pedido {
             estado = EstadoPedido.ENTREGADO;
             entregadoEn = ahora;
         }
-        return new ItemAnulado(id, detalleId, item.importe(), limpio, por, ahora,
-                estabaEnCola && estado != EstadoPedido.PENDIENTE);
+        boolean sigueEnCola = estado == EstadoPedido.PENDIENTE;
+        return new ItemAnulado(id, detalleId, item.importe(), limpio, por, ahora, estabaEnCola && !sigueEnCola,
+                sigueEnCola && item.requiereCocina());
     }
 
     /** Hasta cuando se puede deshacer el LISTO; null si no esta LISTO. */

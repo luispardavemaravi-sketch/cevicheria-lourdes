@@ -174,6 +174,17 @@ Endpoint `/ws`. El handshake HTTP es abierto; el JWT viaja en el header `Authori
 - `SUBSCRIBE` sin `CONNECT` autenticado se rechaza.
 - Orígenes permitidos desde `WS_ALLOWED_ORIGINS` (obligatoria, la app no arranca sin ella; nunca `*`). Debe estar configurada en el perfil de los IT.
 
+Contrato de mensajes (todos se publican después del commit; un campo nulo se omite):
+
+| Tópico | Mensaje | Cuándo |
+| --- | --- | --- |
+| `/topic/cocina` | comanda `{pedidoId, cuentaId, mesa \| cliente, creadoEn, items[{detalleId, descripcion, cantidad, nota, sin[]}]}` (sin `tipo`) | Pedido que entra a la cola: de mesa al registrarse; para llevar al pagarse (RN-03). Solo líneas de cocina (RN-06) |
+| `/topic/cocina` | `{tipo: "PEDIDO_ANULADO", pedidoId, cuentaId, mesa}` | Un pedido de la cola sale de ella: se anula su cuenta (HU-31) o se queda sin nada que cocinar al anular un ítem (HU-12) |
+| `/topic/cocina` | `{tipo: "ITEM_ANULADO", pedidoId, itemId, mesa}` | Se anula un plato de un pedido que sigue en la cola (HU-12): se tacha de la comanda. Excluyente con `PEDIDO_ANULADO` |
+| `/topic/cocina` | `{tipo: "PRODUCTO_AGOTADO" \| "PRODUCTO_DISPONIBLE", productoId, nombre, en}` | Cambia la disponibilidad de un plato (HU-06) |
+| `/topic/avisos` | `{id, insumoId, insumo, prioridad, estado, creadoEn, preparandoEn, listoEn}` | Aviso nuevo, escalado (RN-19) o que cambia de estado (HU-28, HU-29) |
+| `/topic/mesas` | `{tipo: "MESA_LIBERADA", mesa, cuentaId, en}` | Se paga (HU-19) o se anula (HU-31) la cuenta de una mesa |
+
 ## Flujo Git
 
 - Una rama por HU desde `origin/main` actualizado: `feature/HU-XX-descripcion`. Nunca ramas apiladas.

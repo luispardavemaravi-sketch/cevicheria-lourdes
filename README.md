@@ -41,6 +41,14 @@ npm ci
 npm start            # http://localhost:4200, con proxy de /api y /ws a la API (sin CORS)
 ```
 
+## Stack completo (como en el local)
+
+```bash
+cd infra && docker compose --env-file ../.env --profile full up -d --build   # db + api + web (Nginx en :80)
+```
+
+Abre `http://localhost` en la laptop o `http://<IP-de-la-laptop>` desde un celular del mismo Wi-Fi. La puesta en marcha en el local (IP fija, firewall, arranque automático) está en [`docs/red-local.md`](docs/red-local.md).
+
 ## Pruebas
 
 ```bash
@@ -51,6 +59,7 @@ npm run lint                     # ESLint + reglas de tokens (sin colores suelto
 npm test                         # componentes y servicios (Vitest)
 npm run build                    # build + control del bundle inicial (<= 250 kB gzip)
 npm run e2e                      # Playwright + axe en celular, tablet y pantalla de cocina
+E2E_BASE_URL=http://localhost npm run e2e   # lo mismo contra el stack de docker compose
 npm run api:types                # regenera los tipos TypeScript desde /v3/api-docs
 ```
 

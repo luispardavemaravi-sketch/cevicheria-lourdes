@@ -71,3 +71,56 @@ jobs:
           name: playwright-report
           path: web/playwright-report/
           retention-days: 14
+
+  e2e-stack:
+    name: E2E - stack completo (Nginx + API + PostgreSQL)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Crear .env de prueba (secretos aleatorios, nunca los reales)
+        run: |
+          cp .env.example .env
+          sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -base64 48)|" .env
+          sed -i "s|^DB_PASSWORD=.*|DB_PASSWORD=$(openssl rand -hex 16)|" .env
+
+      - name: Construir y levantar el stack
+        working-directory: infra
+        run: docker compose --env-file ../.env --profile full up -d --build
+
+      - name: Esperar a la API detras de Nginx
+        run: |
+          for i in $(seq 1 60); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/api/v1/productos)" = "401" ]; then exit 0; fi
+            sleep 3
+          done
+          echo "La API no respondio por Nginx" >&2
+          exit 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: e2e contra http://localhost
+        working-directory: web
+        env:
+          E2E_BASE_URL: http://localhost
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run e2e
+
+      - name: Logs del stack
+        if: failure()
+        working-directory: infra
+        run: docker compose --env-file ../.env --profile full logs --no-color
+
+      - name: Publicar reporte de Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-stack
+          path: web/playwright-report/
+          retention-days: 14

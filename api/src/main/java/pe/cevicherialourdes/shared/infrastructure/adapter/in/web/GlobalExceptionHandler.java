@@ -11,13 +11,18 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.validation.method.ParameterErrors;
 import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -116,10 +121,17 @@ public class GlobalExceptionHandler {
         return responder(ex.getStatus(), ex.getCodigo(), ex.getMessage(), List.of());
     }
 
+    /** JSON mal formado, cuerpo ausente o un valor que no encaja en el tipo (p. ej. un enum inexistente). */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<ProblemDetail> cuerpoIlegible(HttpMessageNotReadableException ex) {
         return responder(HttpStatus.BAD_REQUEST, "CUERPO_INVALIDO",
-                "El cuerpo de la solicitud no es un JSON valido", List.of());
+                "El cuerpo de la solicitud falta o no es un JSON valido para esta operacion", List.of());
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    ResponseEntity<ProblemDetail> parametroFaltante(MissingServletRequestParameterException ex) {
+        return responder(HttpStatus.BAD_REQUEST, "PARAMETRO_REQUERIDO",
+                "Falta el parametro '" + ex.getParameterName() + "'", List.of());
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
@@ -133,10 +145,26 @@ public class GlobalExceptionHandler {
         return responder(HttpStatus.NOT_FOUND, "RUTA_NO_ENCONTRADA", "La ruta solicitada no existe", List.of());
     }
 
+    /** 405 con el header {@code Allow} (RFC 9110). */
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     ResponseEntity<ProblemDetail> metodoNoPermitido(HttpRequestMethodNotSupportedException ex) {
-        return responder(HttpStatus.METHOD_NOT_ALLOWED, "METODO_NO_PERMITIDO",
+        ResponseEntity<ProblemDetail> respuesta = responder(HttpStatus.METHOD_NOT_ALLOWED, "METODO_NO_PERMITIDO",
                 "Metodo HTTP no permitido en esta ruta", List.of());
+        return ResponseEntity.status(respuesta.getStatusCode()).headers(respuesta.getHeaders())
+                .headers(h -> h.addAll(ex.getHeaders())).body(respuesta.getBody());
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    ResponseEntity<ProblemDetail> tipoNoSoportado(HttpMediaTypeNotSupportedException ex) {
+        return responder(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "TIPO_CONTENIDO_NO_SOPORTADO",
+                "El cuerpo debe enviarse como application/json", List.of());
+    }
+
+    /** El cliente pidio (Accept) un formato que la API no produce; igual recibe el error en problem+json. */
+    @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
+    ResponseEntity<ProblemDetail> formatoNoAceptable(HttpMediaTypeNotAcceptableException ex) {
+        return responder(HttpStatus.NOT_ACCEPTABLE, "FORMATO_NO_ACEPTABLE",
+                "La API solo responde application/json", List.of());
     }
 
     // ---- Concurrencia y persistencia ------------------------------------------------------
@@ -166,8 +194,17 @@ public class GlobalExceptionHandler {
 
     // ---- Ultima red ------------------------------------------------------------------------
 
+    /**
+     * Cualquier otro error de Spring MVC causado por la solicitud (header obligatorio ausente, etc.) trae su propio
+     * 4xx ({@link ErrorResponse}): se respeta, nunca se convierte en 500. Lo demas es un error del servidor.
+     */
     @ExceptionHandler(Exception.class)
     ResponseEntity<ProblemDetail> inesperado(Exception ex) {
+        if (ex instanceof ErrorResponse error && error.getStatusCode().is4xxClientError()) {
+            log.debug("Solicitud rechazada por Spring MVC: {}", ex.getClass().getSimpleName());
+            return responder(error.getStatusCode(), "SOLICITUD_INVALIDA",
+                    "La solicitud no es valida para esta ruta", List.of());
+        }
         log.error("Error no controlado", ex);
         return responder(HttpStatus.INTERNAL_SERVER_ERROR, "ERROR_INTERNO",
                 "Ocurrio un error inesperado. Intenta de nuevo", List.of());
@@ -181,11 +218,12 @@ public class GlobalExceptionHandler {
         return respuesta;
     }
 
-    private ResponseEntity<ProblemDetail> responder(HttpStatus status, String codigo, String detalle,
+    private ResponseEntity<ProblemDetail> responder(HttpStatusCode status, String codigo, String detalle,
                                                     List<CampoInvalido> campos) {
         ProblemDetail problema = ProblemDetail.forStatusAndDetail(status, detalle);
         problema.setType(URI.create("urn:cevicheria:error:" + codigo.toLowerCase(Locale.ROOT)));
-        problema.setTitle(status.getReasonPhrase());
+        HttpStatus conocido = HttpStatus.resolve(status.value());
+        problema.setTitle(conocido == null ? null : conocido.getReasonPhrase());
         problema.setProperty("code", codigo);
         problema.setProperty("timestamp", OffsetDateTime.now(clock));
         if (!campos.isEmpty()) {

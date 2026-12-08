@@ -184,7 +184,7 @@ Contrato de mensajes (todos se publican después del commit; un campo nulo se om
 | `/topic/cocina` | `{tipo: "PRODUCTO_AGOTADO" \| "PRODUCTO_DISPONIBLE", productoId, nombre, en}` | Cambia la disponibilidad de un plato (HU-06) |
 | `/topic/avisos` | `{id, insumoId, insumo, prioridad, estado, creadoEn, preparandoEn, listoEn}` | Aviso nuevo, escalado (RN-19) o que cambia de estado (HU-28, HU-29) |
 | `/topic/mesas` | `{tipo: "MESA_ESTADO_CAMBIADO", mesa, estado}` con `estado` = `LIBRE` \| `OCUPADA` \| `PEDIDO_LISTO` (HU-11) | Único evento del tópico (HU-16), solo si el estado cambia: abrir cuenta → OCUPADA; pedido listo → PEDIDO_LISTO; deshacer, entregar o anular el pedido listo → OCUPADA (o sigue PEDIDO_LISTO si hay otro, y entonces no se publica); pagar o anular la cuenta → LIBRE |
-| `/topic/pedidos-listos` | `{tipo: "PEDIDO_LISTO" \| "PEDIDO_LISTO_DESHECHO" \| "PEDIDO_ENTREGADO", pedidoId, cuentaId, mesa \| cliente, en}` | Cocina marca LISTO (HU-15); lo deshace dentro de los 10 s; un mozo lo marca ENTREGADO (HU-16) y las demás pantallas quitan el aviso |
+| `/topic/pedidos-listos` | `{tipo: "PEDIDO_LISTO" \| "PEDIDO_LISTO_DESHECHO" \| "PEDIDO_ENTREGADO" \| "PEDIDO_ANULADO", pedidoId, cuentaId, mesa \| cliente, en}` | Cocina marca LISTO (HU-15); lo deshace dentro de los 10 s; un mozo lo marca ENTREGADO (HU-16) y las demás pantallas quitan el aviso; ADMIN anula el último ítem de un pedido LISTO (HU-12) y el pedido queda ANULADO: ya no hay nada que llevar |
 
 ## Flujo Git
 

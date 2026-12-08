@@ -3,7 +3,9 @@ package pe.cevicherialourdes.shared.infrastructure.adapter.in.web;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
@@ -53,6 +55,16 @@ public class ErrorProbeController {
     @PostMapping("/validacion")
     void validacion(@Valid @RequestBody Solicitud solicitud) {
         // nunca llega: la validacion falla antes
+    }
+
+    @GetMapping("/parametro")
+    int parametro(@RequestParam int n) {
+        return n;
+    }
+
+    @GetMapping("/header")
+    String header(@RequestHeader("X-Mesa") String mesa) {
+        return mesa;
     }
 
     public record Solicitud(@NotBlank String nombre, @Positive Integer cantidad) {

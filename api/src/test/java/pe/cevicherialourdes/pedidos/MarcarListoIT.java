@@ -62,6 +62,31 @@ class MarcarListoIT extends IntegracionBase {
         return jdbc.queryForObject("SELECT estado FROM pedido WHERE id = ?", String.class, pedidoId);
     }
 
+    /** HU-16: el mozo entrega lo que cocina marco LISTO; solo desde LISTO, y cocina no puede entregar. */
+    @Test
+    void entregar_soloDesdeListo_yGuardaEntregadoEn_hu16() {
+        liberarMesa(7);
+        String mozo = tokenDe("MOZO");
+        long pedido = pedidoId(abrirMesa(mozo, 7));
+        Map<String, String> entregar = Map.of("accion", "MARCAR_ENTREGADO");
+
+        assertThat(cambiar(mozo, pedido, entregar).getBody()).containsEntry("code", "PEDIDO_NO_LISTO");
+        assertThat(cambiar(tokenDe("COCINA"), pedido, LISTO).getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(cambiar(tokenDe("COCINA"), pedido, entregar).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(cambiar(mozo, pedido, DESHACER).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        ResponseEntity<Map> entregado = cambiar(mozo, pedido, entregar);
+
+        assertThat(entregado.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(entregado.getBody()).containsEntry("estado", "ENTREGADO").containsKey("entregadoEn");
+        assertThat(estadoEnBase(pedido)).isEqualTo("ENTREGADO");
+        assertThat(jdbc.queryForObject("SELECT entregado_en FROM pedido WHERE id = ?", Object.class, pedido))
+                .isNotNull();
+        assertThat(cambiar(mozo, pedido, entregar).getBody()).as("ya entregado")
+                .containsEntry("code", "PEDIDO_NO_LISTO");
+        liberarMesa(7);
+    }
+
     @Test
     void marcarListo_deshacerYVolverAMarcar() {
         liberarMesa(7);

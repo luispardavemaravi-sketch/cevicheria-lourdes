@@ -10,7 +10,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import pe.cevicherialourdes.pedidos.domain.model.ComandaRegistrada;
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
-import pe.cevicherialourdes.pedidos.domain.model.MesaLiberada;
+import pe.cevicherialourdes.pedidos.domain.model.EstadoMesa;
+import pe.cevicherialourdes.pedidos.domain.model.MesaEstadoCambiado;
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
 import pe.cevicherialourdes.pedidos.domain.model.TipoCuenta;
 import pe.cevicherialourdes.pedidos.domain.port.in.LiquidarCuentaUseCase;
@@ -73,7 +74,8 @@ public class LiquidarCuentaService implements LiquidarCuentaUseCase {
         // version = ? no toca filas -> 409 CONFLICTO_CONCURRENTE y se revierte todo el cobro.
         Cuenta pagada = cuentas.guardar(cuenta);
         if (pagada.getTipo() == TipoCuenta.MESA) {
-            mesas.mesaLiberada(new MesaLiberada(pagada.getMesa().valor(), pagada.getId(), ahora));
+            // HU-16: pagada, la mesa queda LIBRE (RN-13) sin importar como estaba.
+            mesas.estadoCambiado(new MesaEstadoCambiado(pagada.getMesa().valor(), EstadoMesa.LIBRE));
         } else {
             for (Pedido pedido : pedidos.pendientesDeCuenta(pagada.getId())) {
                 cocina.comandaRegistrada(ComandaRegistrada.alPagarse(pagada, pedido));

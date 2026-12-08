@@ -8,13 +8,17 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
+import pe.cevicherialourdes.pedidos.domain.model.EstadoMesa;
+import pe.cevicherialourdes.pedidos.domain.model.EstadoPedido;
 import pe.cevicherialourdes.pedidos.domain.model.ItemDeComandaAnulado;
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
 import pe.cevicherialourdes.pedidos.domain.model.PedidoAnulado;
 import pe.cevicherialourdes.pedidos.domain.port.in.AnularItemUseCase;
 import pe.cevicherialourdes.pedidos.domain.port.out.CuentaRepositorio;
 import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorCocina;
+import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorMesas;
 import pe.cevicherialourdes.pedidos.domain.port.out.PedidoRepositorio;
+import pe.cevicherialourdes.pedidos.domain.port.out.TableroMesas;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
 import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
 
@@ -36,13 +40,15 @@ public class AnularItemService implements AnularItemUseCase {
     private final PedidoRepositorio pedidos;
     private final CuentaRepositorio cuentas;
     private final NotificadorCocina cocina;
+    private final SeguimientoMesa mesas;
     private final Clock clock;
 
     public AnularItemService(PedidoRepositorio pedidos, CuentaRepositorio cuentas, NotificadorCocina cocina,
-                             Clock clock) {
+                             TableroMesas tablero, NotificadorMesas notificadorMesas, Clock clock) {
         this.pedidos = pedidos;
         this.cuentas = cuentas;
         this.cocina = cocina;
+        this.mesas = new SeguimientoMesa(tablero, notificadorMesas);
         this.clock = clock;
     }
 
@@ -59,6 +65,9 @@ public class AnularItemService implements AnularItemUseCase {
                     "El item " + itemId + " del pedido " + pedidoId + " ya esta anulado");
         }
 
+        // HU-16: solo un pedido LISTO que queda ANULADO puede cambiar el estado de la mesa (PEDIDO_LISTO -> OCUPADA).
+        EstadoMesa mesaAntes = pedido.getEstado() == EstadoPedido.LISTO && cuenta.getMesa() != null
+                ? mesas.estado(cuenta.getMesa()) : null;
         Pedido.ItemAnulado anulado = pedido.anularItem(itemId, motivo, anuladoPor, clock.instant());
         cuenta.quitarConsumo(anulado.importe());
         Cuenta actualizada = cuentas.guardar(cuenta);
@@ -72,6 +81,9 @@ public class AnularItemService implements AnularItemUseCase {
             } else if (anulado.quitadoDeComanda()) {
                 cocina.itemAnulado(new ItemDeComandaAnulado(guardado.getId(), anulado.detalleId(), mesa));
             }
+        }
+        if (mesaAntes != null) {
+            mesas.anunciarSiCambio(cuenta.getMesa(), mesaAntes);
         }
         log.info("Item {} del pedido {} anulado por el usuario {}; pedido {}, cuenta {} total {}", itemId, pedidoId,
                 anuladoPor, guardado.getEstado(), actualizada.getId(), actualizada.getTotal());

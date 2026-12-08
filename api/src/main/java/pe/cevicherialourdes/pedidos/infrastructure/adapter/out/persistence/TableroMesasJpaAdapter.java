@@ -22,13 +22,13 @@ import pe.cevicherialourdes.shared.domain.model.Dinero;
 @Component
 class TableroMesasJpaAdapter implements TableroMesas {
 
-    private static final String SQL = """
+    private static final String SELECT = """
             SELECT m.numero, c.id, c.total, c.abierta_en, count(p.id) AS listos
             FROM mesa m
             LEFT JOIN cuenta c ON c.mesa_numero = m.numero AND c.estado = 'ABIERTA'
             LEFT JOIN pedido p ON p.cuenta_id = c.id AND p.estado = 'LISTO'
-            GROUP BY m.numero, c.id, c.total, c.abierta_en
-            ORDER BY m.numero""";
+            """;
+    private static final String AGRUPAR = " GROUP BY m.numero, c.id, c.total, c.abierta_en";
 
     private final EntityManager em;
 
@@ -39,8 +39,17 @@ class TableroMesasJpaAdapter implements TableroMesas {
     @Override
     public List<SituacionMesa> todas() {
         @SuppressWarnings("unchecked")
-        List<Object[]> filas = em.createNativeQuery(SQL).getResultList();
+        List<Object[]> filas = em.createNativeQuery(SELECT + AGRUPAR + " ORDER BY m.numero").getResultList();
         return filas.stream().map(TableroMesasJpaAdapter::situacion).toList();
+    }
+
+    /** HU-16: misma consulta para una mesa (por PK). Ve lo ya escrito (flush) en la transaccion en curso. */
+    @Override
+    public SituacionMesa deMesa(NumeroMesa mesa) {
+        Object[] fila = (Object[]) em.createNativeQuery(SELECT + " WHERE m.numero = :mesa" + AGRUPAR)
+                .setParameter("mesa", (short) mesa.valor())
+                .getSingleResult();
+        return situacion(fila);
     }
 
     private static SituacionMesa situacion(Object[] f) {

@@ -3,7 +3,7 @@ package pe.cevicherialourdes.pedidos.infrastructure.adapter.out.ws;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
-import pe.cevicherialourdes.pedidos.domain.model.MesaLiberada;
+import pe.cevicherialourdes.pedidos.domain.model.MesaEstadoCambiado;
 import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorMesas;
 
 /** Solo registra el evento; {@link MesaStompPublisher} lo envia si la transaccion se confirma. */
@@ -17,7 +17,7 @@ class NotificadorMesasAdapter implements NotificadorMesas {
     }
 
     @Override
-    public void mesaLiberada(MesaLiberada evento) {
+    public void estadoCambiado(MesaEstadoCambiado evento) {
         eventos.publishEvent(evento);
     }
 }

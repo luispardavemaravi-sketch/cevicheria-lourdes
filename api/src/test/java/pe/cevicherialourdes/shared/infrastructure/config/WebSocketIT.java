@@ -77,7 +77,20 @@ class WebSocketIT extends IntegracionBase {
     }
 
     private void subscribe(String destino) throws Exception {
-        enviar("SUBSCRIBE", Map.of("id", "sub-0", "destination", destino));
+        subscribe(destino, "sub-0");
+    }
+
+    private void subscribe(String destino, String id) throws Exception {
+        enviar("SUBSCRIBE", Map.of("id", id, "destination", destino));
+    }
+
+    /** Los proximos {@code n} frames, en el orden en que llegaron (dos topicos no garantizan orden entre si). */
+    private List<String> siguientes(int n) throws InterruptedException {
+        List<String> frames = new java.util.ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            frames.add(siguiente());
+        }
+        return frames;
     }
 
     private String siguiente() throws InterruptedException {
@@ -324,9 +337,9 @@ class WebSocketIT extends IntegracionBase {
         sinRespuesta(500);
     }
 
-    /** HU-19: cobrar una mesa la libera y se anuncia en /topic/mesas al mozo, despues del commit. */
+    /** HU-19: cobrar una mesa la libera y se anuncia en /topic/mesas (MESA_ESTADO_CAMBIADO, HU-16) tras el commit. */
     @Test
-    void cobrarMesa_publicaMesaLiberada_hu19() throws Exception {
+    void cobrarMesa_publicaMesaLibre_hu19_hu16() throws Exception {
         liberarMesa(5);
         abrirCajaDeHoy();
         var pedido = llamar(HttpMethod.POST, "/api/v1/pedidos/mesa", tokenDe("MOZO"), Map.of("mesa", 5,
@@ -348,13 +361,13 @@ class WebSocketIT extends IntegracionBase {
         assertThat(pago.getStatusCode()).isEqualTo(HttpStatus.CREATED);
 
         assertThat(siguiente()).startsWith("MESSAGE").contains("destination:/topic/mesas")
-                .contains("\"tipo\":\"MESA_LIBERADA\"").contains("\"mesa\":5")
-                .contains("\"cuentaId\":" + cuentaId);
+                .contains("\"tipo\":\"MESA_ESTADO_CAMBIADO\"").contains("\"mesa\":5")
+                .contains("\"estado\":\"LIBRE\"");
         liberarMesa(5);
     }
 
     @Test
-    void anularMesa_publicaMesaLiberada_hu31() throws Exception {
+    void anularMesa_publicaMesaLibre_hu31_hu16() throws Exception {
         liberarMesa(5);
         var pedido = llamar(HttpMethod.POST, "/api/v1/pedidos/mesa", tokenDe("MOZO"), Map.of("mesa", 5,
                 "items", List.of(Map.of("productoId", productoId("Ceviche de pescado"), "cantidad", 1))), Map.class);
@@ -375,8 +388,8 @@ class WebSocketIT extends IntegracionBase {
         assertThat(anulada.getStatusCode()).isEqualTo(HttpStatus.OK);
 
         assertThat(siguiente()).startsWith("MESSAGE").contains("destination:/topic/mesas")
-                .contains("\"tipo\":\"MESA_LIBERADA\"").contains("\"mesa\":5")
-                .contains("\"cuentaId\":" + cuentaId);
+                .contains("\"tipo\":\"MESA_ESTADO_CAMBIADO\"").contains("\"mesa\":5")
+                .contains("\"estado\":\"LIBRE\"");
         liberarMesa(5);
     }
 
@@ -447,6 +460,109 @@ class WebSocketIT extends IntegracionBase {
                 .contains("\"cuentaId\":" + cuentaId).contains("\"mesa\":5");
         sinRespuesta(1000);
         liberarMesa(5);
+    }
+
+    // ---- HU-16: avisos al mozo en /topic/pedidos-listos y estado de mesa en /topic/mesas ----
+
+    private static boolean hay(List<String> frames, String destino, String... partes) {
+        return frames.stream().anyMatch(f -> f.startsWith("MESSAGE") && f.contains("destination:" + destino)
+                && java.util.Arrays.stream(partes).allMatch(f::contains));
+    }
+
+    /**
+     * Abrir la mesa -> OCUPADA; LISTO -> PEDIDO_LISTO + mesa PEDIDO_LISTO; DESHACER -> PEDIDO_LISTO_DESHECHO + mesa
+     * OCUPADA; LISTO otra vez; ENTREGADO -> PEDIDO_ENTREGADO + mesa OCUPADA. Un 409 no publica nada.
+     */
+    @Test
+    @SuppressWarnings("rawtypes")
+    void cicloListoDeshacerEntregar_avisaAlMozoYCambiaLaMesa_hu16() throws Exception {
+        liberarMesa(5);
+        String mozo = tokenDe("MOZO");
+        String cocina = tokenDe("COCINA");
+        abrir(null);
+        connect(mozo);
+        assertThat(siguiente()).startsWith("CONNECTED");
+        subscribe("/topic/mesas", "sub-mesas");
+        subscribe("/topic/pedidos-listos", "sub-listos");
+        sinRespuesta(500);
+
+        ResponseEntity<Map> r = llamar(HttpMethod.POST, "/api/v1/pedidos/mesa", mozo, Map.of("mesa", 5,
+                "items", List.of(Map.of("productoId", productoId("Ceviche de pescado"), "cantidad", 1))), Map.class);
+        Number pedidoId = (Number) ((Map) r.getBody().get("pedido")).get("id");
+        Number cuentaId = (Number) r.getBody().get("cuentaId");
+        assertThat(siguiente()).startsWith("MESSAGE").contains("destination:/topic/mesas")
+                .contains("\"tipo\":\"MESA_ESTADO_CAMBIADO\"").contains("\"mesa\":5")
+                .contains("\"estado\":\"OCUPADA\"");
+        String url = "/api/v1/pedidos/" + pedidoId + "/estado";
+
+        assertThat(llamar(HttpMethod.PATCH, url, mozo, Map.of("accion", "MARCAR_ENTREGADO"), Map.class)
+                .getStatusCode()).as("aun no esta listo").isEqualTo(HttpStatus.CONFLICT);
+        sinRespuesta(1000);
+
+        llamar(HttpMethod.PATCH, url, cocina, Map.of("accion", "MARCAR_LISTO"), Map.class);
+        List<String> listo = siguientes(2);
+        assertThat(hay(listo, "/topic/pedidos-listos", "\"tipo\":\"PEDIDO_LISTO\"", "\"pedidoId\":" + pedidoId,
+                "\"cuentaId\":" + cuentaId, "\"mesa\":5")).as(listo.toString()).isTrue();
+        assertThat(hay(listo, "/topic/mesas", "\"estado\":\"PEDIDO_LISTO\"")).as(listo.toString()).isTrue();
+
+        llamar(HttpMethod.PATCH, url, cocina, Map.of("accion", "DESHACER_LISTO"), Map.class);
+        List<String> deshecho = siguientes(2);
+        assertThat(hay(deshecho, "/topic/pedidos-listos", "\"tipo\":\"PEDIDO_LISTO_DESHECHO\"",
+                "\"pedidoId\":" + pedidoId)).as(deshecho.toString()).isTrue();
+        assertThat(hay(deshecho, "/topic/mesas", "\"estado\":\"OCUPADA\"")).as(deshecho.toString()).isTrue();
+
+        llamar(HttpMethod.PATCH, url, cocina, Map.of("accion", "MARCAR_LISTO"), Map.class);
+        siguientes(2);
+        assertThat(llamar(HttpMethod.PATCH, url, mozo, Map.of("accion", "MARCAR_ENTREGADO"), Map.class)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+        List<String> entregado = siguientes(2);
+        assertThat(hay(entregado, "/topic/pedidos-listos", "\"tipo\":\"PEDIDO_ENTREGADO\"",
+                "\"pedidoId\":" + pedidoId)).as(entregado.toString()).isTrue();
+        assertThat(hay(entregado, "/topic/mesas", "\"estado\":\"OCUPADA\"")).as(entregado.toString()).isTrue();
+        sinRespuesta(1000);
+        liberarMesa(5);
+    }
+
+    /** Con otro pedido de la misma mesa ya listo, marcar el segundo avisa al mozo pero la mesa no cambia de estado. */
+    @Test
+    @SuppressWarnings("rawtypes")
+    void segundoPedidoListo_mesaSinCambio_noSePublicaEnMesas_hu16() throws Exception {
+        liberarMesa(5);
+        String mozo = tokenDe("MOZO");
+        String cocina = tokenDe("COCINA");
+        Map<String, Object> ceviche = Map.of("productoId", productoId("Ceviche de pescado"), "cantidad", 1);
+        ResponseEntity<Map> r = llamar(HttpMethod.POST, "/api/v1/pedidos/mesa", mozo,
+                Map.of("mesa", 5, "items", List.of(ceviche)), Map.class);
+        Number cuentaId = (Number) r.getBody().get("cuentaId");
+        Number primero = (Number) ((Map) r.getBody().get("pedido")).get("id");
+        Number segundo = (Number) ((Map) llamar(HttpMethod.POST, "/api/v1/cuentas/" + cuentaId + "/pedidos", mozo,
+                Map.of("items", List.of(ceviche)), Map.class).getBody().get("pedido")).get("id");
+        llamar(HttpMethod.PATCH, "/api/v1/pedidos/" + primero + "/estado", cocina, Map.of("accion", "MARCAR_LISTO"),
+                Map.class);
+        abrir(null);
+        connect(mozo);
+        assertThat(siguiente()).startsWith("CONNECTED");
+        subscribe("/topic/mesas", "sub-mesas");
+        subscribe("/topic/pedidos-listos", "sub-listos");
+        sinRespuesta(500);
+
+        llamar(HttpMethod.PATCH, "/api/v1/pedidos/" + segundo + "/estado", cocina, Map.of("accion", "MARCAR_LISTO"),
+                Map.class);
+
+        assertThat(siguiente()).startsWith("MESSAGE").contains("destination:/topic/pedidos-listos")
+                .contains("\"pedidoId\":" + segundo);
+        sinRespuesta(1000);
+        liberarMesa(5);
+    }
+
+    /** Los avisos al mozo no le llegan a cocina: /topic/pedidos-listos es solo MOZO y ADMIN. */
+    @Test
+    void cocinaNoPuedeSuscribirseAPedidosListos_error() throws Exception {
+        abrir(null);
+        connect(tokenDe("COCINA"));
+        assertThat(siguiente()).startsWith("CONNECTED");
+        subscribe("/topic/pedidos-listos");
+        assertThat(siguiente()).startsWith("ERROR");
     }
 
     /** HU-06: agotar un plato avisa a cocina tras el commit; marcarlo igual otra vez no publica nada. */

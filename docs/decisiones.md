@@ -228,3 +228,13 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
   - `AnulacionItemIT.carrera_listoConfirmaPrimero_laAnulacionPierde`: la anulación falla al confirmar y no deja ni la línea anulada ni el total descontado.
   - `AnulacionItemIT.carrera_anulacionConfirmaPrimero_listoPierde`: el `UPDATE … WHERE version = ?` de MARCAR_LISTO ya no encuentra la fila.
   - Las dos carreras se fuerzan de forma determinista con un `TransactionTemplate` abierto mientras la otra operación entra por HTTP, sin hilos ni `sleep`.
+- [HU-16] `MARCAR_ENTREGADO` es una acción más del `PATCH /pedidos/{id}/estado` de HU-15 (solo desde LISTO; si no, 409 `PEDIDO_NO_LISTO`). El rol depende de la acción y se declara en `@PreAuthorize` con SpEL sobre `#request.accion()`: MARCAR_ENTREGADO es MOZO, LISTO y DESHACER son COCINA, y ADMIN puede todas por la jerarquía (RN-16). El controller sigue sin lógica.
+- [HU-16] `/topic/pedidos-listos`: `PEDIDO_LISTO`, `PEDIDO_LISTO_DESHECHO` y `PEDIDO_ENTREGADO`, con `{tipo, pedidoId, cuentaId, mesa | cliente, en}`, todos después del commit (regla 10).
+  - Cierra el requisito anotado en HU-15: si cocina deshace el LISTO dentro de los 10 s, el mozo recibe `PEDIDO_LISTO_DESHECHO` y no lleva un pedido que no está listo. Si MARCAR_LISTO pierde una carrera (409), no se publica nada.
+  - `PEDIDO_ENTREGADO` se agregó para que, con 3 mozos el fin de semana, las otras pantallas quiten el aviso que ya atendió un compañero.
+  - Un para llevar también avisa (con `cliente` en vez de `mesa`): el mozo llama al cliente por su nombre.
+  - Anular el último ítem de un pedido LISTO (HU-12) no publica en este tópico; el cambio de la mesa sí sale por `/topic/mesas`. El aviso viejo se corrige al refrescar con `GET /mesas`.
+- [HU-16] `/topic/mesas` tiene un único evento: `MESA_ESTADO_CAMBIADO {mesa, estado}`. Reemplaza a `MESA_LIBERADA` (HU-19/HU-31), que se eliminó (decisión del negocio en la revisión de #39). El estado es el de HU-11 y se publica **solo si cambia**:
+  - Cambios seguros, sin consulta: abrir la cuenta → OCUPADA (estaba LIBRE por RN-13); pagar o anular la cuenta → LIBRE.
+  - Cambios que dependen de otros pedidos de la cuenta (listo, deshacer, entregar, anular el último ítem de un pedido LISTO): `SeguimientoMesa` lee la situación de la mesa antes y después con `TableroMesas.deMesa` (misma consulta de HU-11, por PK, dentro de la transacción y con lo ya escrito). Si dos pedidos de la mesa están listos y se entrega uno, la mesa sigue en PEDIDO_LISTO y no se publica nada.
+  - Si dos transacciones de la misma mesa confirman casi a la vez, el orden de los mensajes puede no ser el del commit. El cliente trata cada evento como "estado actual" y `GET /mesas` sigue siendo la fuente de verdad al reconectar.

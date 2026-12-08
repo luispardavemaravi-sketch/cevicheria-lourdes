@@ -14,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 import pe.cevicherialourdes.pedidos.domain.model.ComandaRegistrada;
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.DetallePedido;
+import pe.cevicherialourdes.pedidos.domain.model.EstadoMesa;
+import pe.cevicherialourdes.pedidos.domain.model.MesaEstadoCambiado;
 import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
 import pe.cevicherialourdes.pedidos.domain.model.ProductoVendible;
@@ -21,6 +23,7 @@ import pe.cevicherialourdes.pedidos.domain.port.in.RegistrarPedidoUseCase;
 import pe.cevicherialourdes.pedidos.domain.port.out.CatalogoProductos;
 import pe.cevicherialourdes.pedidos.domain.port.out.CuentaRepositorio;
 import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorCocina;
+import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorMesas;
 import pe.cevicherialourdes.pedidos.domain.port.out.PedidoRepositorio;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
 import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
@@ -35,14 +38,16 @@ public class RegistrarPedidoService implements RegistrarPedidoUseCase {
     private final PedidoRepositorio pedidos;
     private final CatalogoProductos catalogo;
     private final NotificadorCocina cocina;
+    private final NotificadorMesas mesas;
     private final Clock clock;
 
     public RegistrarPedidoService(CuentaRepositorio cuentas, PedidoRepositorio pedidos, CatalogoProductos catalogo,
-                                  NotificadorCocina cocina, Clock clock) {
+                                  NotificadorCocina cocina, NotificadorMesas mesas, Clock clock) {
         this.cuentas = cuentas;
         this.pedidos = pedidos;
         this.catalogo = catalogo;
         this.cocina = cocina;
+        this.mesas = mesas;
         this.clock = clock;
     }
 
@@ -59,7 +64,11 @@ public class RegistrarPedidoService implements RegistrarPedidoUseCase {
         }
         List<DetallePedido> detalles = detalles(lineas);
         Instant ahora = clock.instant();
-        return registrar(Cuenta.abrirEnMesa(mesa, ahora), creadoPor, detalles, ahora);
+        PedidoRegistrado registrado = registrar(Cuenta.abrirEnMesa(mesa, ahora), creadoPor, detalles, ahora);
+        // HU-16: estaba LIBRE (se verifico arriba y lo garantiza el indice unico); un pedido recien creado no esta
+        // LISTO, asi que la mesa pasa a OCUPADA. Se publica despues del commit.
+        mesas.estadoCambiado(new MesaEstadoCambiado(mesa.valor(), EstadoMesa.OCUPADA));
+        return registrado;
     }
 
     /**

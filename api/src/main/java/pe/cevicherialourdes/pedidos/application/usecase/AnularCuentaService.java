@@ -9,7 +9,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
-import pe.cevicherialourdes.pedidos.domain.model.MesaLiberada;
+import pe.cevicherialourdes.pedidos.domain.model.EstadoMesa;
+import pe.cevicherialourdes.pedidos.domain.model.MesaEstadoCambiado;
 import pe.cevicherialourdes.pedidos.domain.model.PedidoAnulado;
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
 import pe.cevicherialourdes.pedidos.domain.model.TipoCuenta;
@@ -66,7 +67,7 @@ public class AnularCuentaService implements AnularCuentaUseCase {
             }
         }
         if (anulada.getTipo() == TipoCuenta.MESA) {
-            mesas.mesaLiberada(new MesaLiberada(anulada.getMesa().valor(), anulada.getId(), ahora));
+            mesas.estadoCambiado(new MesaEstadoCambiado(anulada.getMesa().valor(), EstadoMesa.LIBRE));
         }
         log.info("Cuenta {} ({}) anulada por el usuario {}; {} pedido(s) retirados de la cola", cuentaId,
                 anulada.getTipo(), anuladaPor, retirados);

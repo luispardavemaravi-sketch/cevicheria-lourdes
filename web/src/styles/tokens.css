@@ -107,6 +107,18 @@
   --color-info-800: #3730a3;
   --color-info-950: #1e1b4b;
 
+  /* Esmeralda: confirmar y cobrar. Combina con el oceano; 700 con texto blanco = 5,5:1. */
+  --color-esmeralda-300: #6ee7b7;
+  --color-esmeralda-400: #34d399;
+  --color-esmeralda-700: #047857;
+  --color-esmeralda-800: #065f46;
+
+  /* Marino: superficies del tema cocina (oscuro), azul profundo en vez de gris. */
+  --color-marino-950: #0b1220;
+  --color-marino-900: #111b2e;
+  --color-marino-800: #17233a;
+  --color-marino-700: #22304a;
+
   /* Espuma: fondo de pagina con un tinte marino (nada de blanco sobre blanco). */
   --color-espuma: #eef5f7;
   --color-espuma-honda: #dfecf0;
@@ -131,6 +143,25 @@
   --color-sobre-aviso-preparando: var(--color-neutral-900);
   --color-aviso-listo: var(--color-exito-700);
   --color-sobre-aviso-listo: var(--color-white);
+
+  /* Botones por rol (el tema cocina los cambia por versiones luminosas con texto oscuro). */
+  --color-accion: var(--color-primary-700);
+  --color-accion-hover: var(--color-primary-800);
+  --color-sobre-accion: var(--color-white);
+  --color-confirmar: var(--color-esmeralda-700);
+  --color-confirmar-hover: var(--color-esmeralda-800);
+  --color-sobre-confirmar: var(--color-white);
+  --color-anular: var(--color-peligro-600);
+  --color-anular-hover: var(--color-peligro-700);
+  --color-sobre-anular: var(--color-white);
+  /* Deshabilitado: gris apagado, que no parezca un boton activo. */
+  --color-apagado: var(--color-neutral-200);
+  --color-sobre-apagado: var(--color-neutral-500);
+
+  /* Degradado de la cabecera de marca. */
+  --color-cabecera-desde: var(--color-primary-950);
+  --color-cabecera-medio: var(--color-primary-900);
+  --color-cabecera-hasta: var(--color-primary-700);
 
   /*
    * Tintes de estado: fondo suave + borde y texto fuertes (badges, tarjetas de mesa).
@@ -171,11 +202,33 @@
   --color-esqueleto: var(--color-neutral-200);
   --color-brillo: rgb(255 255 255 / 0.7);
   --color-brillo-cocina: rgb(255 255 255 / 0.08);
+  /* Vidrio (tarjetas sobre el degradado oceano del login). */
+  --color-vidrio: rgb(255 255 255 / 0.1);
+  --color-vidrio-borde: rgb(255 255 255 / 0.22);
+  /* Tema cocina: bordes sutiles y tintes translucidos (el color vivo sobre el marino, sin fondos cafes). */
+  --color-linea-cocina: rgb(255 255 255 / 0.08);
+  --color-linea-fuerte-cocina: rgb(255 255 255 / 0.16);
+  --color-velo-exito-cocina: rgb(52 211 153 / 0.14);
+  --color-velo-atencion-cocina: rgb(251 191 36 / 0.15);
+  --color-velo-info-cocina: rgb(129 140 248 / 0.18);
+  --color-velo-peligro-cocina: rgb(248 113 113 / 0.15);
+  --color-velo-coral-cocina: rgb(251 146 60 / 0.16);
+  --color-velo-neutro-cocina: rgb(255 255 255 / 0.06);
+  --color-trazo-neutro-cocina: rgb(255 255 255 / 0.22);
 
   /* Profundidad: sombras teñidas de mar profundo, no gris neutro. */
   --shadow-tarjeta: 0 1px 2px rgb(8 51 68 / 0.06), 0 4px 14px rgb(8 51 68 / 0.07);
   --shadow-elevada: 0 2px 4px rgb(8 51 68 / 0.08), 0 14px 32px rgb(8 51 68 / 0.14);
   --shadow-toast: 0 10px 30px rgb(2 6 23 / 0.35);
+  /* Brillo de estados importantes y del boton principal. En claro no hay; en cocina, un glow. */
+  --shadow-brillo-info: 0 0 #0000;
+  --shadow-brillo-coral: 0 0 #0000;
+  --shadow-brillo-accion: var(--shadow-elevada);
+  --shadow-brillo-info-cocina:
+    0 0 0 1px rgb(129 140 248 / 0.35), 0 8px 28px rgb(129 140 248 / 0.28);
+  --shadow-brillo-coral-cocina: 0 0 0 1px rgb(251 146 60 / 0.35), 0 8px 28px rgb(251 146 60 / 0.28);
+  --shadow-brillo-accion-cocina:
+    0 0 0 3px rgb(34 211 238 / 0.25), 0 8px 24px rgb(34 211 238 / 0.35);
   --shadow-tarjeta-cocina: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 14px rgb(0 0 0 / 0.3);
   --shadow-elevada-cocina: 0 2px 4px rgb(0 0 0 / 0.45), 0 14px 32px rgb(0 0 0 / 0.4);
 
@@ -204,6 +257,13 @@
   --animate-subir: subir var(--duration-slow) var(--ease-estandar) backwards;
   --animate-sacudir: sacudir 360ms var(--ease-estandar) 1;
   --animate-llenar: llenar var(--duration-base) var(--ease-estandar) 1;
+  /* Olas del panel de login: deriva lenta y continua (ambiente, pedido en la revision de F-03). */
+  --animate-deriva-lenta: deriva 32s linear infinite;
+  --animate-deriva-media: deriva 22s linear infinite;
+  /* Splash (1,8 s en total): el pez aparece, una ola lo cruza, el velo se va. */
+  --animate-splash-pez: splash-pez 500ms var(--ease-estandar) both;
+  --animate-splash-ola: splash-ola 800ms var(--ease-estandar) 550ms both;
+  --animate-splash-salida: splash-salida 450ms var(--ease-estandar) 1350ms both;
 }
 
 :root {

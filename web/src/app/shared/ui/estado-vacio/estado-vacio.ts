@@ -53,7 +53,7 @@ export type IlustracionVacia = 'plato' | 'campana';
           <ellipse cx="72" cy="100" rx="56" ry="7" class="fill-esqueleto" />
           <path
             d="M18 56h108c0 22-20 38-54 38S18 78 18 56Z"
-            class="fill-superficie stroke-primary-700"
+            class="fill-superficie stroke-enlace"
             stroke-width="3"
             stroke-linejoin="round"
           />

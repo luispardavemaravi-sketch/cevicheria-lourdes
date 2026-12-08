@@ -239,7 +239,8 @@ web/src/
 | Token | Valor | Uso / texto encima |
 | --- | --- | --- |
 | `primary-50…950` | escala de #0E7490 (700 = #0E7490) | acciones principales; texto blanco |
-| `accent-*` | escala de #84CC16 | confirmación, éxito; texto `neutral-900` |
+| `accent-*` | escala de #84CC16 | detalles de marca e íconos de éxito; texto `neutral-900` |
+| `accion` / `confirmar` / `anular` / `apagado` | teal #0E7490 / esmeralda #047857 / rojo #DC2626 / gris; en cocina turquesa #22D3EE / esmeralda #34D399 / rojo #F87171 con texto oscuro | botones por rol (primario, cobrar, anular, deshabilitado); `sobre-*` da el texto AA |
 | `coral-*` | escala de #F97316 | solo prioridad URGENTE de un aviso de insumo; texto `neutral-900` |
 | `neutral-*` | slate | superficies y texto |
 | `peligro-*` | rojo (#DC2626) | errores, anular, espera crítica, aviso PENDIENTE; texto blanco |
@@ -252,7 +253,7 @@ web/src/
 | `press` | `scale(.97)` | todo elemento tocable |
 | Tipografía | Inter local (interfaz); Bricolage Grotesque local (`font-display`: marca, títulos, n.º de mesa); `tabular-nums` en dinero y tiempos | cocina: base 24 px, n.º de mesa ≥ 56 px |
 
-Tema oscuro (`.tema-cocina`, en `<html>` vía `TemaService`) redefine superficies y tintes con los mismos nombres de token. Iconos: `@lucide/angular` (local, tree-shaking por icono).
+Tema oscuro (`.tema-cocina`, en `<html>` vía `TemaService`) redefine superficies (marino #0B1220 → #111B2E, bordes blancos al 8 %), tintes translúcidos (~15 %) con borde vivo, botones luminosos y un brillo (`shadow-brillo-*`) en pedido listo, urgente y el botón principal, con los mismos nombres de token. Iconos: `@lucide/angular` (local, tree-shaking por icono).
 
 ### Avisos de insumo (cuadrícula)
 

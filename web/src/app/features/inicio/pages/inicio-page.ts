@@ -13,7 +13,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
         class="cascada w-full max-w-sm rounded-2xl bg-superficie p-8 text-center shadow-sm ring-1 ring-borde"
       >
         <div
-          class="mx-auto mb-6 grid size-16 place-items-center rounded-2xl bg-primary-700 text-white"
+          class="mx-auto mb-6 grid size-16 place-items-center rounded-2xl bg-accion text-sobre-accion"
           aria-hidden="true"
         >
           <svg viewBox="0 0 32 32" class="size-10" fill="currentColor">

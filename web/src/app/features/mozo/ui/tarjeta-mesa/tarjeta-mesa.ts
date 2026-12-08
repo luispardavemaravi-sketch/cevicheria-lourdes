@@ -24,19 +24,20 @@ const ESTILOS: Record<EstadoMesa, EstiloMesa> = {
   LIBRE: {
     etiqueta: 'Libre',
     icono: LucideCircleCheck,
-    tarjeta: 'bg-superficie ring-1 ring-borde-fuerte',
+    tarjeta: 'bg-tinte-exito ring-1 ring-trazo-exito/60 hover:ring-2 hover:ring-trazo-exito',
     insignia: 'text-tinta-exito',
   },
   OCUPADA: {
     etiqueta: 'Ocupada',
     icono: LucideUtensils,
-    tarjeta: 'bg-tinte-atencion ring-1 ring-trazo-atencion',
+    tarjeta:
+      'bg-tinte-atencion ring-1 ring-trazo-atencion/70 hover:ring-2 hover:ring-trazo-atencion',
     insignia: 'text-tinta-atencion',
   },
   PEDIDO_LISTO: {
     etiqueta: 'Pedido listo',
     icono: LucideBellRing,
-    tarjeta: 'bg-tinte-info ring-2 ring-trazo-info',
+    tarjeta: 'brillo-info bg-tinte-info ring-2 ring-trazo-info',
     insignia: 'text-tinta-info',
   },
 };
@@ -72,11 +73,15 @@ const ESTILOS: Record<EstadoMesa, EstiloMesa> = {
       <span class="text-sm font-bold" [class]="estilo().insignia">{{
         estilo().etiqueta
       }}</span>&ngsp;
-      <span class="mt-auto flex flex-wrap items-end justify-between gap-x-2 text-sm text-texto-suave cifras">
+      <span
+        class="mt-auto flex flex-wrap items-end justify-between gap-x-2 text-sm text-texto-suave cifras"
+      >
         @if (estado() === 'LIBRE') {
           <span>Toca para abrir</span>
         } @else {
-          <span class="text-base font-semibold whitespace-nowrap text-texto">{{ totalFormateado() }}</span>
+          <span class="text-base font-semibold whitespace-nowrap text-texto">{{
+            totalFormateado()
+          }}</span>
           @if (minutos() !== null) {
             <span class="inline-flex items-center gap-1 whitespace-nowrap"
               ><svg [lucideIcon]="reloj" class="size-3.5"></svg>{{ minutos() }} min</span

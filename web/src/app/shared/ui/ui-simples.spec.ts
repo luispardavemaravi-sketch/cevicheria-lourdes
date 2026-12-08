@@ -43,7 +43,7 @@ describe('componentes simples de shared/ui', () => {
       expect(fixture.componentInstance.sinCebolla()).toBe(true);
       expect(chip.getAttribute('aria-pressed')).toBe('true');
       expect(chip.querySelector('svg')).not.toBeNull();
-      expect(chip.className).toContain('bg-primary-700');
+      expect(chip.className).toContain('bg-accion');
     });
   });
 

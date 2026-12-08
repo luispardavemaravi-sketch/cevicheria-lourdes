@@ -30,7 +30,7 @@ const DIGITOS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
       @if (etiquetaAccion(); as etiqueta) {
         <button
           type="button"
-          class="press min-h-toque-grande rounded-2xl bg-primary-700 text-lg font-semibold text-white shadow-tarjeta hover:bg-primary-800 disabled:opacity-50"
+          class="press min-h-toque-grande rounded-2xl bg-accion text-lg font-semibold text-sobre-accion shadow-tarjeta hover:bg-accion-hover hover:shadow-brillo-accion disabled:bg-apagado disabled:text-sobre-apagado disabled:shadow-none"
           [disabled]="deshabilitado() || accionDeshabilitada()"
           (click)="accion.emit()"
         >
@@ -66,7 +66,7 @@ export class TecladoNumerico {
 
   protected readonly digitos = DIGITOS;
   protected readonly claseTecla =
-    'press cifras min-h-toque-grande rounded-2xl bg-superficie font-display text-3xl font-semibold text-texto shadow-tarjeta ring-1 ring-borde hover:bg-superficie-alta disabled:opacity-50';
+    'press cifras min-h-toque-grande rounded-2xl bg-superficie font-display text-3xl font-semibold text-texto shadow-tarjeta ring-1 ring-borde hover:bg-superficie-alta hover:ring-enlace disabled:text-sobre-apagado disabled:shadow-none';
 
   protected pulsar(digito: string): void {
     vibrar();

@@ -24,7 +24,7 @@ export class Tarjeta {
     [
       'block rounded-2xl bg-superficie p-4 text-left text-texto ring-1 ring-borde',
       this.indice() === null ? '' : 'cascada',
-      this.interactiva() ? 'press elevable' : 'shadow-tarjeta',
+      this.interactiva() ? 'press elevable hover:ring-enlace' : 'shadow-tarjeta',
     ].join(' '),
   );
 }

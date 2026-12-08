@@ -33,10 +33,10 @@ export class Chip {
   protected readonly clases = computed(() =>
     [
       'press inline-flex min-h-toque select-none items-center gap-1.5 rounded-full px-4 text-base font-medium',
-      'disabled:cursor-not-allowed disabled:opacity-50',
+      'disabled:cursor-not-allowed disabled:bg-apagado disabled:text-sobre-apagado disabled:ring-0',
       this.seleccionado()
-        ? 'bg-primary-700 text-white ring-1 ring-primary-700'
-        : 'bg-superficie text-texto ring-1 ring-borde-fuerte hover:bg-superficie-alta',
+        ? 'bg-accion text-sobre-accion ring-1 ring-accion'
+        : 'bg-superficie text-texto ring-1 ring-borde-fuerte hover:bg-superficie-alta hover:ring-enlace',
     ].join(' '),
   );
 

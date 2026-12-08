@@ -41,7 +41,10 @@ const TONOS: Record<TonoEstado, EstiloTono> = {
     clases: 'bg-tinte-atencion text-tinta-atencion ring-trazo-atencion',
     icono: LucideUtensils,
   },
-  listo: { clases: 'bg-tinte-info text-tinta-info ring-trazo-info', icono: LucideBellRing },
+  listo: {
+    clases: 'bg-tinte-info text-tinta-info ring-trazo-info shadow-brillo-info',
+    icono: LucideBellRing,
+  },
   pendiente: {
     clases: 'bg-tinte-peligro text-tinta-peligro ring-trazo-peligro',
     icono: LucideClock,
@@ -51,7 +54,10 @@ const TONOS: Record<TonoEstado, EstiloTono> = {
     icono: LucideChefHat,
   },
   hecho: { clases: 'bg-tinte-exito text-tinta-exito ring-trazo-exito', icono: LucideCircleCheck },
-  urgente: { clases: 'bg-tinte-coral text-tinta-coral ring-trazo-coral', icono: LucideFlame },
+  urgente: {
+    clases: 'bg-tinte-coral text-tinta-coral ring-trazo-coral shadow-brillo-coral',
+    icono: LucideFlame,
+  },
   peligro: {
     clases: 'bg-tinte-peligro text-tinta-peligro ring-trazo-peligro',
     icono: LucideCircleAlert,

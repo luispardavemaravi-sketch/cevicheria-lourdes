@@ -65,6 +65,8 @@ Catálogo vivo en **`http://localhost:4200/ui`** (solo con `npm start`; no exist
 | `app-estado-vacio` | Ilustración SVG propia (`plato` / `campana`), título, descripción y una acción. |
 | `app-tarjeta-mesa` (`features/mozo/ui`) | Mesa con número grande, estado (tinte + icono + texto), total en soles y minutos; emite `seleccionar`. |
 | `ToastService` + `app-toasts` | `exito/error/info/aviso(mensaje, { duracionMs, accion })`; máx. 3; errores como `role="alert"`. |
+| `app-splash` + `SplashService` | Splash de la primera carga de la sesión (1,8 s, saltable, nunca con reduced motion). |
+| `app-login-vista` (`features/login/ui`) | Login dividido (formulario + panel océano con olas y tarjetas de vidrio); apilado en celular. Emite `entrar({ username, pin })`. Maqueta en `/ui/login`. |
 | `vibrar()` (`shared/util/haptica`) | Vibración corta si el navegador la ofrece (iOS no). |
 | `formatearSoles()` (`shared/util/formato-dinero`) | Solo formatea el monto que da el backend (`es-PE`, PEN). |
 

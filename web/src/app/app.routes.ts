@@ -10,6 +10,12 @@ const rutasDesarrollo: Routes = isDevMode()
         loadComponent: () =>
           import('./features/catalogo-ui/pages/catalogo-ui-page').then((m) => m.CatalogoUiPage),
       },
+      {
+        path: 'ui/login',
+        title: 'Maqueta del login',
+        loadComponent: () =>
+          import('./features/catalogo-ui/pages/login-maqueta-page').then((m) => m.LoginMaquetaPage),
+      },
     ]
   : [];
 

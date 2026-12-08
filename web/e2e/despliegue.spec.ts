@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './base';
 
 /**
  * F-02: el build servido por Nginx con la API detras (docker compose --profile full).

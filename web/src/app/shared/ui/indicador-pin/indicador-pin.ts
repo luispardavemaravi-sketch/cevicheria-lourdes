@@ -35,18 +35,14 @@ import { VIBRACION, vibrar } from '../../util/haptica';
         <span
           class="grid size-5 place-items-center rounded-full ring-2"
           [class]="
-            error()
-              ? 'ring-trazo-peligro'
-              : i < cantidad()
-                ? 'ring-primary-700'
-                : 'ring-borde-fuerte'
+            error() ? 'ring-trazo-peligro' : i < cantidad() ? 'ring-accion' : 'ring-borde-fuerte'
           "
           aria-hidden="true"
         >
           @if (i < cantidad()) {
             <span
               class="size-5 animate-llenar rounded-full"
-              [class]="error() ? 'bg-trazo-peligro' : 'bg-primary-700'"
+              [class]="error() ? 'bg-trazo-peligro' : 'bg-accion'"
               data-lleno
             ></span>
           }

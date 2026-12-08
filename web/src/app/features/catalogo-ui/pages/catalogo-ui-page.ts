@@ -1,5 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { LucideMoon, LucideSend, LucideSun, LucideTrash2, LucideWallet } from '@lucide/angular';
+import { RouterLink } from '@angular/router';
+import {
+  LucideLogIn,
+  LucideMoon,
+  LucideSend,
+  LucideSun,
+  LucideTrash2,
+  LucideWallet,
+} from '@lucide/angular';
 import { TemaService } from '../../../core/tema/tema.service';
 import { BadgeEstado } from '../../../shared/ui/badge-estado/badge-estado';
 import { Boton } from '../../../shared/ui/boton/boton';
@@ -43,13 +51,13 @@ const MESAS_DEMO: readonly MesaDemo[] = [
 const PIN_DEMO = '1234';
 
 const COLORES = [
-  { nombre: 'Acción principal', clase: 'bg-primary-700' },
+  { nombre: 'Acción principal', clase: 'bg-accion' },
   { nombre: 'Pedido listo', clase: 'bg-info-600' },
-  { nombre: 'Confirmar', clase: 'bg-accent-500' },
-  { nombre: 'Libre', clase: 'bg-exito-700' },
-  { nombre: 'Ocupada', clase: 'bg-atencion-500' },
+  { nombre: 'Confirmar', clase: 'bg-confirmar' },
+  { nombre: 'Libre', clase: 'bg-trazo-exito' },
+  { nombre: 'Ocupada', clase: 'bg-trazo-atencion' },
   { nombre: 'Urgente', clase: 'bg-coral-500' },
-  { nombre: 'Peligro', clase: 'bg-peligro-600' },
+  { nombre: 'Peligro', clase: 'bg-anular' },
   { nombre: 'Fondo', clase: 'bg-fondo' },
 ] as const;
 
@@ -75,11 +83,20 @@ const COLORES = [
     LucideSend,
     LucideWallet,
     LucideTrash2,
+    LucideLogIn,
+    RouterLink,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex min-h-dvh flex-col' },
   template: `
     <app-cabecera subtitulo="Sistema de diseño">
+      <a
+        routerLink="/ui/login"
+        class="press inline-flex min-h-toque items-center gap-2 rounded-xl px-3 font-semibold text-white ring-1 ring-primary-300/50 hover:bg-primary-950/70"
+      >
+        <svg lucideLogIn class="size-5"></svg><span class="hidden sm:inline">Login</span
+        ><span class="sr-only sm:hidden">Ver el login</span>
+      </a>
       <button
         type="button"
         class="press inline-flex min-h-toque items-center gap-2 rounded-xl bg-primary-950/40 px-3 font-semibold text-white ring-1 ring-primary-300/50 hover:bg-primary-950/70"

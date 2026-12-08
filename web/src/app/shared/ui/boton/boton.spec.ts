@@ -37,7 +37,7 @@ describe('Boton', () => {
 
   it('muestra el texto y aplica la variante primaria con el efecto press', () => {
     expect(boton.textContent).toContain('Enviar pedido');
-    expect(boton.className).toContain('bg-primary-700');
+    expect(boton.className).toContain('bg-accion');
     expect(boton.className).toContain('press');
     expect(boton.className).toContain('min-h-toque');
   });
@@ -46,8 +46,8 @@ describe('Boton', () => {
     fixture.componentInstance.variante.set('peligro');
     await fixture.whenStable();
 
-    expect(boton.className).toContain('bg-peligro-600');
-    expect(boton.className).not.toContain('bg-primary-700');
+    expect(boton.className).toContain('bg-anular');
+    expect(boton.className).not.toContain('bg-accion');
   });
 
   it('mientras carga se deshabilita, anuncia aria-busy y no recibe clics', async () => {

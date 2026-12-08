@@ -13,12 +13,14 @@ export type VarianteBoton = 'primario' | 'secundario' | 'exito' | 'peligro' | 'f
 export type TamanoBoton = 'normal' | 'grande';
 
 const VARIANTES: Record<VarianteBoton, string> = {
-  primario: 'bg-primary-700 text-white shadow-tarjeta hover:bg-primary-800',
+  primario:
+    'bg-accion text-sobre-accion shadow-tarjeta hover:bg-accion-hover hover:shadow-brillo-accion focus-visible:shadow-brillo-accion',
   secundario:
-    'bg-superficie text-texto shadow-tarjeta ring-1 ring-borde-fuerte hover:bg-superficie-alta',
-  exito: 'bg-accent-500 text-neutral-900 shadow-tarjeta hover:bg-accent-400',
-  peligro: 'bg-peligro-600 text-white shadow-tarjeta hover:bg-peligro-700',
-  fantasma: 'bg-transparent text-enlace hover:bg-superficie-alta',
+    'bg-superficie text-texto shadow-tarjeta ring-1 ring-borde-fuerte hover:bg-superficie-alta hover:ring-enlace',
+  exito: 'bg-confirmar text-sobre-confirmar shadow-tarjeta hover:bg-confirmar-hover',
+  peligro: 'bg-anular text-sobre-anular shadow-tarjeta hover:bg-anular-hover',
+  fantasma:
+    'bg-transparent text-enlace ring-1 ring-enlace/40 hover:bg-superficie-alta hover:ring-enlace',
 };
 
 const TAMANOS: Record<TamanoBoton, string> = {
@@ -88,7 +90,7 @@ export class Boton {
   protected readonly clases = computed(() =>
     [
       'press relative isolate inline-flex select-none items-center justify-center gap-2 overflow-hidden',
-      'rounded-xl font-semibold disabled:cursor-not-allowed disabled:opacity-50',
+      'rounded-xl font-semibold disabled:cursor-not-allowed disabled:bg-apagado disabled:text-sobre-apagado disabled:shadow-none disabled:ring-0',
       VARIANTES[this.variante()],
       TAMANOS[this.tamano()],
       this.bloque() ? 'w-full' : '',

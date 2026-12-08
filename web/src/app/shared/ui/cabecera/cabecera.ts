@@ -15,7 +15,7 @@ import { Marca } from '../marca/marca';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class:
-      'relative isolate block overflow-hidden bg-linear-to-br from-primary-950 via-primary-900 to-primary-700 text-white',
+      'relative isolate block overflow-hidden border-b border-borde bg-linear-to-br from-cabecera-desde via-cabecera-medio to-cabecera-hasta text-white',
   },
   template: `
     <svg class="absolute inset-0 -z-10 size-full" aria-hidden="true">

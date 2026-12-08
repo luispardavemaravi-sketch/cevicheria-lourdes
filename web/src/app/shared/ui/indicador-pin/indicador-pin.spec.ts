@@ -98,7 +98,7 @@ describe('IndicadorPin', () => {
     pulsar('2');
 
     expect(indicador().getAttribute('aria-label')).toBe('PIN: 1 de 4 dígitos');
-    expect(indicador().querySelector('span')!.className).toContain('ring-primary-700');
+    expect(indicador().querySelector('span')!.className).toContain('ring-accion');
   });
 
   it('no sacude ni vibra al montar con errores previos', () => {

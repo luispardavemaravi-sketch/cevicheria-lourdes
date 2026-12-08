@@ -269,3 +269,11 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
   - El límite de 250 kB gzip se mide con `scripts/verificar-bundle.mjs`, porque los budgets de Angular cuentan bytes sin comprimir.
   - En Angular 22 OnPush ya es la estrategia por defecto. Igual se declara explícita (regla 1) y la exige el lint (`prefer-on-push-component-change-detection`).
   - Vulnerabilidades: `npm audit --omit=dev` da 0. Quedan 7 moderadas en `minimatch`, dentro de las herramientas de lint (ReDoS al procesar patrones propios), que no llegan al build.
+- [F-02] Nginx + docker compose para la red local.
+  - Imagen `nginxinc/nginx-unprivileged` (usuario sin privilegios, escucha en 8080); compose publica `0.0.0.0:${WEB_PORT:-80}`. La API y la base siguen solo en `127.0.0.1`. Nginx enruta solo `/api/` y `/ws`, así que `actuator` no queda expuesto a la red.
+  - `/config.json` lo genera un script del contenedor desde variables de entorno y lo valida (enteros positivos, ámbar < rojo): si no es válido, el contenedor no arranca. El front lo carga con `provideAppInitializer`; si falla, sigue con 10/20 min y 30 s (unos umbrales distintos no justifican dejar sin sistema a los mozos).
+  - 502/504 del proxy (API caída o reiniciando) → `503 SERVICIO_NO_DISPONIBLE` + `Retry-After: 5` en formato ProblemDetail, el mismo `code` que la API usa cuando cae la base. Así el front tiene una sola regla: 503 → reintentar sin cerrar sesión.
+  - CSP: `script-src 'self'` sin excepciones. Se desactiva `inlineCritical` del build de Angular, porque Beasties inyecta un script inline que el CSP bloquea; en red local el CSS crítico no aporta. `style-src` admite `'unsafe-inline'` porque Angular inserta los estilos de los componentes en etiquetas `<style>`.
+  - `resolver 127.0.0.11 valid=10s` + `proxy_pass` con variable: si el contenedor de la API se reinicia y cambia de IP, Nginx la vuelve a encontrar sin reiniciarse.
+  - CI: nuevo job `e2e-stack` que levanta `docker compose --profile full` con secretos aleatorios y corre Playwright contra `http://localhost`. Las pruebas de `e2e/despliegue.spec.ts` se saltan (con motivo) cuando no hay `E2E_BASE_URL`, porque con `ng serve` no hay Nginx que probar.
+  - Los contenedores llevan `restart: unless-stopped` para volver solos tras reiniciar la laptop.

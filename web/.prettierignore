@@ -1,0 +1,6 @@
+# Generado por openapi-typescript (npm run api:types): no se formatea a mano.
+src/app/core/api/schema.d.ts
+dist
+.angular
+playwright-report
+test-results

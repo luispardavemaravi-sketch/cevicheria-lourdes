@@ -71,6 +71,13 @@ server {
         add_header X-Content-Type-Options "nosniff" always;
     }
 
+    # Tema antes de pintar (index.html): sin hash en el nombre, se revalida en cada carga.
+    location = /tema.js {
+        try_files $uri =404;
+        add_header Cache-Control "no-cache" always;
+        include /etc/nginx/seguridad.conf;
+    }
+
     # Archivos con hash en el nombre: cache de un ano.
     location ~* \.(?:js|css|woff2|svg|mp3|ogg|wav)$ {
         try_files $uri =404;

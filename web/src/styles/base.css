@@ -1,4 +1,4 @@
-/* Estilos base: tipografia, foco visible, comportamiento tactil, areas seguras y tema oscuro de cocina. */
+/* Estilos base: tipografia, foco visible, comportamiento tactil, areas seguras y tema oscuro. */
 
 /* Pantallas tactiles (celular, tablet): `tactil:` para ajustes que solo aplican con el dedo. */
 @custom-variant tactil (@media (pointer: coarse));
@@ -7,6 +7,7 @@
 
 @layer base {
   html {
+    color-scheme: light;
     font-family: var(--font-sans);
     background-color: var(--color-fondo);
     color: var(--color-texto);
@@ -64,10 +65,11 @@
 }
 
 /*
- * Tema oscuro de la pantalla de cocina. Se aplica en <html> (TemaService), asi que pinta toda la pagina:
- * mismos nombres de token, otros valores.
+ * Tema oscuro: nacio para la pantalla de cocina y ahora lo usan todas las pantallas (cocina siempre; las demas
+ * segun el sistema o el boton sol/luna). Se aplica en <html> (public/tema.js antes de pintar, luego TemaService),
+ * asi que pinta toda la pagina: mismos nombres de token, otros valores.
  */
-.tema-cocina {
+.tema-oscuro {
   color-scheme: dark;
   --color-fondo: var(--color-marino-950);
   --color-superficie: var(--color-marino-900);

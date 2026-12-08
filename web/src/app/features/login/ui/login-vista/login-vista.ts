@@ -17,6 +17,7 @@ import type { ElementRef } from '@angular/core';
 import { LucideCircleAlert } from '@lucide/angular';
 import { NOMBRE_ROL } from '../../../../core/auth/sesion';
 import { Boton } from '../../../../shared/ui/boton/boton';
+import { BotonTema } from '../../../../shared/ui/boton-tema/boton-tema';
 import { IndicadorPin } from '../../../../shared/ui/indicador-pin/indicador-pin';
 import { Marca } from '../../../../shared/ui/marca/marca';
 import { TecladoNumerico } from '../../../../shared/ui/teclado-numerico/teclado-numerico';
@@ -39,11 +40,13 @@ const LONGITUD_PIN = 4;
  */
 @Component({
   selector: 'app-login-vista',
-  imports: [Boton, IndicadorPin, Marca, TecladoNumerico, PanelOceano, LucideCircleAlert],
+  imports: [Boton, BotonTema, IndicadorPin, Marca, TecladoNumerico, PanelOceano, LucideCircleAlert],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex min-h-dvh flex-col bg-fondo lg:grid lg:grid-cols-5' },
   template: `
-    <app-panel-oceano class="block lg:hidden" [compacto]="true" />
+    <app-panel-oceano class="block lg:hidden" [compacto]="true"
+      ><app-boton-tema
+    /></app-panel-oceano>
 
     <main
       class="relative -mt-6 flex flex-1 flex-col rounded-t-3xl bg-fondo px-seguro pt-8 pb-seguro-holgado bajo:pt-5 lg:col-span-2 lg:mt-0 lg:justify-center lg:rounded-none lg:px-12"
@@ -149,7 +152,7 @@ const LONGITUD_PIN = 4;
       </div>
     </main>
 
-    <app-panel-oceano class="hidden lg:col-span-3 lg:block" />
+    <app-panel-oceano class="hidden lg:col-span-3 lg:block"><app-boton-tema /></app-panel-oceano>
   `,
 })
 export class LoginVista {

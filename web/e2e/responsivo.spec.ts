@@ -67,8 +67,8 @@ async function expectSinDesborde(page: Page): Promise<void> {
 
 /** El tema pinta toda la pagina, no solo los componentes: el fondo del body es el marino de cocina. */
 async function activarCocina(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Tema cocina' }).click();
-  await expect(page.locator('html')).toHaveClass(/tema-cocina/);
+  await page.getByRole('button', { name: 'Tema oscuro' }).click();
+  await expect(page.locator('html')).toHaveClass(/tema-oscuro/);
   await expect
     .poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor))
     .toBe(FONDO_COCINA);

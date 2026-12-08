@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { LucideClipboardList, LucideLogOut, LucideSettings, LucideWallet } from '@lucide/angular';
+import { BotonTema } from '../../shared/ui/boton-tema/boton-tema';
 import { Cabecera } from '../../shared/ui/cabecera/cabecera';
 import { IndicadorConexion } from '../../shared/ui/indicador-conexion/indicador-conexion';
 import { AuthStore } from '../auth/auth.store';
@@ -36,8 +37,8 @@ const PANELES_ADMIN: readonly { ruta: string; texto: string; icono: IconoPanel }
 
 /**
  * Marco de cada panel por rol: cabecera con marca, area, conexion, usuario y Salir; menu de paneles para ADMIN;
- * y el contenido. El area llega por `data` de la ruta (withComponentInputBinding). Cocina usa el tema oscuro
- * mientras el panel esta abierto.
+ * y el contenido. El area llega por `data` de la ruta (withComponentInputBinding). Boton sol/luna salvo en cocina,
+ * que usa siempre el tema oscuro mientras el panel esta abierto.
  */
 @Component({
   selector: 'app-layout-panel',
@@ -45,6 +46,7 @@ const PANELES_ADMIN: readonly { ruta: string; texto: string; icono: IconoPanel }
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
+    BotonTema,
     Cabecera,
     IndicadorConexion,
     LucideLogOut,
@@ -74,6 +76,9 @@ const PANELES_ADMIN: readonly { ruta: string; texto: string; icono: IconoPanel }
             <span class="text-sm text-primary-100">{{ rol() }}</span>
           </span>
         </div>
+      }
+      @if (area() !== 'cocina') {
+        <app-boton-tema />
       }
       <button
         type="button"
@@ -147,8 +152,8 @@ export class LayoutPanel {
   );
 
   constructor() {
-    effect(() => this.tema.tema.set(this.area() === 'cocina' ? 'cocina' : 'claro'));
-    inject(DestroyRef).onDestroy(() => this.tema.tema.set('claro'));
+    effect(() => this.tema.cocina.set(this.area() === 'cocina'));
+    inject(DestroyRef).onDestroy(() => this.tema.cocina.set(false));
   }
 
   protected salir(): void {

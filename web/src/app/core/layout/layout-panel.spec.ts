@@ -6,7 +6,7 @@ import { routes } from '../../app.routes';
 import { AuthStore, CLAVE_SESION } from '../auth/auth.store';
 import type { Rol } from '../auth/sesion';
 import { ConexionService } from '../realtime/conexion.service';
-import { CLASE_TEMA_COCINA } from '../tema/tema.service';
+import { CLASE_TEMA_COCINA, CLASE_TEMA_OSCURO } from '../tema/tema.service';
 
 describe('LayoutPanel', () => {
   let harness: RouterTestingHarness;
@@ -26,7 +26,7 @@ describe('LayoutPanel', () => {
 
   afterEach(() => {
     localStorage.clear();
-    document.documentElement.classList.remove(CLASE_TEMA_COCINA);
+    document.documentElement.classList.remove(CLASE_TEMA_COCINA, CLASE_TEMA_OSCURO);
   });
 
   async function abrir(rol: Rol, url: string, nombre = 'Lourdes'): Promise<HTMLElement> {
@@ -51,7 +51,11 @@ describe('LayoutPanel', () => {
       'D',
     );
     expect(texto(vista.querySelector('app-indicador-conexion'))).toBe('En línea');
-    expect(vista.querySelector('button')?.textContent).toContain('Salir');
+    expect(texto(cabecera)).toContain('Tema oscuro');
+    expect([...(cabecera?.querySelectorAll('button') ?? [])].map((b) => texto(b))).toEqual([
+      'Tema oscuro',
+      'Salir',
+    ]);
     expect(texto(vista.querySelector('h1'))).toBe('Mesas');
   });
 
@@ -87,10 +91,38 @@ describe('LayoutPanel', () => {
   it('cocina activa el tema oscuro y al salir del panel vuelve el claro', async () => {
     await abrir('ADMIN', '/cocina');
     expect(document.documentElement.classList).toContain(CLASE_TEMA_COCINA);
+    expect(document.documentElement.classList).toContain(CLASE_TEMA_OSCURO);
 
     await harness.navigateByUrl('/caja');
     harness.detectChanges();
     expect(document.documentElement.classList).not.toContain(CLASE_TEMA_COCINA);
+    expect(document.documentElement.classList).not.toContain(CLASE_TEMA_OSCURO);
+  });
+
+  it('boton de tema en mozo, caja y admin; en cocina no (siempre oscuro)', async () => {
+    const tema = (vista: HTMLElement) =>
+      [...vista.querySelectorAll('button')].find((b) => b.textContent?.includes('Tema oscuro'));
+
+    for (const url of ['/mozo', '/caja', '/admin']) {
+      const boton = tema(await abrir('ADMIN', url));
+      expect(boton, url).toBeTruthy();
+      expect(boton?.getAttribute('aria-pressed'), url).toBe('false');
+    }
+    expect(tema(await abrir('COCINA', '/cocina'))).toBeUndefined();
+  });
+
+  it('el boton de tema cambia a oscuro y lo recuerda en el dispositivo', async () => {
+    const vista = await abrir('MOZO', '/mozo');
+    const boton = [...vista.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Tema oscuro'),
+    );
+
+    boton?.click();
+    harness.detectChanges();
+
+    expect(document.documentElement.classList).toContain(CLASE_TEMA_OSCURO);
+    expect(boton?.getAttribute('aria-pressed')).toBe('true');
+    expect(localStorage.getItem('cl.tema')).toBe('oscuro');
   });
 
   it('Salir limpia la sesion y va al login', async () => {

@@ -43,6 +43,18 @@ test.describe('F-02 Nginx + API en el mismo origen', () => {
     expect(headers['cache-control']).toBe('no-cache');
   });
 
+  test('tema.js (tema antes de pintar, sin hash) se revalida en cada carga y lleva la CSP', async ({
+    request,
+  }) => {
+    const respuesta = await request.get('/tema.js');
+    const headers = respuesta.headers();
+
+    expect(respuesta.status()).toBe(200);
+    expect(headers['content-type']).toContain('javascript');
+    expect(headers['cache-control']).toBe('no-cache');
+    expect(headers['content-security-policy']).toContain("script-src 'self'");
+  });
+
   test('una ruta profunda de la SPA devuelve index.html', async ({ request }) => {
     const respuesta = await request.get('/mozo/mesas');
 

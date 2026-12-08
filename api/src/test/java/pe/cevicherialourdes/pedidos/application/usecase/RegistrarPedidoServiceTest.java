@@ -28,7 +28,9 @@ import pe.cevicherialourdes.pedidos.domain.model.ComandaRegistrada;
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.DetallePedido;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoCuenta;
+import pe.cevicherialourdes.pedidos.domain.model.EstadoMesa;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoPedido;
+import pe.cevicherialourdes.pedidos.domain.model.MesaEstadoCambiado;
 import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
 import pe.cevicherialourdes.pedidos.domain.model.ProductoVendible;
@@ -38,6 +40,7 @@ import pe.cevicherialourdes.pedidos.domain.port.in.RegistrarPedidoUseCase.Pedido
 import pe.cevicherialourdes.pedidos.domain.port.out.CatalogoProductos;
 import pe.cevicherialourdes.pedidos.domain.port.out.CuentaRepositorio;
 import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorCocina;
+import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorMesas;
 import pe.cevicherialourdes.pedidos.domain.port.out.PedidoRepositorio;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
 import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
@@ -57,13 +60,14 @@ class RegistrarPedidoServiceTest {
     @Mock PedidoRepositorio pedidos;
     @Mock CatalogoProductos catalogo;
     @Mock NotificadorCocina cocina;
+    @Mock NotificadorMesas mesas;
     RegistrarPedidoService servicio;
 
     private final AtomicLong secuencia = new AtomicLong(100);
 
     @BeforeEach
     void preparar() {
-        servicio = new RegistrarPedidoService(cuentas, pedidos, catalogo, cocina,
+        servicio = new RegistrarPedidoService(cuentas, pedidos, catalogo, cocina, mesas,
                 Clock.fixed(AHORA, ZoneId.of("America/Lima")));
     }
 
@@ -118,6 +122,7 @@ class RegistrarPedidoServiceTest {
         assertThat(comanda.getValue().items()).as("RN-06: la bebida no va a cocina")
                 .extracting(ComandaRegistrada.Item::descripcion).containsExactly("Ceviche de pescado");
         assertThat(comanda.getValue().items().get(0).detalleId()).isNotNull();
+        verify(mesas).estadoCambiado(new MesaEstadoCambiado(5, EstadoMesa.OCUPADA));
     }
 
     @Test
@@ -131,6 +136,7 @@ class RegistrarPedidoServiceTest {
         assertThat(r.pedido().getEstado()).isEqualTo(EstadoPedido.ENTREGADO);
         assertThat(r.pedido().getEntregadoEn()).isEqualTo(AHORA);
         verifyNoInteractions(cocina);
+        verify(mesas).estadoCambiado(new MesaEstadoCambiado(3, EstadoMesa.OCUPADA));
     }
 
     @Test
@@ -141,7 +147,7 @@ class RegistrarPedidoServiceTest {
                 .isInstanceOf(ConflictoNegocioException.class)
                 .hasFieldOrPropertyWithValue("codigo", "MESA_OCUPADA");
         verify(cuentas, never()).guardar(any());
-        verifyNoInteractions(catalogo, pedidos, cocina);
+        verifyNoInteractions(catalogo, pedidos, cocina, mesas);
     }
 
     @Test
@@ -301,7 +307,7 @@ class RegistrarPedidoServiceTest {
         assertThatThrownBy(() -> servicio.agregarACuenta(99L, 2L, List.of(new LineaSolicitada(1L, null, 1))))
                 .isInstanceOf(RecursoNoEncontradoException.class)
                 .hasFieldOrPropertyWithValue("codigo", "CUENTA_NO_ENCONTRADA");
-        verifyNoInteractions(catalogo, pedidos, cocina);
+        verifyNoInteractions(catalogo, pedidos, cocina, mesas);
     }
 
     @Test
@@ -312,7 +318,7 @@ class RegistrarPedidoServiceTest {
         assertThatThrownBy(() -> servicio.agregarACuenta(30L, 2L, List.of(new LineaSolicitada(1L, null, 1))))
                 .isInstanceOf(ReglaNegocioException.class)
                 .hasFieldOrPropertyWithValue("codigo", "CUENTA_NO_ES_DE_MESA");
-        verifyNoInteractions(catalogo, pedidos, cocina);
+        verifyNoInteractions(catalogo, pedidos, cocina, mesas);
         verify(cuentas, never()).guardar(any());
     }
 
@@ -324,7 +330,7 @@ class RegistrarPedidoServiceTest {
         assertThatThrownBy(() -> servicio.agregarACuenta(20L, 2L, List.of(new LineaSolicitada(1L, null, 1))))
                 .isInstanceOf(ConflictoNegocioException.class)
                 .hasFieldOrPropertyWithValue("codigo", "CUENTA_PAGADA");
-        verifyNoInteractions(catalogo, pedidos, cocina);
+        verifyNoInteractions(catalogo, pedidos, cocina, mesas);
     }
 
     @Test
@@ -374,7 +380,7 @@ class RegistrarPedidoServiceTest {
         assertThatThrownBy(() -> servicio.agregarTaper(30L, 2L, 1))
                 .isInstanceOf(ReglaNegocioException.class)
                 .hasFieldOrPropertyWithValue("codigo", "TAPER_SOLO_EN_MESA");
-        verifyNoInteractions(catalogo, pedidos, cocina);
+        verifyNoInteractions(catalogo, pedidos, cocina, mesas);
         verify(cuentas, never()).guardar(any());
     }
 

@@ -37,6 +37,7 @@ class EstadoPedidoControllerTest {
     private static final String URL = "/api/v1/pedidos/50/estado";
     private static final String LISTO = "{\"accion\":\"MARCAR_LISTO\"}";
     private static final String DESHACER = "{\"accion\":\"DESHACER_LISTO\"}";
+    private static final String ENTREGADO = "{\"accion\":\"MARCAR_ENTREGADO\"}";
     private static final Instant LISTO_EN = Instant.parse("2026-12-06T15:30:00Z");
 
     @Autowired MockMvc mvc;
@@ -104,11 +105,59 @@ class EstadoPedidoControllerTest {
     }
 
     @Test
-    void comoMozo_403() throws Exception {
+    void comoMozo_listoODeshacer_403() throws Exception {
         enviar(URL, mozo(), LISTO)
            .andExpect(status().isForbidden())
            .andExpect(jsonPath("$.code").value("ACCESO_DENEGADO"));
+        enviar(URL, mozo(), DESHACER).andExpect(status().isForbidden());
         verifyNoInteractions(cambiar);
+    }
+
+    @Test
+    void entregado_comoMozo_200_hu16() throws Exception {
+        Pedido entregado = Pedido.reconstituir(50L, 20L, 2L, EstadoPedido.ENTREGADO, LISTO_EN.minusSeconds(600),
+                LISTO_EN, LISTO_EN.plusSeconds(60), List.of(), 2L);
+        when(cambiar.marcarEntregado(50L)).thenReturn(entregado);
+
+        enviar(URL, mozo(), ENTREGADO)
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.estado").value("ENTREGADO"))
+           .andExpect(jsonPath("$.entregadoEn").value("2026-12-06T15:31:00Z"))
+           .andExpect(jsonPath("$.deshacerHasta").doesNotExist());
+    }
+
+    @Test
+    void entregado_comoCocina_403_soloMozo() throws Exception {
+        enviar(URL, cocina(), ENTREGADO)
+           .andExpect(status().isForbidden())
+           .andExpect(jsonPath("$.code").value("ACCESO_DENEGADO"));
+        verifyNoInteractions(cambiar);
+    }
+
+    @Test
+    void entregado_comoAdmin_200_heredaMozo_rn16() throws Exception {
+        when(cambiar.marcarEntregado(50L)).thenReturn(en(EstadoPedido.ENTREGADO, LISTO_EN));
+
+        enviar(URL, admin(), ENTREGADO).andExpect(status().isOk());
+    }
+
+    @Test
+    void entregado_sinEstarListo_409() throws Exception {
+        when(cambiar.marcarEntregado(50L)).thenThrow(new ConflictoNegocioException("PEDIDO_NO_LISTO", "Pendiente"));
+
+        enviar(URL, mozo(), ENTREGADO)
+           .andExpect(status().isConflict())
+           .andExpect(jsonPath("$.code").value("PEDIDO_NO_LISTO"));
+    }
+
+    @Test
+    void entregado_pedidoInexistente_404() throws Exception {
+        when(cambiar.marcarEntregado(50L))
+                .thenThrow(new RecursoNoEncontradoException("PEDIDO_NO_ENCONTRADO", "No existe"));
+
+        enviar(URL, mozo(), ENTREGADO)
+           .andExpect(status().isNotFound())
+           .andExpect(jsonPath("$.code").value("PEDIDO_NO_ENCONTRADO"));
     }
 
     @Test

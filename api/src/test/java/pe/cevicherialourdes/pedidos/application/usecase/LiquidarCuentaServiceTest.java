@@ -23,7 +23,8 @@ import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.DetallePedido;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoCuenta;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoPedido;
-import pe.cevicherialourdes.pedidos.domain.model.MesaLiberada;
+import pe.cevicherialourdes.pedidos.domain.model.EstadoMesa;
+import pe.cevicherialourdes.pedidos.domain.model.MesaEstadoCambiado;
 import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
 import pe.cevicherialourdes.pedidos.domain.model.TipoCuenta;
@@ -93,7 +94,7 @@ class LiquidarCuentaServiceTest {
         assertThat(guardada.getValue().getEstado()).isEqualTo(EstadoCuenta.PAGADA);
         assertThat(guardada.getValue().getPagadaEn()).isEqualTo(AHORA);
         assertThat(guardada.getValue().getVersion()).as("regla 11: con la version leida").isEqualTo(3L);
-        verify(mesas).mesaLiberada(new MesaLiberada(5, 20L, AHORA));
+        verify(mesas).estadoCambiado(new MesaEstadoCambiado(5, EstadoMesa.LIBRE));
         verifyNoInteractions(cocina, pedidos);
     }
 

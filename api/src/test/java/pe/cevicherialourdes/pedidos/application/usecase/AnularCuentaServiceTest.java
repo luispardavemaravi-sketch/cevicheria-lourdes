@@ -26,7 +26,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoCuenta;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoPedido;
-import pe.cevicherialourdes.pedidos.domain.model.MesaLiberada;
+import pe.cevicherialourdes.pedidos.domain.model.EstadoMesa;
+import pe.cevicherialourdes.pedidos.domain.model.MesaEstadoCambiado;
 import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
 import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorCocina;
@@ -79,7 +80,7 @@ class AnularCuentaServiceTest {
         ArgumentCaptor<Pedido> anulado = ArgumentCaptor.forClass(Pedido.class);
         orden.verify(pedidos, org.mockito.Mockito.times(2)).actualizarEstado(anulado.capture());
         assertThat(anulado.getAllValues()).extracting(Pedido::getEstado).containsOnly(EstadoPedido.ANULADO);
-        orden.verify(mesas).mesaLiberada(new MesaLiberada(5, 20L, AHORA));
+        orden.verify(mesas).estadoCambiado(new MesaEstadoCambiado(5, EstadoMesa.LIBRE));
         verify(cocina).pedidoAnulado(new PedidoAnulado(50L, 20L, 5));
         verify(cocina).pedidoAnulado(new PedidoAnulado(51L, 20L, 5));
         verifyNoMoreInteractions(cocina);

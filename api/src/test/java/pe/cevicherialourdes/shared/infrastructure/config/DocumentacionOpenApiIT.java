@@ -121,10 +121,11 @@ class DocumentacionOpenApiIT extends IntegracionBase {
     }
 
     @Test
-    void cambiarEstadoPedido_documentaRolYErrores_hu15() throws Exception {
+    void cambiarEstadoPedido_documentaRolYErrores_hu15_hu16() throws Exception {
         JsonNode doc = documento();
         String ruta = "/api/v1/pedidos/{id}/estado";
-        assertThat(doc.path("paths").path(ruta).path("patch").path("description").asText()).startsWith("Rol: COCINA");
+        assertThat(doc.path("paths").path(ruta).path("patch").path("description").asText())
+                .startsWith("Rol: COCINA o MOZO").contains("MARCAR_ENTREGADO, MOZO");
         for (String codigo : new String[] {"400", "401", "403", "404", "409"}) {
             assertThat(refProblem(respuesta(doc, ruta, "patch", codigo))).as("PATCH %s %s", ruta, codigo)
                     .isEqualTo(REF_PROBLEM);

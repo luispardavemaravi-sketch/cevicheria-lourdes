@@ -134,6 +134,20 @@ public final class Pedido {
     }
 
     /**
+     * HU-16: el mozo lo llevo a la mesa (o se lo dio al cliente). Solo desde LISTO; si no, 409 PEDIDO_NO_LISTO
+     * (aun en cocina, ya entregado o anulado).
+     */
+    public void marcarEntregado(Instant ahora) {
+        Objects.requireNonNull(ahora, "ahora");
+        if (estado != EstadoPedido.LISTO) {
+            throw new ConflictoNegocioException("PEDIDO_NO_LISTO",
+                    "El pedido " + id + " no esta listo (esta " + estado + ")");
+        }
+        estado = EstadoPedido.ENTREGADO;
+        entregadoEn = ahora;
+    }
+
+    /**
      * HU-31: al anular la cuenta, un pedido aun PENDIENTE sale de la cola (queda ANULADO). Lo ya preparado (LISTO,
      * ENTREGADO) no se revierte.
      *

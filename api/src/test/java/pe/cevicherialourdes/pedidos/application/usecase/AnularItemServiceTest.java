@@ -25,7 +25,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.DetallePedido;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoCuenta;
+import pe.cevicherialourdes.pedidos.domain.model.EstadoMesa;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoPedido;
+import pe.cevicherialourdes.pedidos.domain.model.MesaEstadoCambiado;
+import pe.cevicherialourdes.pedidos.domain.model.SituacionMesa;
 import pe.cevicherialourdes.pedidos.domain.model.ItemDeComandaAnulado;
 import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
@@ -33,6 +36,8 @@ import pe.cevicherialourdes.pedidos.domain.model.PedidoAnulado;
 import pe.cevicherialourdes.pedidos.domain.model.TipoCuenta;
 import pe.cevicherialourdes.pedidos.domain.port.out.CuentaRepositorio;
 import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorCocina;
+import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorMesas;
+import pe.cevicherialourdes.pedidos.domain.port.out.TableroMesas;
 import pe.cevicherialourdes.pedidos.domain.port.out.PedidoRepositorio;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
 import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
@@ -47,9 +52,11 @@ class AnularItemServiceTest {
     @Mock PedidoRepositorio pedidos;
     @Mock CuentaRepositorio cuentas;
     @Mock NotificadorCocina cocina;
+    @Mock TableroMesas tablero;
+    @Mock NotificadorMesas mesas;
 
     private AnularItemService servicio() {
-        return new AnularItemService(pedidos, cuentas, cocina, Clock.fixed(AHORA, ZoneId.of("America/Lima")));
+        return new AnularItemService(pedidos, cuentas, cocina, tablero, mesas, Clock.fixed(AHORA, ZoneId.of("America/Lima")));
     }
 
     private static Cuenta mesa5(EstadoCuenta estado) {
@@ -135,6 +142,23 @@ class AnularItemServiceTest {
         var r = servicio().anular(50L, 101L, "Se arrepintio", 1L);
 
         assertThat(r.pedido().getEstado()).isEqualTo(EstadoPedido.ANULADO);
+        verifyNoInteractions(cocina);
+    }
+
+    /** HU-16: un pedido LISTO que se queda sin items deja de estar listo; si era el unico, la mesa vuelve a OCUPADA. */
+    @Test
+    void listoQueQuedaAnulado_laMesaVuelveAOcupada() {
+        Pedido listo = Pedido.reconstituir(50L, 20L, 2L, EstadoPedido.LISTO, CREADO, CREADO, null,
+                List.of(ceviche(101L)), 0L);
+        dado(listo, mesa5(EstadoCuenta.ABIERTA));
+        guardaTalCual();
+        NumeroMesa cinco = new NumeroMesa(5);
+        when(tablero.deMesa(cinco)).thenReturn(SituacionMesa.ocupada(cinco, 20L, Dinero.de("53.50"), CREADO, 1),
+                SituacionMesa.ocupada(cinco, 20L, Dinero.de("3.50"), CREADO, 0));
+
+        servicio().anular(50L, 101L, "Llego frio", 1L);
+
+        verify(mesas).estadoCambiado(new MesaEstadoCambiado(5, EstadoMesa.OCUPADA));
         verifyNoInteractions(cocina);
     }
 

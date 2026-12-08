@@ -1,13 +1,11 @@
 package pe.cevicherialourdes.pedidos.infrastructure.adapter.out.ws;
 
-import java.time.Instant;
+import pe.cevicherialourdes.pedidos.domain.model.MesaEstadoCambiado;
 
-import pe.cevicherialourdes.pedidos.domain.model.MesaLiberada;
+/** Unico mensaje en /topic/mesas (HU-16): el estado nuevo de la mesa (HU-11). */
+record MesaMensaje(String tipo, int mesa, String estado) {
 
-/** Mensaje en /topic/mesas. {@code tipo} distingue los eventos de mesa (HU-11 agregara mas). */
-record MesaMensaje(String tipo, int mesa, Long cuentaId, Instant en) {
-
-    static MesaMensaje de(MesaLiberada e) {
-        return new MesaMensaje("MESA_LIBERADA", e.mesa(), e.cuentaId(), e.liberadaEn());
+    static MesaMensaje de(MesaEstadoCambiado e) {
+        return new MesaMensaje("MESA_ESTADO_CAMBIADO", e.mesa(), e.estado().name());
     }
 }

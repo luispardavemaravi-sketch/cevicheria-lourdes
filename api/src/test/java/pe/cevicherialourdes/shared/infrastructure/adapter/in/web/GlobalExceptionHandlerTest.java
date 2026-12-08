@@ -4,6 +4,8 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -99,6 +101,99 @@ class GlobalExceptionHandlerTest {
                 .content("{ esto no es json"))
            .andExpect(status().isBadRequest())
            .andExpect(jsonPath("$.code").value("CUERPO_INVALIDO"));
+    }
+
+    // ---- fix/errores-entrada: ningun input del usuario produce 500 ----------------------------
+
+    @Test
+    @WithMockUser
+    void cuerpoAusente_devuelve400() throws Exception {
+        mvc.perform(post(BASE + "/validacion").contentType(MediaType.APPLICATION_JSON))
+           .andExpect(status().isBadRequest())
+           .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+           .andExpect(jsonPath("$.code").value("CUERPO_INVALIDO"));
+    }
+
+    @Test
+    @WithMockUser
+    void tipoIncorrectoEnElJson_devuelve400() throws Exception {
+        mvc.perform(post(BASE + "/validacion").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nombre\": \"x\", \"cantidad\": \"dos\"}"))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.code").value("CUERPO_INVALIDO"));
+    }
+
+    @Test
+    @WithMockUser
+    void parametroObligatorioAusente_devuelve400() throws Exception {
+        mvc.perform(get(BASE + "/parametro"))
+           .andExpect(status().isBadRequest())
+           .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+           .andExpect(jsonPath("$.code").value("PARAMETRO_REQUERIDO"))
+           .andExpect(jsonPath("$.detail").value("Falta el parametro 'n'"));
+    }
+
+    @Test
+    @WithMockUser
+    void parametroConTipoIncorrecto_devuelve400() throws Exception {
+        mvc.perform(get(BASE + "/parametro").param("n", "abc"))
+           .andExpect(status().isBadRequest())
+           .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+           .andExpect(jsonPath("$.code").value("PARAMETRO_INVALIDO"));
+    }
+
+    @Test
+    @WithMockUser
+    void numeroQueNoCabeEnInt_devuelve400() throws Exception {
+        mvc.perform(get(BASE + "/parametro").param("n", "99999999999"))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.code").value("PARAMETRO_INVALIDO"));
+    }
+
+    @Test
+    @WithMockUser
+    void metodoNoSoportado_devuelve405ConAllow() throws Exception {
+        mvc.perform(put(BASE + "/validacion").contentType(MediaType.APPLICATION_JSON).content("{}"))
+           .andExpect(status().isMethodNotAllowed())
+           .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+           .andExpect(header().string("Allow", "POST"))
+           .andExpect(jsonPath("$.code").value("METODO_NO_PERMITIDO"));
+    }
+
+    @Test
+    @WithMockUser
+    void tipoDeContenidoNoSoportado_devuelve415() throws Exception {
+        mvc.perform(post(BASE + "/validacion").contentType(MediaType.TEXT_PLAIN).content("nombre=x"))
+           .andExpect(status().isUnsupportedMediaType())
+           .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+           .andExpect(jsonPath("$.code").value("TIPO_CONTENIDO_NO_SOPORTADO"));
+    }
+
+    @Test
+    @WithMockUser
+    void formatoDeRespuestaNoAceptable_devuelve406EnProblemJson() throws Exception {
+        mvc.perform(get(BASE + "/parametro").param("n", "1").accept(MediaType.APPLICATION_XML))
+           .andExpect(status().isNotAcceptable())
+           .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+           .andExpect(jsonPath("$.code").value("FORMATO_NO_ACEPTABLE"));
+    }
+
+    @Test
+    @WithMockUser
+    void rutaInexistente_devuelve404() throws Exception {
+        mvc.perform(get(BASE + "/no-existe"))
+           .andExpect(status().isNotFound())
+           .andExpect(jsonPath("$.code").value("RUTA_NO_ENCONTRADA"));
+    }
+
+    /** Red de seguridad: un 4xx de Spring MVC sin handler propio conserva su estado; nunca sale como 500. */
+    @Test
+    @WithMockUser
+    void otroErrorDeSolicitudDeSpring_conservaSu4xx() throws Exception {
+        mvc.perform(get(BASE + "/header"))
+           .andExpect(status().isBadRequest())
+           .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+           .andExpect(jsonPath("$.code").value("SOLICITUD_INVALIDA"));
     }
 
     @Test

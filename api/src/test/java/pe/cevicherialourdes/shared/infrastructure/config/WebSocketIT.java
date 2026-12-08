@@ -523,6 +523,42 @@ class WebSocketIT extends IntegracionBase {
         liberarMesa(5);
     }
 
+    /**
+     * fix/errores-entrada: anular el ultimo item de un pedido LISTO lo deja ANULADO; el mozo recibe PEDIDO_ANULADO en
+     * /topic/pedidos-listos (quita el aviso de llevarlo) y la mesa vuelve a OCUPADA.
+     */
+    @Test
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    void anularUltimoItemDeUnPedidoListo_avisaAlMozoPedidoAnulado_hu12_hu16() throws Exception {
+        liberarMesa(5);
+        String mozo = tokenDe("MOZO");
+        ResponseEntity<Map> r = llamar(HttpMethod.POST, "/api/v1/pedidos/mesa", mozo, Map.of("mesa", 5,
+                "items", List.of(Map.of("productoId", productoId("Ceviche de pescado"), "cantidad", 1))), Map.class);
+        Number cuentaId = (Number) r.getBody().get("cuentaId");
+        Map pedido = (Map) r.getBody().get("pedido");
+        Number pedidoId = (Number) pedido.get("id");
+        Object itemId = ((List<Map>) pedido.get("items")).get(0).get("id");
+        llamar(HttpMethod.PATCH, "/api/v1/pedidos/" + pedidoId + "/estado", tokenDe("COCINA"),
+                Map.of("accion", "MARCAR_LISTO"), Map.class);
+        abrir(null);
+        connect(mozo);
+        assertThat(siguiente()).startsWith("CONNECTED");
+        subscribe("/topic/mesas", "sub-mesas");
+        subscribe("/topic/pedidos-listos", "sub-listos");
+        sinRespuesta(500);
+
+        assertThat(llamar(HttpMethod.DELETE, "/api/v1/pedidos/" + pedidoId + "/items/" + itemId, tokenAdmin(),
+                Map.of("motivo", "Llego frio"), Map.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        List<String> anulado = siguientes(2);
+        assertThat(hay(anulado, "/topic/pedidos-listos", "\"tipo\":\"PEDIDO_ANULADO\"", "\"pedidoId\":" + pedidoId,
+                "\"cuentaId\":" + cuentaId, "\"mesa\":5", "\"en\":")).as(anulado.toString()).isTrue();
+        assertThat(hay(anulado, "/topic/pedidos-listos", "\"cliente\"")).as("campo nulo omitido").isFalse();
+        assertThat(hay(anulado, "/topic/mesas", "\"estado\":\"OCUPADA\"")).as(anulado.toString()).isTrue();
+        sinRespuesta(1000);
+        liberarMesa(5);
+    }
+
     /** Con otro pedido de la misma mesa ya listo, marcar el segundo avisa al mozo pero la mesa no cambia de estado. */
     @Test
     @SuppressWarnings("rawtypes")

@@ -224,4 +224,13 @@ class ProductosIT extends IntegracionBase {
         assertThat((List) r.getBody().get("contenido")).hasSize(2);
         assertThat(((Number) r.getBody().get("totalElementos")).intValue()).isGreaterThan(2);
     }
+
+    /** fix/errores-entrada: page x size desbordaba el offset int de Spring Data (500); ahora es una pagina vacia. */
+    @Test
+    void paginaEnorme_devuelvePaginaVacia_nunca500() {
+        ResponseEntity<Map> r = llamar(HttpMethod.GET, URL + "?size=100&page=" + Integer.MAX_VALUE, tokenAdmin(),
+                null, Map.class);
+        assertThat(r.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat((List) r.getBody().get("contenido")).isEmpty();
+    }
 }

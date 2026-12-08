@@ -22,6 +22,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import pe.cevicherialourdes.pedidos.domain.model.AvisoPedidoListo;
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.DetallePedido;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoCuenta;
@@ -37,6 +38,7 @@ import pe.cevicherialourdes.pedidos.domain.model.TipoCuenta;
 import pe.cevicherialourdes.pedidos.domain.port.out.CuentaRepositorio;
 import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorCocina;
 import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorMesas;
+import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorPedidosListos;
 import pe.cevicherialourdes.pedidos.domain.port.out.TableroMesas;
 import pe.cevicherialourdes.pedidos.domain.port.out.PedidoRepositorio;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
@@ -52,11 +54,13 @@ class AnularItemServiceTest {
     @Mock PedidoRepositorio pedidos;
     @Mock CuentaRepositorio cuentas;
     @Mock NotificadorCocina cocina;
+    @Mock NotificadorPedidosListos listos;
     @Mock TableroMesas tablero;
     @Mock NotificadorMesas mesas;
 
     private AnularItemService servicio() {
-        return new AnularItemService(pedidos, cuentas, cocina, tablero, mesas, Clock.fixed(AHORA, ZoneId.of("America/Lima")));
+        return new AnularItemService(pedidos, cuentas, cocina, listos, tablero, mesas,
+                Clock.fixed(AHORA, ZoneId.of("America/Lima")));
     }
 
     private static Cuenta mesa5(EstadoCuenta estado) {
@@ -145,9 +149,12 @@ class AnularItemServiceTest {
         verifyNoInteractions(cocina);
     }
 
-    /** HU-16: un pedido LISTO que se queda sin items deja de estar listo; si era el unico, la mesa vuelve a OCUPADA. */
+    /**
+     * HU-16: un pedido LISTO que se queda sin items deja de estar listo; si era el unico, la mesa vuelve a OCUPADA y
+     * los mozos reciben PEDIDO_ANULADO para quitar el aviso de llevarlo.
+     */
     @Test
-    void listoQueQuedaAnulado_laMesaVuelveAOcupada() {
+    void listoQueQuedaAnulado_laMesaVuelveAOcupada_yAvisaALosMozos() {
         Pedido listo = Pedido.reconstituir(50L, 20L, 2L, EstadoPedido.LISTO, CREADO, CREADO, null,
                 List.of(ceviche(101L)), 0L);
         dado(listo, mesa5(EstadoCuenta.ABIERTA));
@@ -159,7 +166,37 @@ class AnularItemServiceTest {
         servicio().anular(50L, 101L, "Llego frio", 1L);
 
         verify(mesas).estadoCambiado(new MesaEstadoCambiado(5, EstadoMesa.OCUPADA));
+        verify(listos).avisar(new AvisoPedidoListo(AvisoPedidoListo.Tipo.PEDIDO_ANULADO, 50L, 20L, 5, null, AHORA));
         verifyNoInteractions(cocina);
+    }
+
+    /** Si al pedido LISTO le quedan items, sigue listo: el aviso al mozo sigue vigente. */
+    @Test
+    void listoConItemsRestantes_noAvisaALosMozos() {
+        Pedido listo = Pedido.reconstituir(50L, 20L, 2L, EstadoPedido.LISTO, CREADO, CREADO, null,
+                List.of(ceviche(101L), ceviche(102L)), 0L);
+        dado(listo, mesa5(EstadoCuenta.ABIERTA));
+        guardaTalCual();
+        NumeroMesa cinco = new NumeroMesa(5);
+        SituacionMesa conListo = SituacionMesa.ocupada(cinco, 20L, Dinero.de("53.50"), CREADO, 1);
+        when(tablero.deMesa(cinco)).thenReturn(conListo, conListo);
+
+        var r = servicio().anular(50L, 101L, "Llego frio", 1L);
+
+        assertThat(r.pedido().getEstado()).isEqualTo(EstadoPedido.LISTO);
+        verifyNoInteractions(listos, mesas, cocina);
+    }
+
+    /** Un PENDIENTE que se anula sale de la cola (cocina), pero nunca hubo aviso al mozo. */
+    @Test
+    void pendienteQueQuedaAnulado_noAvisaALosMozos() {
+        dado(pendiente(ceviche(101L)), mesa5(EstadoCuenta.ABIERTA));
+        guardaTalCual();
+
+        servicio().anular(50L, 101L, "No hay pescado", 1L);
+
+        verify(cocina).pedidoAnulado(new PedidoAnulado(50L, 20L, 5));
+        verifyNoInteractions(listos);
     }
 
     @Test

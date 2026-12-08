@@ -9,6 +9,7 @@ import java.util.Objects;
  *   <li>PEDIDO_LISTO: cocina lo marco listo; hay que llevarlo.</li>
  *   <li>PEDIDO_LISTO_DESHECHO: cocina deshizo el listo dentro de los 10 s (HU-15); el aviso anterior era falso.</li>
  *   <li>PEDIDO_ENTREGADO: un mozo ya lo llevo; las demas pantallas quitan el aviso.</li>
+ *   <li>PEDIDO_ANULADO: ADMIN anulo el ultimo item de un pedido LISTO (HU-12); ya no hay nada que llevar.</li>
  * </ul>
  *
  * @param mesa    null si es para llevar
@@ -19,7 +20,8 @@ public record AvisoPedidoListo(Tipo tipo, Long pedidoId, Long cuentaId, Integer 
     public enum Tipo {
         PEDIDO_LISTO,
         PEDIDO_LISTO_DESHECHO,
-        PEDIDO_ENTREGADO
+        PEDIDO_ENTREGADO,
+        PEDIDO_ANULADO
     }
 
     public AvisoPedidoListo {

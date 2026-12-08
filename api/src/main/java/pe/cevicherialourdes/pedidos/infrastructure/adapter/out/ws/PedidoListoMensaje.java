@@ -5,7 +5,8 @@ import java.time.Instant;
 import pe.cevicherialourdes.pedidos.domain.model.AvisoPedidoListo;
 
 /**
- * Mensaje en /topic/pedidos-listos (HU-16). {@code tipo}: PEDIDO_LISTO, PEDIDO_LISTO_DESHECHO o PEDIDO_ENTREGADO.
+ * Mensaje en /topic/pedidos-listos (HU-16). {@code tipo}: PEDIDO_LISTO, PEDIDO_LISTO_DESHECHO, PEDIDO_ENTREGADO o
+ * PEDIDO_ANULADO.
  * {@code mesa} o {@code cliente} (el otro se omite).
  */
 record PedidoListoMensaje(String tipo, Long pedidoId, Long cuentaId, Integer mesa, String cliente, Instant en) {

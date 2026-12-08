@@ -40,4 +40,7 @@ public interface PedidoRepositorio {
 
     /** HU-19 (RN-03): los pedidos PENDIENTE de la cuenta, en orden de creacion. */
     List<Pedido> pendientesDeCuenta(Long cuentaId);
+
+    /** HU-31: ids de los pedidos LISTO de la cuenta (los mozos tienen el aviso de llevarlos), en orden de creacion. */
+    List<Long> idsListosDeCuenta(Long cuentaId);
 }

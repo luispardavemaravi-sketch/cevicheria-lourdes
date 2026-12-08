@@ -559,6 +559,52 @@ class WebSocketIT extends IntegracionBase {
         liberarMesa(5);
     }
 
+    /**
+     * fix/aviso-anulacion-cuenta: anular una cuenta (HU-31) no revierte lo LISTO (RN-20), pero por cada pedido LISTO el
+     * mozo recibe PEDIDO_ANULADO en /topic/pedidos-listos tras el commit. El PENDIENTE sale de la cola (solo cocina) y
+     * la mesa queda LIBRE.
+     */
+    @Test
+    @SuppressWarnings("rawtypes")
+    void anularCuentaConPedidosListos_avisaAlMozoPedidoAnuladoPorCadaUno_hu31() throws Exception {
+        liberarMesa(5);
+        String mozo = tokenDe("MOZO");
+        String cocina = tokenDe("COCINA");
+        Map<String, Object> ceviche = Map.of("productoId", productoId("Ceviche de pescado"), "cantidad", 1);
+        ResponseEntity<Map> r = llamar(HttpMethod.POST, "/api/v1/pedidos/mesa", mozo,
+                Map.of("mesa", 5, "items", List.of(ceviche)), Map.class);
+        Number cuentaId = (Number) r.getBody().get("cuentaId");
+        Number listo1 = (Number) ((Map) r.getBody().get("pedido")).get("id");
+        Number listo2 = (Number) ((Map) llamar(HttpMethod.POST, "/api/v1/cuentas/" + cuentaId + "/pedidos", mozo,
+                Map.of("items", List.of(ceviche)), Map.class).getBody().get("pedido")).get("id");
+        Number pendiente = (Number) ((Map) llamar(HttpMethod.POST, "/api/v1/cuentas/" + cuentaId + "/pedidos", mozo,
+                Map.of("items", List.of(ceviche)), Map.class).getBody().get("pedido")).get("id");
+        for (Number listo : List.of(listo1, listo2)) {
+            llamar(HttpMethod.PATCH, "/api/v1/pedidos/" + listo + "/estado", cocina, Map.of("accion", "MARCAR_LISTO"),
+                    Map.class);
+        }
+        abrir(null);
+        connect(mozo);
+        assertThat(siguiente()).startsWith("CONNECTED");
+        subscribe("/topic/mesas", "sub-mesas");
+        subscribe("/topic/pedidos-listos", "sub-listos");
+        sinRespuesta(500);
+
+        assertThat(llamar(HttpMethod.POST, "/api/v1/cuentas/" + cuentaId + "/anulacion", tokenAdmin(),
+                Map.of("motivo", "Se fueron"), Map.class).getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        List<String> frames = siguientes(3);
+        for (Number listo : List.of(listo1, listo2)) {
+            assertThat(hay(frames, "/topic/pedidos-listos", "\"tipo\":\"PEDIDO_ANULADO\"", "\"pedidoId\":" + listo,
+                    "\"cuentaId\":" + cuentaId, "\"mesa\":5", "\"en\":")).as(frames.toString()).isTrue();
+        }
+        assertThat(hay(frames, "/topic/pedidos-listos", "\"pedidoId\":" + pendiente)).as("el PENDIENTE no tenia aviso")
+                .isFalse();
+        assertThat(hay(frames, "/topic/mesas", "\"estado\":\"LIBRE\"")).as(frames.toString()).isTrue();
+        sinRespuesta(1000);
+        liberarMesa(5);
+    }
+
     /** Con otro pedido de la misma mesa ya listo, marcar el segundo avisa al mozo pero la mesa no cambia de estado. */
     @Test
     @SuppressWarnings("rawtypes")

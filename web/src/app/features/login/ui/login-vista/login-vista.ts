@@ -29,7 +29,8 @@ const LONGITUD_PIN = 4;
 /**
  * Pantalla de ingreso (presentacional; LoginPage la conecta con la API).
  * Tablet horizontal y PC: dividida, formulario a la izquierda y panel oceano a la derecha.
- * Celular: franja de marca arriba y el PIN abajo, al alcance del pulgar.
+ * Celular: franja de marca compacta arriba y el contenido centrado en el alto que queda (100dvh), con aire bajo la
+ * franja y sobre la barra de gestos (safe areas). En pantallas bajas (iPhone SE) teclas de 64 px.
  *
  * Usuario: si el dispositivo recuerda al ultimo, se ofrece y solo se pide el PIN ("Cambiar" abre el campo).
  * PIN: vive aqui y nunca sale salvo en `entrar`, que se emite solo al escribir el 4.o digito. Los puntos quedan
@@ -40,28 +41,37 @@ const LONGITUD_PIN = 4;
   selector: 'app-login-vista',
   imports: [Boton, IndicadorPin, Marca, TecladoNumerico, PanelOceano, LucideCircleAlert],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'grid min-h-dvh bg-fondo lg:grid-cols-5' },
+  host: { class: 'flex min-h-dvh flex-col bg-fondo lg:grid lg:grid-cols-5' },
   template: `
     <app-panel-oceano class="block lg:hidden" [compacto]="true" />
 
     <main
-      class="-mt-6 flex flex-col rounded-t-3xl bg-fondo px-seguro pt-6 pb-seguro sm:pt-8 lg:col-span-2 lg:mt-0 lg:justify-center lg:rounded-none lg:px-12"
+      class="relative -mt-6 flex flex-1 flex-col rounded-t-3xl bg-fondo px-seguro pt-8 pb-seguro-holgado bajo:pt-5 lg:col-span-2 lg:mt-0 lg:justify-center lg:rounded-none lg:px-12"
     >
-      <div class="mx-auto flex w-full max-w-md flex-col gap-4 sm:gap-6">
+      <div
+        class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-5 bajo:gap-3 sm:gap-6 lg:flex-none"
+      >
         <div class="hidden lg:block"><app-marca [sobreFondoClaro]="true" /></div>
         <div>
-          <h1 class="text-2xl font-bold text-texto sm:text-4xl">Bienvenido</h1>
+          <!-- En pantallas bajas, con un error a la vista, el saludo cede su lugar (sigue para el lector). -->
+          <h1
+            class="text-2xl font-bold text-texto bajo:text-xl sm:text-4xl"
+            [class.bajo:sr-only]="!!mensaje()"
+          >
+            Bienvenido
+          </h1>
           @if (mensaje(); as texto) {
             <p
               role="alert"
-              class="mt-1 flex items-start gap-2 font-semibold text-tinta-peligro"
+              class="mt-1 flex items-start gap-2 font-semibold text-tinta-peligro bajo:mt-0"
               data-error
             >
               <svg lucideCircleAlert class="mt-0.5 size-5 shrink-0" aria-hidden="true"></svg>
               {{ texto }}
             </p>
           } @else {
-            <p class="mt-1 text-texto-suave">
+            <!-- En pantallas bajas el campo y los puntos ya lo dicen: queda para el lector de pantalla. -->
+            <p class="mt-1 text-texto-suave bajo:sr-only">
               {{
                 cambiando()
                   ? 'Escribe tu usuario y tu PIN de 4 dígitos.'
@@ -129,7 +139,7 @@ const LONGITUD_PIN = 4;
           type="button"
           tamano="grande"
           [bloque]="true"
-          class="mx-auto max-w-teclado"
+          class="mx-auto max-w-teclado bajo:min-h-14"
           [cargando]="cargando()"
           [deshabilitado]="!listo()"
           (click)="enviar()"

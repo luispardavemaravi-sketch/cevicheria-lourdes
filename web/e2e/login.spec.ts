@@ -185,45 +185,115 @@ test.describe('F-05 login con la API simulada', () => {
       });
     }
 
-    test('375x812: cabe sin scroll (con usuario recordado y con el campo), Limpiar junto al 0', async ({
-      page,
-    }, info) => {
-      await page.setViewportSize({ width: 375, height: 812 });
-      await page.route(RUTA_LOGIN, (ruta) =>
-        ruta.fulfill({ status: 401, json: { code: 'CREDENCIALES_INVALIDAS' } }),
-      );
-      await page.goto('/login');
-      const sinScroll = async (): Promise<void> => {
-        await esperarAnimaciones(page);
-        const sobra = await page.evaluate(
-          () => document.documentElement.scrollHeight - window.innerHeight,
-        );
-        expect(sobra, 'el login cabe sin scroll').toBeLessThanOrEqual(0);
-      };
-      await sinScroll();
+    /** Celulares reales del local (fix tras probar en un Xiaomi 14T). 375x667 es el peor caso. */
+    const CELULARES = [
+      { nombre: 'redmi-14c', width: 360, height: 800 },
+      { nombre: 'iphone-13', width: 390, height: 844 },
+      { nombre: 'xiaomi-14t', width: 393, height: 873 },
+      { nombre: 'iphone-se', width: 375, height: 667 },
+    ] as const;
 
+    for (const celular of CELULARES) {
+      test(`${celular.nombre} ${celular.width}x${celular.height}: sin scroll, teclas >= 64 px y aire arriba y abajo`, async ({
+        page,
+      }, info) => {
+        await page.setViewportSize({ width: celular.width, height: celular.height });
+        await page.route(RUTA_LOGIN, (ruta) =>
+          ruta.fulfill({
+            status: 423,
+            json: {
+              code: 'USUARIO_BLOQUEADO',
+              detail: 'Usuario bloqueado por intentos fallidos. Intenta de nuevo en 5 minutos',
+            },
+          }),
+        );
+
+        const revisar = async (estado: string): Promise<void> => {
+          await esperarAnimaciones(page);
+          const medidas = await page.evaluate(() => {
+            const teclas = [
+              ...document.querySelectorAll('[aria-label="Teclado numérico"] button'),
+            ].map((b) => b.getBoundingClientRect());
+            const entrar = [...document.querySelectorAll('button')]
+              .find((b) => b.textContent?.trim() === 'Entrar')!
+              .getBoundingClientRect();
+            const contenido = document.querySelector('main > div')!.getBoundingClientRect();
+            // La hoja (main) sube 24 px sobre la franja con su borde redondeado: el aire se mide desde su borde.
+            const hoja = document.querySelector('main')!.getBoundingClientRect();
+            return {
+              sobra: document.documentElement.scrollHeight - window.innerHeight,
+              teclaMinima: Math.min(...teclas.map((t) => Math.min(t.height, t.width))),
+              bajoEntrar: window.innerHeight - entrar.bottom,
+              sobreTitulo: contenido.top - hoja.top,
+            };
+          });
+          expect(medidas.sobra, `${estado}: sin scroll`).toBeLessThanOrEqual(0);
+          expect(medidas.teclaMinima, `${estado}: teclas >= 64 px`).toBeGreaterThanOrEqual(64);
+          expect(
+            medidas.bajoEntrar,
+            `${estado}: Entrar no queda contra el borde`,
+          ).toBeGreaterThanOrEqual(20);
+          expect(medidas.sobreTitulo, `${estado}: aire bajo la franja`).toBeGreaterThanOrEqual(20);
+          await capturar(page, info, `${celular.nombre}-${estado}`);
+        };
+
+        await page.goto('/login');
+        await expect(page.getByRole('heading', { level: 1, name: 'Bienvenido' })).toBeVisible();
+        await revisar('campo');
+
+        await escribirUsuario(page, 'mama');
+        await escribirPin(page, '9999');
+        await expect(page.getByRole('alert')).toContainText('Intenta de nuevo en 5 minutos');
+        await revisar('error');
+
+        await page.evaluate(() =>
+          localStorage.setItem(
+            'cl.ultimo-usuario',
+            JSON.stringify({ username: 'mama', nombre: 'Lourdes', rol: 'ADMIN' }),
+          ),
+        );
+        await page.reload();
+        await expect(page.getByRole('button', { name: 'Cambiar de usuario' })).toBeVisible();
+        await revisar('recordado');
+      });
+    }
+
+    test('Limpiar queda junto al 0 y el borde de abajo respeta la barra de gestos', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto('/login');
       const teclado = page.getByRole('group', { name: 'Teclado numérico' });
       const limpiar = await teclado.getByRole('button', { name: 'Limpiar' }).boundingBox();
       const cero = await teclado.getByRole('button', { name: '0', exact: true }).boundingBox();
       expect(Math.round(limpiar!.y)).toBe(Math.round(cero!.y));
 
-      await escribirUsuario(page, 'mama');
-      await escribirPin(page, '9999');
-      await expect(page.getByRole('alert')).toBeVisible();
-      await sinScroll();
-      await capturar(page, info, 'login-375-error');
-
-      await page.evaluate(() =>
-        localStorage.setItem(
-          'cl.ultimo-usuario',
-          JSON.stringify({ username: 'mama', nombre: 'Lourdes', rol: 'ADMIN' }),
-        ),
-      );
-      await page.reload();
-      await expect(page.getByRole('button', { name: 'Cambiar de usuario' })).toBeVisible();
-      await sinScroll();
-      await capturar(page, info, 'login-375-recordado');
+      // env(safe-area-inset-bottom) es 0 en Chromium: queda el minimo de 1,25 rem (20 px) del calc().
+      const relleno = await page
+        .getByRole('main')
+        .evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
+      expect(relleno).toBeGreaterThanOrEqual(20);
     });
+  });
+
+  test('iPhone: "Añadir a inicio" abre a pantalla completa y tiene icono', async ({
+    page,
+    request,
+  }) => {
+    await page.goto('/login');
+
+    await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute(
+      'content',
+      'yes',
+    );
+    await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+      'content',
+      /viewport-fit=cover/,
+    );
+    const icono = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href');
+    const respuesta = await request.get(`/${icono}`);
+    expect(respuesta.status()).toBe(200);
+    expect(respuesta.headers()['content-type']).toContain('image/png');
   });
 });
 

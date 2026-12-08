@@ -1,4 +1,8 @@
-/* Estilos base: tipografia, foco visible, comportamiento tactil y tema oscuro de cocina. */
+/* Estilos base: tipografia, foco visible, comportamiento tactil, areas seguras y tema oscuro de cocina. */
+
+/* Pantallas tactiles (celular, tablet): `tactil:` para ajustes que solo aplican con el dedo. */
+@custom-variant tactil (@media (pointer: coarse));
+
 @layer base {
   html {
     font-family: var(--font-sans);
@@ -10,6 +14,7 @@
 
   body {
     min-height: 100dvh;
+    background-color: var(--color-fondo);
     -webkit-font-smoothing: antialiased;
     /* Evita que el gesto de recargar del celular interrumpa un pedido. */
     overscroll-behavior-y: none;
@@ -31,9 +36,23 @@
     font-size: max(1rem, 1em);
   }
 
+  /* Todo lo tocable muestra la mano con mouse (Tailwind 4 lo deja en el cursor por defecto). */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+
   :focus-visible {
     outline: 3px solid var(--color-foco);
     outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
   }
 
   /* Dinero y tiempos: cifras de ancho fijo para que no "bailen". */
@@ -42,16 +61,105 @@
   }
 }
 
-/* Tema oscuro de la pantalla de cocina: mismos nombres de token, otros valores. */
+/*
+ * Tema oscuro de la pantalla de cocina. Se aplica en <html> (TemaService), asi que pinta toda la pagina:
+ * mismos nombres de token, otros valores.
+ */
 .tema-cocina {
-  --color-fondo: var(--color-neutral-950);
-  --color-superficie: var(--color-neutral-900);
-  --color-superficie-alta: var(--color-neutral-800);
-  --color-borde: var(--color-neutral-700);
+  color-scheme: dark;
+  --color-fondo: var(--color-marino-950);
+  --color-superficie: var(--color-marino-900);
+  --color-superficie-alta: var(--color-marino-800);
+  --color-borde: var(--color-linea-cocina);
+  --color-borde-fuerte: var(--color-linea-fuerte-cocina);
   --color-texto: var(--color-neutral-50);
   --color-texto-suave: var(--color-neutral-400);
-  --color-foco: var(--color-primary-400);
-  --color-aviso-nada: var(--color-neutral-700);
+  --color-foco: var(--color-primary-300);
+  --color-enlace: var(--color-primary-300);
+  --color-esqueleto: var(--color-marino-800);
+  --color-brillo: var(--color-brillo-cocina);
+  --color-aviso-nada: var(--color-marino-700);
   --color-sobre-aviso-nada: var(--color-neutral-50);
-  color-scheme: dark;
+
+  /* Botones luminosos con texto oscuro: el turquesa no parece deshabilitado; lima y rojo, menos saturados. */
+  --color-accion: var(--color-primary-400);
+  --color-accion-hover: var(--color-primary-300);
+  --color-sobre-accion: var(--color-neutral-950);
+  --color-confirmar: var(--color-esmeralda-400);
+  --color-confirmar-hover: var(--color-esmeralda-300);
+  --color-sobre-confirmar: var(--color-neutral-950);
+  --color-anular: var(--color-peligro-400);
+  --color-anular-hover: var(--color-peligro-300);
+  --color-sobre-anular: var(--color-neutral-950);
+  --color-apagado: var(--color-marino-800);
+  --color-sobre-apagado: var(--color-neutral-500);
+
+  /* La cabecera se funde con el fondo. */
+  --color-cabecera-desde: var(--color-marino-950);
+  --color-cabecera-medio: var(--color-marino-900);
+  --color-cabecera-hasta: var(--color-primary-950);
+  /* Panel del login: sobre el marino, olas visibles con cresta y un halo turquesa tras el plato. */
+  --color-ola-fondo: var(--color-ola-fondo-cocina);
+  --color-ola-frente: var(--color-ola-frente-cocina);
+  --color-ola-cresta: var(--color-ola-cresta-cocina);
+  --color-halo: var(--color-halo-cocina);
+
+  --color-tinte-exito: var(--color-velo-exito-cocina);
+  --color-trazo-exito: var(--color-esmeralda-400);
+  --color-tinta-exito: var(--color-esmeralda-300);
+  --color-tinte-atencion: var(--color-velo-atencion-cocina);
+  --color-trazo-atencion: var(--color-atencion-400);
+  --color-tinta-atencion: var(--color-atencion-300);
+  --color-tinte-info: var(--color-velo-info-cocina);
+  --color-trazo-info: var(--color-info-400);
+  --color-tinta-info: var(--color-info-300);
+  --color-tinte-peligro: var(--color-velo-peligro-cocina);
+  --color-trazo-peligro: var(--color-peligro-400);
+  --color-tinta-peligro: var(--color-peligro-300);
+  --color-tinte-coral: var(--color-velo-coral-cocina);
+  --color-trazo-coral: var(--color-coral-400);
+  --color-tinta-coral: var(--color-coral-300);
+  --color-tinte-neutro: var(--color-velo-neutro-cocina);
+  --color-trazo-neutro: var(--color-trazo-neutro-cocina);
+  --color-tinta-neutro: var(--color-neutral-200);
+
+  --shadow-tarjeta: var(--shadow-tarjeta-cocina);
+  --shadow-elevada: var(--shadow-elevada-cocina);
+  --shadow-brillo-info: var(--shadow-brillo-info-cocina);
+  --shadow-brillo-coral: var(--shadow-brillo-coral-cocina);
+  --shadow-brillo-accion: var(--shadow-brillo-accion-cocina);
+}
+
+/* Areas seguras del iPhone (muesca y barra de gestos) en elementos pegados a los bordes. */
+@utility pb-seguro {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+@utility pt-seguro {
+  padding-top: max(1rem, env(safe-area-inset-top));
+}
+@utility px-seguro {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+/* Banda de olas del doble de ancho (deriva -50 % sin salto). */
+@utility ancho-doble {
+  width: 200%;
+}
+
+/* Resplandor circular suave (halo tras la ilustracion del login); se desvanece hacia el borde. */
+@utility halo {
+  background-image: radial-gradient(closest-side, var(--color-halo), transparent);
+}
+
+/* Tarjeta de vidrio sobre el degradado oceano. */
+@utility vidrio {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  border-radius: var(--radius-2xl);
+  padding: 1rem;
+  background-color: var(--color-vidrio);
+  box-shadow: inset 0 0 0 1px var(--color-vidrio-borde);
+  backdrop-filter: blur(12px);
 }

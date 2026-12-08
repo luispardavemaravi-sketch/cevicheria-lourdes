@@ -277,3 +277,28 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
   - `resolver 127.0.0.11 valid=10s` + `proxy_pass` con variable: si el contenedor de la API se reinicia y cambia de IP, Nginx la vuelve a encontrar sin reiniciarse.
   - CI: nuevo job `e2e-stack` que levanta `docker compose --profile full` con secretos aleatorios y corre Playwright contra `http://localhost`. Las pruebas de `e2e/despliegue.spec.ts` se saltan (con motivo) cuando no hay `E2E_BASE_URL`, porque con `ng serve` no hay Nginx que probar.
   - Los contenedores llevan `restart: unless-stopped` para volver solos tras reiniciar la laptop.
+- [F-03] Design system en `web/src/app/shared/ui`.
+  - Botón, chip y tarjeta tocable son componentes con selector de atributo sobre `<button>` nativo (`button[appBoton]`), no elementos propios: se conserva gratis el foco, Enter/Espacio, `disabled` y la semántica. La regla de lint de selectores se desactiva solo en esa línea, con el motivo.
+  - El botón se deshabilita solo mientras `cargando` es true: un doble toque no puede enviar dos veces. Complementa la Idempotency-Key, no la reemplaza.
+  - Diálogo sobre `<dialog>` + `showModal()`: el navegador da el foco atrapado, Esc, el fondo y la devolución del foco. El clic en el fondo es un atajo de puntero (el teclado ya tiene Esc); `cerrarAlTocarFondo=false` para formularios que no deben perderse (cobro).
+  - El pulso de "pedido listo" anima solo la escala: también bajaba la opacidad y el texto blanco sobre azul caía a 4,36:1 en el punto más tenue (lo detectó axe).
+  - El e2e de accesibilidad espera a que terminen las animaciones finitas antes de medir: axe juzga el estado estable, no un fotograma de la entrada en cascada.
+  - Ripple de 250 ms (dentro del rango 150–250 ms de CLAUDE.md), con limpieza por `animationend` y respaldo por temporizador.
+  - Catálogo `/ui` solo en desarrollo (`isDevMode()`): sirve para revisar a ojo y para que los e2e pasen axe sobre cada componente, sin agregar una pantalla al producto.
+  - Revisión del usuario (PR #47), correcciones:
+    - PIN: `app-indicador-pin` muestra 4 puntos que se llenan; nunca los dígitos (ni en el DOM ni en el nombre accesible). Al fallar: sacudida + vibración de error + puntos en rojo hasta el siguiente dígito (el error se ve también con `prefers-reduced-motion`).
+    - Tema cocina en `<html>` (`TemaService`): antes solo se aplicaba a un contenedor y el fondo de la página quedaba blanco.
+    - Toasts dentro de diálogos: con un `<dialog>` modal abierto el navegador deja inerte todo lo de fuera, incluso un popover (probado). Cada `app-dialogo` lleva su propio `app-toasts` y `CapaSuperiorService` decide cuál muestra: el del diálogo de arriba, o el de la raíz si no hay. Mismo estilo sólido (mar profundo, texto claro) en todos los anchos.
+    - Velo del diálogo: `dialog::backdrop` al 55 % con `blur(3px)`.
+    - Ripple: opacidad 0 en el estado base y en el último fotograma; nunca queda mancha. Con reduced motion no se dibuja.
+    - Paleta: estados con tinte + borde/texto fuertes; "pedido listo" pasa de azul a índigo para separarse del primario cian. Contrastes medidos ≥ 4,86:1.
+    - Dependencias nuevas: `@lucide/angular` (iconos locales, componentes standalone y signals, un import por icono) y `@fontsource-variable/bricolage-grotesque` (tipografía de marca local). Ninguna carga recursos de internet.
+    - Tarjeta de mesa como elemento (`app-tarjeta-mesa` con un `<button>` dentro): su nombre accesible es el texto visible (WCAG 2.5.3, lo marcó axe con `aria-label`).
+    - Responsivo: `e2e/responsivo.spec.ts` recorre 360/390/430/768/1024/1280/1920 en claro y cocina (sin desborde, mesas 2→4→7 columnas, teclado ≤ 400 px) y adjunta capturas; con `CAPTURAS=1` guarda las del PR en `docs/capturas/F-03`. Se corre con pantalla táctil sin `isMobile`: Chromium dibuja en blanco la captura de página completa con `isMobile`.
+  - Revisión 2 del usuario:
+    - Tema cocina marino (#0B1220 → #111B2E) con bordes `white/8 %`. Los estados son tintes translúcidos (~15 %) con borde vivo, en lugar de fondos sólidos cafés. Pedido listo, urgente y el botón principal (al pasar el mouse o con foco) llevan un brillo suave.
+    - Botones por rol (`accion`, `confirmar`, `anular`, `apagado`): en claro, teal, esmeralda (en vez de lima) y rojo con texto blanco; en cocina, versiones luminosas con texto oscuro, para que el turquesa no parezca deshabilitado. Deshabilitado = gris apagado, no el mismo color con opacidad. "Cancelar" pasa a fantasma con borde.
+    - La cabecera usa tokens de degradado: en cocina se funde con el fondo marino.
+    - Mesa libre con tinte verde, como los demás estados. Lo tocable muestra la mano con mouse y, al pasar el mouse, se eleva y marca el borde.
+    - Login (maqueta para F-05 en `/ui/login`): `LoginVista` es presentacional y F-05 solo la conecta con la API. El PIN nunca sale de la vista salvo en el evento `entrar`. Las olas del panel derivan despacio (22–32 s, solo `transform`): es movimiento ambiental pedido por el usuario, fuera del rango 150–250 ms de las transiciones, y se detiene con reduced motion. La ilustración del ceviche y los textos son propios.
+    - Splash de entrada: solo la primera carga de la pestaña (`sessionStorage`, que sobrevive recargas), 1,8 s como máximo, saltable con un toque o una tecla, nunca con reduced motion ni sin `sessionStorage`. Las e2e marcan el splash como visto en `e2e/base.ts`, y `splash.spec.ts` lo prueba aparte.

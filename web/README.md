@@ -45,7 +45,30 @@ Los colores, los tiempos de animación y los tamaños de toque viven **solo** en
 - `@angular/animations` (deprecado desde Angular 20.2: se usan `animate.enter`/`animate.leave` y CSS);
 - recursos de internet (CDN, fuentes remotas): el sistema funciona sin internet y la fuente Inter va dentro del build.
 
-Utilidades propias: `press` (se hunde al tocar), `cascada` (entrada escalonada con `--i`), `duration-fast|base|slow`, `animate-pulso|parpadeo|destello|entrada|salida`, `.cifras` (números de ancho fijo) y `.tema-cocina` (tema oscuro). Con `prefers-reduced-motion` todas las animaciones se apagan.
+Utilidades propias: `press` (se hunde al tocar), `elevable` (sube la sombra al pasar el mouse o presionar), `shimmer`, `cascada` (entrada escalonada con `--i`), `duration-fast|base|slow`, `animate-pulso|parpadeo|destello|entrada|salida|sacudir|llenar`, `pb-seguro|pt-seguro|px-seguro` (áreas seguras del iPhone), la variante `tactil:` (`pointer: coarse`), `.cifras` (números de ancho fijo) y `.tema-cocina` (tema oscuro, en `<html>` vía `TemaService`). Con `prefers-reduced-motion` todas las animaciones se apagan.
+
+## Design system (`src/app/shared/ui`)
+
+Catálogo vivo en **`http://localhost:4200/ui`** (solo con `npm start`; no existe en el build de producción).
+
+| Componente | Uso |
+| --- | --- |
+| `button[appBoton]` | Botón sobre `<button>` nativo: `variante` primario/secundario/exito/peligro/fantasma, `tamano` normal (48 px) o grande (72 px), `bloque`, `cargando` (se deshabilita y anuncia `aria-busy`), `deshabilitado`. Ripple y press. |
+| `button[appChip]` | Opción que se activa con un toque (`[(seleccionado)]`), con `aria-pressed` y check. |
+| `app-tarjeta`, `button[appTarjeta]` | Superficie; tocable con `interactiva`; `indice` para la entrada en cascada. |
+| `app-skeleton` | Marcador decorativo con shimmer (`forma` texto/bloque/circulo, `lineas`). El contenedor lleva `aria-busy`. |
+| `app-badge-estado` | Estado con tinte + icono Lucide + texto (`tono` libre/ocupada/listo/pendiente/preparando/hecho/urgente/peligro/neutro, `pulso`). |
+| `app-dialogo` | Modal sobre `<dialog>` nativo (foco, Esc, fondo). `modo="hoja"` sube desde abajo en el celular. Acciones con el atributo `acciones`. |
+| `app-teclado-numerico` | Teclado de 72 px para PIN y montos; ancho completo hasta 400 px y centrado; emite `digito`, `borrar`, `accion`. |
+| `app-indicador-pin` | 4 puntos que se llenan (`cantidad`); nunca muestra los dígitos. Al subir `errores`: sacudida, vibración y rojo. |
+| `app-cabecera` + `app-marca` | Cabecera con degradado océano, patrón de olas SVG en línea y logo; proyecta acciones a la derecha. |
+| `app-estado-vacio` | Ilustración SVG propia (`plato` / `campana`), título, descripción y una acción. |
+| `app-tarjeta-mesa` (`features/mozo/ui`) | Mesa con número grande, estado (tinte + icono + texto), total en soles y minutos; emite `seleccionar`. |
+| `ToastService` + `app-toasts` | `exito/error/info/aviso(mensaje, { duracionMs, accion })`; máx. 3; errores como `role="alert"`. |
+| `app-splash` + `SplashService` | Splash de la primera carga de la sesión (1,8 s, saltable, nunca con reduced motion). |
+| `app-login-vista` (`features/login/ui`) | Login dividido (formulario + panel océano con olas y tarjetas de vidrio); apilado en celular. Emite `entrar({ username, pin })`. Maqueta en `/ui/login`. |
+| `vibrar()` (`shared/util/haptica`) | Vibración corta si el navegador la ofrece (iOS no). |
+| `formatearSoles()` (`shared/util/formato-dinero`) | Solo formatea el monto que da el backend (`es-PE`, PEN). |
 
 ## Estructura
 

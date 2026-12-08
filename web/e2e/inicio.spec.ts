@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './base';
 import { expectSinViolacionesGraves } from './accesibilidad';
 
 test.describe('F-01 proyecto base', () => {

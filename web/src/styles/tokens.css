@@ -74,22 +74,56 @@
   --color-peligro-700: #b91c1c;
   --color-peligro-800: #991b1b;
   --color-peligro-900: #7f1d1d;
+  --color-peligro-950: #450a0a;
 
   /* Escalas de estado (fuente de los tokens semanticos de abajo). */
   --color-exito-50: #f0fdf4;
   --color-exito-100: #dcfce7;
+  --color-exito-300: #86efac;
+  --color-exito-400: #4ade80;
+  --color-exito-500: #22c55e;
   --color-exito-600: #16a34a;
   --color-exito-700: #15803d;
+  --color-exito-800: #166534;
+  --color-exito-900: #14532d;
+  --color-exito-950: #052e16;
   --color-atencion-50: #fffbeb;
   --color-atencion-100: #fef3c7;
+  --color-atencion-300: #fcd34d;
+  --color-atencion-400: #fbbf24;
   --color-atencion-500: #f59e0b;
+  --color-atencion-600: #d97706;
   --color-atencion-700: #b45309;
-  --color-info-50: #eff6ff;
-  --color-info-100: #dbeafe;
-  --color-info-600: #2563eb;
-  --color-info-700: #1d4ed8;
+  --color-atencion-800: #92400e;
+  --color-atencion-950: #451a03;
+  /* Indigo: "Pedido listo". Separado a proposito del oceano (primario) para no confundirlos. */
+  --color-info-50: #eef2ff;
+  --color-info-100: #e0e7ff;
+  --color-info-300: #a5b4fc;
+  --color-info-400: #818cf8;
+  --color-info-500: #6366f1;
+  --color-info-600: #4f46e5;
+  --color-info-700: #4338ca;
+  --color-info-800: #3730a3;
+  --color-info-950: #1e1b4b;
 
-  /* Semanticos de pantalla. Cada uno con su color de texto (contraste AA). */
+  /* Esmeralda: confirmar y cobrar. Combina con el oceano; 700 con texto blanco = 5,5:1. */
+  --color-esmeralda-300: #6ee7b7;
+  --color-esmeralda-400: #34d399;
+  --color-esmeralda-700: #047857;
+  --color-esmeralda-800: #065f46;
+
+  /* Marino: superficies del tema cocina (oscuro), azul profundo en vez de gris. */
+  --color-marino-950: #0b1220;
+  --color-marino-900: #111b2e;
+  --color-marino-800: #17233a;
+  --color-marino-700: #22304a;
+
+  /* Espuma: fondo de pagina con un tinte marino (nada de blanco sobre blanco). */
+  --color-espuma: #eef5f7;
+  --color-espuma-honda: #dfecf0;
+
+  /* Solidos (texto encima con contraste AA). Para botones de aviso y enfasis fuerte. */
   --color-mesa-libre: var(--color-exito-700);
   --color-sobre-mesa-libre: var(--color-white);
   --color-mesa-ocupada: var(--color-atencion-500);
@@ -110,17 +144,109 @@
   --color-aviso-listo: var(--color-exito-700);
   --color-sobre-aviso-listo: var(--color-white);
 
+  /* Botones por rol (el tema cocina los cambia por versiones luminosas con texto oscuro). */
+  --color-accion: var(--color-primary-700);
+  --color-accion-hover: var(--color-primary-800);
+  --color-sobre-accion: var(--color-white);
+  --color-confirmar: var(--color-esmeralda-700);
+  --color-confirmar-hover: var(--color-esmeralda-800);
+  --color-sobre-confirmar: var(--color-white);
+  --color-anular: var(--color-peligro-600);
+  --color-anular-hover: var(--color-peligro-700);
+  --color-sobre-anular: var(--color-white);
+  /* Deshabilitado: gris apagado, que no parezca un boton activo. */
+  --color-apagado: var(--color-neutral-200);
+  --color-sobre-apagado: var(--color-neutral-500);
+
+  /* Degradado de la cabecera de marca. */
+  --color-cabecera-desde: var(--color-primary-950);
+  --color-cabecera-medio: var(--color-primary-900);
+  --color-cabecera-hasta: var(--color-primary-700);
+
+  /*
+   * Tintes de estado: fondo suave + borde y texto fuertes (badges, tarjetas de mesa).
+   * Familias: exito (libre, hecho), atencion (ocupada, preparando), info (pedido listo),
+   * peligro (pendiente, anulada), coral (urgente), neutro. El tema cocina los invierte (base.css).
+   */
+  --color-tinte-exito: var(--color-exito-50);
+  --color-trazo-exito: var(--color-exito-600);
+  --color-tinta-exito: var(--color-exito-800);
+  --color-tinte-atencion: var(--color-atencion-50);
+  --color-trazo-atencion: var(--color-atencion-500);
+  --color-tinta-atencion: var(--color-atencion-800);
+  --color-tinte-info: var(--color-info-50);
+  --color-trazo-info: var(--color-info-600);
+  --color-tinta-info: var(--color-info-800);
+  --color-tinte-peligro: var(--color-peligro-50);
+  --color-trazo-peligro: var(--color-peligro-600);
+  --color-tinta-peligro: var(--color-peligro-800);
+  --color-tinte-coral: var(--color-coral-50);
+  --color-trazo-coral: var(--color-coral-500);
+  --color-tinta-coral: var(--color-coral-800);
+  --color-tinte-neutro: var(--color-neutral-100);
+  --color-trazo-neutro: var(--color-neutral-300);
+  --color-tinta-neutro: var(--color-neutral-700);
+
   /* Superficies: el tema oscuro de cocina (.tema-cocina, base.css) las redefine con los mismos nombres. */
-  --color-fondo: var(--color-neutral-50);
+  --color-fondo: var(--color-espuma);
   --color-superficie: var(--color-white);
   --color-superficie-alta: var(--color-neutral-100);
-  --color-borde: var(--color-neutral-200);
+  --color-borde: var(--color-espuma-honda);
+  --color-borde-fuerte: var(--color-neutral-300);
   --color-texto: var(--color-neutral-900);
   --color-texto-suave: var(--color-neutral-600);
   --color-foco: var(--color-primary-600);
+  /* Texto de accion sin fondo (boton fantasma, enlaces). */
+  --color-enlace: var(--color-primary-700);
+  /* Skeleton: base y reflejo del shimmer. */
+  --color-esqueleto: var(--color-neutral-200);
+  --color-brillo: rgb(255 255 255 / 0.7);
+  --color-brillo-cocina: rgb(255 255 255 / 0.08);
+  /* Vidrio (tarjetas sobre el degradado oceano del login). */
+  --color-vidrio: rgb(255 255 255 / 0.1);
+  --color-vidrio-borde: rgb(255 255 255 / 0.22);
+  /* Olas y halo del panel de login. En claro, como siempre (sin cresta ni halo); el tema cocina los aviva. */
+  --color-ola-fondo: rgb(34 211 238 / 0.12);
+  --color-ola-frente: rgb(255 255 255 / 0.07);
+  --color-ola-cresta: transparent;
+  --color-halo: transparent;
+  --color-ola-fondo-cocina: rgb(34 211 238 / 0.2);
+  --color-ola-frente-cocina: rgb(34 211 238 / 0.12);
+  --color-ola-cresta-cocina: rgb(103 232 249 / 0.45);
+  --color-halo-cocina: rgb(34 211 238 / 0.3);
+  /* Tema cocina: bordes sutiles y tintes translucidos (el color vivo sobre el marino, sin fondos cafes). */
+  --color-linea-cocina: rgb(255 255 255 / 0.08);
+  --color-linea-fuerte-cocina: rgb(255 255 255 / 0.16);
+  --color-velo-exito-cocina: rgb(52 211 153 / 0.14);
+  --color-velo-atencion-cocina: rgb(251 191 36 / 0.15);
+  --color-velo-info-cocina: rgb(129 140 248 / 0.18);
+  --color-velo-peligro-cocina: rgb(248 113 113 / 0.15);
+  --color-velo-coral-cocina: rgb(251 146 60 / 0.16);
+  --color-velo-neutro-cocina: rgb(255 255 255 / 0.06);
+  --color-trazo-neutro-cocina: rgb(255 255 255 / 0.22);
 
-  /* Tipografia (Inter local, @fontsource-variable/inter). */
+  /* Profundidad: sombras teñidas de mar profundo, no gris neutro. */
+  --shadow-tarjeta: 0 1px 2px rgb(8 51 68 / 0.06), 0 4px 14px rgb(8 51 68 / 0.07);
+  --shadow-elevada: 0 2px 4px rgb(8 51 68 / 0.08), 0 14px 32px rgb(8 51 68 / 0.14);
+  --shadow-toast: 0 10px 30px rgb(2 6 23 / 0.35);
+  /* Brillo de estados importantes y del boton principal. En claro no hay; en cocina, un glow. */
+  --shadow-brillo-info: 0 0 #0000;
+  --shadow-brillo-coral: 0 0 #0000;
+  --shadow-brillo-accion: var(--shadow-elevada);
+  --shadow-brillo-info-cocina:
+    0 0 0 1px rgb(129 140 248 / 0.35), 0 8px 28px rgb(129 140 248 / 0.28);
+  --shadow-brillo-coral-cocina: 0 0 0 1px rgb(251 146 60 / 0.35), 0 8px 28px rgb(251 146 60 / 0.28);
+  --shadow-brillo-accion-cocina:
+    0 0 0 3px rgb(34 211 238 / 0.25), 0 8px 24px rgb(34 211 238 / 0.35);
+  --shadow-tarjeta-cocina: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 14px rgb(0 0 0 / 0.3);
+  --shadow-elevada-cocina: 0 2px 4px rgb(0 0 0 / 0.45), 0 14px 32px rgb(0 0 0 / 0.4);
+
+  /* Ancho maximo del teclado numerico (centrado, ancho completo hasta aqui). */
+  --container-teclado: 25rem;
+
+  /* Tipografia local: Inter para la interfaz; Bricolage Grotesque para la marca, titulos y numeros de mesa. */
   --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif;
   --text-cocina: 1.5rem;
   --text-cocina--line-height: 2rem;
   --text-mesa: 3.5rem;
@@ -135,8 +261,18 @@
   --animate-pulso: pulso 1.6s var(--ease-estandar) infinite;
   --animate-parpadeo: parpadeo 1s steps(2, jump-none) infinite;
   --animate-destello: destello 900ms var(--ease-estandar) 1;
-  --animate-entrada: entrada var(--duration-base) var(--ease-estandar) both;
+  --animate-entrada: entrada var(--duration-base) var(--ease-estandar) backwards;
   --animate-salida: salida var(--duration-fast) var(--ease-estandar) both;
+  --animate-subir: subir var(--duration-slow) var(--ease-estandar) backwards;
+  --animate-sacudir: sacudir 360ms var(--ease-estandar) 1;
+  --animate-llenar: llenar var(--duration-base) var(--ease-estandar) 1;
+  /* Olas del panel de login: deriva lenta y continua (ambiente, pedido en la revision de F-03). */
+  --animate-deriva-lenta: deriva 32s linear infinite;
+  --animate-deriva-media: deriva 22s linear infinite;
+  /* Splash (1,8 s en total): el pez aparece, una ola lo cruza, el velo se va. */
+  --animate-splash-pez: splash-pez 500ms var(--ease-estandar) both;
+  --animate-splash-ola: splash-ola 800ms var(--ease-estandar) 550ms both;
+  --animate-splash-salida: splash-salida 450ms var(--ease-estandar) 1350ms both;
 }
 
 :root {
@@ -144,4 +280,13 @@
   --duration-base: 200ms;
   --duration-slow: 250ms;
   --press-scale: 0.97;
+}
+
+/*
+ * Velo de los dialogos modales: oscurece de verdad (55 %) con un desenfoque leve.
+ * Va aqui porque ::backdrop no siempre hereda las variables del tema en navegadores mas antiguos.
+ */
+dialog::backdrop {
+  background-color: rgb(2 6 23 / 0.55);
+  backdrop-filter: blur(3px);
 }

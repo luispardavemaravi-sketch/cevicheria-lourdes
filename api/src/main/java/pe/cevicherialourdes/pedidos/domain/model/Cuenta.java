@@ -208,6 +208,28 @@ public final class Cuenta {
         return (tipo == TipoCuenta.MESA && estado != EstadoCuenta.ANULADA) || estado == EstadoCuenta.PAGADA;
     }
 
+    /**
+     * HU-12: la cuenta admite que se anulen sus items. RN-09: PAGADA es inmutable (409 CUENTA_PAGADA); RN-20:
+     * ANULADA tambien (409 CUENTA_ANULADA).
+     */
+    public void exigirModificable() {
+        exigirAbierta();
+    }
+
+    /**
+     * HU-12 (RN-10): descuenta del total el importe de un item anulado. El total lo sigue calculando el backend y
+     * nunca queda negativo.
+     */
+    public void quitarConsumo(Dinero importe) {
+        Objects.requireNonNull(importe, "importe");
+        exigirAbierta();
+        Dinero nuevo = total.restar(importe);
+        if (nuevo.esNegativo()) {
+            throw new IllegalStateException("El total de la cuenta " + id + " quedaria negativo");
+        }
+        total = nuevo;
+    }
+
     private void exigirAbierta() {
         if (estado == EstadoCuenta.PAGADA) {
             throw new ConflictoNegocioException("CUENTA_PAGADA", "La cuenta " + id + " ya esta pagada");

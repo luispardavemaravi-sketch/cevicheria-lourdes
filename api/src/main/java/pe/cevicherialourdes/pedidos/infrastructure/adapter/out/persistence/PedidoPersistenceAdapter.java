@@ -12,6 +12,7 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import pe.cevicherialourdes.pedidos.domain.model.AcompanamientoQuitado;
 import pe.cevicherialourdes.pedidos.domain.model.DetallePedido;
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
@@ -57,6 +58,43 @@ class PedidoPersistenceAdapter implements PedidoRepositorio {
         }
         e.copiarEstado(pedido);
         return jpa.saveAndFlush(e).aDominio(pedido.getDetalles());
+    }
+
+    /**
+     * HU-12: {@code OPTIMISTIC_FORCE_INCREMENT}. Al confirmar, Hibernate ejecuta
+     * {@code UPDATE pedido SET version = v + 1 WHERE id = ? AND version = v} aunque el pedido no haya cambiado; si
+     * otro (MARCAR_LISTO) confirmo antes, no toca filas y la transaccion falla con
+     * {@link ObjectOptimisticLockingFailureException} (409 CONFLICTO_CONCURRENTE). Si es este el que confirma
+     * primero, el {@code UPDATE ... WHERE version = v} del otro es el que falla.
+     */
+    @Override
+    public Optional<Pedido> buscarParaModificarItems(Long id) {
+        return Optional.ofNullable(em.find(PedidoEntity.class, id, LockModeType.OPTIMISTIC_FORCE_INCREMENT))
+                .map(e -> e.aDominio(lineas(id)));
+    }
+
+    @Override
+    public boolean itemAnulado(Long pedidoId, Long itemId) {
+        return ((Number) em.createNativeQuery(
+                        "SELECT count(*) FROM detalle_pedido WHERE id = :item AND pedido_id = :pedido AND anulado = TRUE")
+                .setParameter("item", itemId)
+                .setParameter("pedido", pedidoId)
+                .getSingleResult()).longValue() > 0;
+    }
+
+    /** Anulacion logica (RN-10): la fila queda con motivo, quien y cuando; nunca se borra. */
+    @Override
+    public Pedido registrarAnulacion(Pedido pedido, Pedido.ItemAnulado item) {
+        PedidoEntity e = jpa.findById(pedido.getId())
+                .orElseThrow(() -> new ObjectOptimisticLockingFailureException(PedidoEntity.class, pedido.getId()));
+        DetallePedidoEntity detalle = em.find(DetallePedidoEntity.class, item.detalleId());
+        if (detalle == null || !Objects.equals(detalle.pedidoId(), pedido.getId())) {
+            throw new IllegalStateException("El item " + item.detalleId() + " no es del pedido " + pedido.getId());
+        }
+        detalle.anular(item.motivo(), item.por(), item.en());
+        e.copiarEstado(pedido);
+        em.flush();
+        return e.aDominio(pedido.getDetalles());
     }
 
     /** Una cuenta para llevar tiene un pedido (RN-18): una consulta de ids y una lectura por pedido. */

@@ -19,6 +19,8 @@ const USUARIOS_DEMO: readonly UsuarioLogin[] = [
 ];
 
 const PIN_DEMO = '1234';
+/** Lo que tarda la "API" de la maqueta: deja ver el estado cargando de "Entrar". */
+const DEMORA_MS = 400;
 
 /**
  * Maqueta del login de F-05 (solo desarrollo, /ui/login): la vista real con datos de ejemplo.
@@ -33,6 +35,7 @@ const PIN_DEMO = '1234';
       [usuarios]="usuarios"
       [(seleccionado)]="seleccionado"
       [errores]="errores()"
+      [cargando]="cargando()"
       (entrar)="entrar($event)"
     />
     <div class="fixed top-0 right-0 z-40 flex gap-2 px-seguro pt-seguro">
@@ -66,8 +69,15 @@ export class LoginMaquetaPage {
   protected readonly usuarios = USUARIOS_DEMO;
   protected readonly seleccionado = signal<string | null>('andrea');
   protected readonly errores = signal(0);
+  protected readonly cargando = signal(false);
 
   protected entrar(credenciales: CredencialesLogin): void {
+    this.cargando.set(true);
+    setTimeout(() => this.responder(credenciales), DEMORA_MS);
+  }
+
+  private responder(credenciales: CredencialesLogin): void {
+    this.cargando.set(false);
     if (credenciales.pin === PIN_DEMO) {
       vibrar(VIBRACION.confirmacion);
       this.toast.exito('PIN correcto');

@@ -34,7 +34,9 @@ const LONGITUD_PIN = 4;
  * Tablet horizontal y PC: dividida, formulario a la izquierda y panel oceano a la derecha.
  * Celular: franja de marca arriba y el PIN abajo, al alcance del pulgar.
  *
- * El PIN vive aqui y nunca sale salvo en `entrar`; se borra al emitir y con cada error.
+ * El PIN vive aqui y nunca sale salvo en `entrar`, que se emite solo al escribir el 4.o digito. Los puntos quedan
+ * llenos mientras responde la API: "Entrar" es el respaldo para reintentar (p. ej. tras un corte de red).
+ * Se borra con cada error (`errores`), al cambiar de usuario y con "Limpiar".
  */
 @Component({
   selector: 'app-login-vista',
@@ -45,17 +47,20 @@ const LONGITUD_PIN = 4;
     <app-panel-oceano class="block lg:hidden" [compacto]="true" />
 
     <main
-      class="-mt-6 flex flex-col rounded-t-3xl bg-fondo px-seguro pt-8 pb-seguro lg:col-span-2 lg:mt-0 lg:justify-center lg:rounded-none lg:px-12"
+      class="-mt-6 flex flex-col rounded-t-3xl bg-fondo px-seguro pt-6 pb-seguro sm:pt-8 lg:col-span-2 lg:mt-0 lg:justify-center lg:rounded-none lg:px-12"
     >
-      <div class="mx-auto flex w-full max-w-md flex-col gap-6">
+      <div class="mx-auto flex w-full max-w-md flex-col gap-4 sm:gap-6">
         <div class="hidden lg:block"><app-marca [sobreFondoClaro]="true" /></div>
         <div>
-          <h1 class="text-3xl font-bold text-texto sm:text-4xl">Bienvenido</h1>
+          <h1 class="text-2xl font-bold text-texto sm:text-4xl">Bienvenido</h1>
           <p class="mt-1 text-texto-suave">Elige tu nombre y escribe tu PIN de 4 dígitos.</p>
         </div>
 
         <fieldset class="flex flex-col gap-2">
-          <legend class="mb-2 font-semibold text-texto">¿Quién eres?</legend>
+          <!-- En celular el subtitulo ya lo dice: la leyenda queda para el lector de pantalla y el login cabe sin scroll. -->
+          <legend class="sr-only font-semibold text-texto sm:not-sr-only sm:mb-2">
+            ¿Quién eres?
+          </legend>
           <div class="grid grid-cols-2 gap-2">
             @for (usuario of usuarios(); track usuario.username) {
               <button
@@ -88,6 +93,7 @@ const LONGITUD_PIN = 4;
           [deshabilitado]="!seleccionado() || cargando()"
           (digito)="escribir($event)"
           (borrar)="pin.set(pin().slice(0, -1))"
+          (limpiar)="pin.set('')"
         />
         <button
           appBoton
@@ -133,18 +139,22 @@ export class LoginVista {
     this.pin.set('');
   }
 
+  /** Al completar el 4.o digito se envia solo; "Entrar" queda de respaldo. */
   protected escribir(digito: string): void {
-    if (this.pin().length < LONGITUD_PIN) {
-      this.pin.update((p) => p + digito);
+    if (this.cargando() || this.pin().length >= LONGITUD_PIN) {
+      return;
+    }
+    this.pin.update((p) => p + digito);
+    if (this.pin().length === LONGITUD_PIN) {
+      this.enviar();
     }
   }
 
   protected enviar(): void {
     const username = this.seleccionado();
-    if (!username || !this.listo()) {
+    if (!username || !this.listo() || this.cargando()) {
       return;
     }
     this.entrar.emit({ username, pin: this.pin() });
-    this.pin.set('');
   }
 }

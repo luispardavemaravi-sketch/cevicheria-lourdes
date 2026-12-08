@@ -12,6 +12,7 @@ import { TecladoNumerico } from './teclado-numerico';
       (digito)="pin.set(pin() + $event)"
       (borrar)="pin.set(pin().slice(0, -1))"
       (accion)="entradas = entradas + 1"
+      (limpiar)="pin.set('')"
     />
   `,
 })
@@ -65,10 +66,15 @@ describe('TecladoNumerico', () => {
     expect(fixture.componentInstance.entradas).toBe(1);
   });
 
-  it('sin etiqueta de accion deja el hueco vacio', async () => {
+  it('sin etiqueta de accion, el hueco junto al 0 es Limpiar y borra todo', async () => {
     fixture.componentInstance.etiqueta.set(undefined);
     await fixture.whenStable();
 
-    expect(raiz.querySelectorAll('button')).toHaveLength(11);
+    expect(raiz.querySelectorAll('button')).toHaveLength(12);
+    expect(tecla('Entrar')).toBeUndefined();
+    ['1', '2', '3'].forEach((d) => tecla(d).click());
+    tecla('Limpiar').click();
+
+    expect(fixture.componentInstance.pin()).toBe('');
   });
 });

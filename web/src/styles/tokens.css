@@ -205,6 +205,15 @@
   /* Vidrio (tarjetas sobre el degradado oceano del login). */
   --color-vidrio: rgb(255 255 255 / 0.1);
   --color-vidrio-borde: rgb(255 255 255 / 0.22);
+  /* Olas y halo del panel de login. En claro, como siempre (sin cresta ni halo); el tema cocina los aviva. */
+  --color-ola-fondo: rgb(34 211 238 / 0.12);
+  --color-ola-frente: rgb(255 255 255 / 0.07);
+  --color-ola-cresta: transparent;
+  --color-halo: transparent;
+  --color-ola-fondo-cocina: rgb(34 211 238 / 0.2);
+  --color-ola-frente-cocina: rgb(34 211 238 / 0.12);
+  --color-ola-cresta-cocina: rgb(103 232 249 / 0.45);
+  --color-halo-cocina: rgb(34 211 238 / 0.3);
   /* Tema cocina: bordes sutiles y tintes translucidos (el color vivo sobre el marino, sin fondos cafes). */
   --color-linea-cocina: rgb(255 255 255 / 0.08);
   --color-linea-fuerte-cocina: rgb(255 255 255 / 0.16);

@@ -98,6 +98,11 @@
   --color-cabecera-desde: var(--color-marino-950);
   --color-cabecera-medio: var(--color-marino-900);
   --color-cabecera-hasta: var(--color-primary-950);
+  /* Panel del login: sobre el marino, olas visibles con cresta y un halo turquesa tras el plato. */
+  --color-ola-fondo: var(--color-ola-fondo-cocina);
+  --color-ola-frente: var(--color-ola-frente-cocina);
+  --color-ola-cresta: var(--color-ola-cresta-cocina);
+  --color-halo: var(--color-halo-cocina);
 
   --color-tinte-exito: var(--color-velo-exito-cocina);
   --color-trazo-exito: var(--color-esmeralda-400);
@@ -140,6 +145,11 @@
 /* Banda de olas del doble de ancho (deriva -50 % sin salto). */
 @utility ancho-doble {
   width: 200%;
+}
+
+/* Resplandor circular suave (halo tras la ilustracion del login); se desvanece hacia el borde. */
+@utility halo {
+  background-image: radial-gradient(closest-side, var(--color-halo), transparent);
 }
 
 /* Tarjeta de vidrio sobre el degradado oceano. */

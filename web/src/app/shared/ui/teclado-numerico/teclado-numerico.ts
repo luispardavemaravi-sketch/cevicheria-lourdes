@@ -9,6 +9,7 @@ const DIGITOS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
  * No guarda estado: emite cada tecla y quien lo usa decide (longitud del PIN, decimales del monto).
  *
  *   <app-teclado-numerico etiquetaAccion="Entrar" (digito)="agregar($event)" (borrar)="borrar()" (accion)="entrar()" />
+ *   <app-teclado-numerico (digito)="agregar($event)" (borrar)="borrar()" (limpiar)="vaciar()" />
  */
 @Component({
   selector: 'app-teclado-numerico',
@@ -21,7 +22,7 @@ const DIGITOS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
     'aria-label': 'Teclado numérico',
   },
   template: `
-    <div class="grid grid-cols-3 gap-3">
+    <div class="grid grid-cols-3 gap-2.5 sm:gap-3">
       @for (d of digitos; track d) {
         <button type="button" [class]="claseTecla" [disabled]="deshabilitado()" (click)="pulsar(d)">
           {{ d }}
@@ -37,7 +38,14 @@ const DIGITOS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
           {{ etiqueta }}
         </button>
       } @else {
-        <span aria-hidden="true"></span>
+        <button
+          type="button"
+          class="press min-h-toque-grande rounded-2xl bg-superficie-alta text-lg font-semibold text-texto-suave ring-1 ring-borde hover:text-texto hover:ring-enlace disabled:text-sobre-apagado"
+          [disabled]="deshabilitado()"
+          (click)="vaciar()"
+        >
+          Limpiar
+        </button>
       }
       <button type="button" [class]="claseTecla" [disabled]="deshabilitado()" (click)="pulsar('0')">
         0
@@ -55,7 +63,7 @@ const DIGITOS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
   `,
 })
 export class TecladoNumerico {
-  /** Texto del boton de abajo a la izquierda ("Entrar", "Listo"); sin texto, ese hueco queda vacio. */
+  /** Texto del boton de abajo a la izquierda ("Entrar", "Listo"); sin texto, ahi va "Limpiar" (simetrico). */
   readonly etiquetaAccion = input<string>();
   readonly accionDeshabilitada = input(false);
   readonly deshabilitado = input(false);
@@ -63,6 +71,8 @@ export class TecladoNumerico {
   readonly digito = output<string>();
   readonly borrar = output<void>();
   readonly accion = output<void>();
+  /** Borra todo lo escrito (tecla "Limpiar", cuando no hay accion). */
+  readonly limpiar = output<void>();
 
   protected readonly digitos = DIGITOS;
   protected readonly claseTecla =
@@ -71,6 +81,11 @@ export class TecladoNumerico {
   protected pulsar(digito: string): void {
     vibrar();
     this.digito.emit(digito);
+  }
+
+  protected vaciar(): void {
+    vibrar();
+    this.limpiar.emit();
   }
 
   protected quitar(): void {

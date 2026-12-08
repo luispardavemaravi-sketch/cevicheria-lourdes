@@ -81,7 +81,53 @@ test.describe('F-03 responsivo', () => {
       await capturar(page, info, `login-${ancho}-cocina`, ancho);
     });
   }
+
+  test('login en 375x812: cabe sin scroll en claro y cocina, con Limpiar junto al 0', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/ui/login');
+    await expect(page.getByRole('heading', { level: 1, name: 'Bienvenido' })).toBeVisible();
+    await esperarAnimaciones(page);
+    await expectSinScroll(page);
+
+    const teclado = page.getByRole('group', { name: 'Teclado numérico' });
+    const limpiar = await teclado.getByRole('button', { name: 'Limpiar' }).boundingBox();
+    const cero = await teclado.getByRole('button', { name: '0', exact: true }).boundingBox();
+    const borrar = await teclado.getByRole('button', { name: 'Borrar' }).boundingBox();
+    expect(Math.round(limpiar!.y)).toBe(Math.round(cero!.y));
+    expect(Math.round(limpiar!.width)).toBe(Math.round(borrar!.width));
+    await expect(page.getByRole('button', { name: 'Entrar' })).toBeInViewport({ ratio: 1 });
+
+    await activarCocina(page);
+    await expectSinScroll(page);
+  });
+
+  test('login: el 4.o digito envia solo el PIN, sin tocar Entrar', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/ui/login');
+    const teclado = page.getByRole('group', { name: 'Teclado numérico' });
+    for (const d of ['1', '2', '3', '4']) {
+      await teclado.getByRole('button', { name: d, exact: true }).click();
+    }
+
+    await expect(page.getByRole('status').filter({ hasText: 'PIN correcto' })).toBeVisible();
+
+    await teclado.getByRole('button', { name: 'Limpiar' }).click();
+    for (const d of ['0', '0', '0', '0']) {
+      await teclado.getByRole('button', { name: d, exact: true }).click();
+    }
+    await expect(page.getByRole('alert')).toContainText('PIN incorrecto');
+    await expect(page.locator('app-indicador-pin [data-lleno]')).toHaveCount(0);
+  });
 });
+
+async function expectSinScroll(page: Page): Promise<void> {
+  const sobra = await page.evaluate(
+    () => document.documentElement.scrollHeight - window.innerHeight,
+  );
+  expect(sobra, 'el login cabe en la pantalla sin scroll').toBeLessThanOrEqual(0);
+}
 
 async function expectSinDesborde(page: Page): Promise<void> {
   const desborde = await page.evaluate(

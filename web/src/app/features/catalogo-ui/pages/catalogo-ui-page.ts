@@ -91,7 +91,7 @@ const COLORES = [
   template: `
     <app-cabecera subtitulo="Sistema de diseño">
       <a
-        routerLink="/ui/login"
+        routerLink="/login"
         class="press inline-flex min-h-toque items-center gap-2 rounded-xl px-3 font-semibold text-white ring-1 ring-primary-300/50 hover:bg-primary-950/70"
       >
         <svg lucideLogIn class="size-5"></svg><span class="hidden sm:inline">Login</span

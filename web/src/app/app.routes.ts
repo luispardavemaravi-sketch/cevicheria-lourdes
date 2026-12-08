@@ -1,26 +1,8 @@
-import { isDevMode } from '@angular/core';
 import type { Route, Routes } from '@angular/router';
 import { destinoInicial, invitadoGuard, rolGuard } from './core/auth/guards';
 import type { Rol } from './core/auth/sesion';
 import type { Area } from './core/layout/layout-panel';
-
-/** Catalogo del design system: solo en desarrollo (no existe en el build de produccion). */
-const rutasDesarrollo: Routes = isDevMode()
-  ? [
-      {
-        path: 'ui',
-        title: 'Catálogo de componentes',
-        loadComponent: () =>
-          import('./features/catalogo-ui/pages/catalogo-ui-page').then((m) => m.CatalogoUiPage),
-      },
-      {
-        path: 'ui/login',
-        title: 'Maqueta del login',
-        loadComponent: () =>
-          import('./features/catalogo-ui/pages/login-maqueta-page').then((m) => m.LoginMaquetaPage),
-      },
-    ]
-  : [];
+import { RUTAS_DESARROLLO } from './rutas-desarrollo';
 
 /**
  * Panel de un rol: layout comun (cabecera, menu de ADMIN) y su contenido. ADMIN entra a todos (RN-16).
@@ -47,16 +29,15 @@ function panel(area: Area, rol: Rol, titulo: string, descripcion: string): Route
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: () => destinoInicial() },
   {
-    // Provisional: F-05 conecta aqui el login real.
     path: 'login',
     title: 'Ingresar · Cevichería Lourdes',
     canActivate: [invitadoGuard],
-    loadComponent: () => import('./features/inicio/pages/inicio-page').then((m) => m.InicioPage),
+    loadComponent: () => import('./features/login/pages/login-page').then((m) => m.LoginPage),
   },
   panel('mozo', 'MOZO', 'Mesas', 'Aquí verás las 14 mesas y tomarás pedidos.'),
   panel('cocina', 'COCINA', 'Cola de cocina', 'Aquí llegarán los pedidos en orden de llegada.'),
   panel('caja', 'ADMIN', 'Caja', 'Aquí abrirás la caja del día y cobrarás las cuentas.'),
   panel('admin', 'ADMIN', 'Administración', 'Aquí gestionarás usuarios, carta e insumos.'),
-  ...rutasDesarrollo,
+  ...RUTAS_DESARROLLO,
   { path: '**', redirectTo: () => destinoInicial() },
 ];

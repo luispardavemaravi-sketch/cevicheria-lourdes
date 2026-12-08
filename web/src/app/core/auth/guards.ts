@@ -47,3 +47,23 @@ export function destinoInicial(): string {
   const rol = inject(AuthStore).rol();
   return rol === null ? '/login' : PANEL_POR_ROL[rol];
 }
+
+/** Rol que exige cada panel (las rutas de app.routes.ts). */
+const ROL_POR_PANEL: Record<string, Rol> = {
+  mozo: 'MOZO',
+  cocina: 'COCINA',
+  caja: 'ADMIN',
+  admin: 'ADMIN',
+};
+
+/**
+ * A donde ir tras el login: `volver` (la ruta que pidio antes de tener sesion) si es un panel de la app que su rol
+ * puede abrir; si no, su panel. Nunca una URL externa ni `//host` (redireccion abierta).
+ */
+export function destinoTrasLogin(rol: Rol, volver: string | null | undefined): string {
+  const area = /^\/([a-z]+)(?:[/?#]|$)/.exec(volver ?? '')?.[1];
+  const requerido = area ? ROL_POR_PANEL[area] : undefined;
+  return volver && requerido && (rol === requerido || rol === 'ADMIN')
+    ? volver
+    : PANEL_POR_ROL[rol];
+}

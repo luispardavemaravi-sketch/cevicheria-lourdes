@@ -4,7 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { ToastService } from '../../shared/ui/toast/toast.service';
 import { AuthStore } from './auth.store';
 import { SESION_MOZO } from '../../../testing/sesiones';
-import { destinoInicial, invitadoGuard, rolGuard } from './guards';
+import { destinoInicial, destinoTrasLogin, invitadoGuard, rolGuard } from './guards';
 import type { Rol } from './sesion';
 
 @Component({ selector: 'app-vacio', template: '' })
@@ -95,5 +95,30 @@ describe('guards por rol', () => {
     expect(router.url).toBe('/cocina');
     await router.navigateByUrl('/admin');
     expect(router.url).toBe('/cocina');
+  });
+});
+
+describe('destinoTrasLogin', () => {
+  it('usa volver si el rol puede abrir ese panel', () => {
+    expect(destinoTrasLogin('ADMIN', '/mozo')).toBe('/mozo');
+    expect(destinoTrasLogin('MOZO', '/mozo?x=1')).toBe('/mozo?x=1');
+    expect(destinoTrasLogin('COCINA', '/cocina')).toBe('/cocina');
+  });
+
+  it('si no, va al panel del rol', () => {
+    expect(destinoTrasLogin('MOZO', '/caja')).toBe('/mozo');
+    expect(destinoTrasLogin('COCINA', undefined)).toBe('/cocina');
+    expect(destinoTrasLogin('ADMIN', '/ui')).toBe('/caja');
+  });
+
+  it('nunca a otro sitio (redireccion abierta)', () => {
+    for (const malo of [
+      '//evil.pe/mozo',
+      'https://evil.pe/mozo',
+      '/\\evil.pe/mozo',
+      'javascript:alert(1)',
+    ]) {
+      expect(destinoTrasLogin('ADMIN', malo), malo).toBe('/caja');
+    }
   });
 });

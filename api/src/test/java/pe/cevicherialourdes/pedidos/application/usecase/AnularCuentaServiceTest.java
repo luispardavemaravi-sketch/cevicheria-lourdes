@@ -23,6 +23,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import pe.cevicherialourdes.pedidos.domain.model.AvisoPedidoListo;
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoCuenta;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoPedido;
@@ -35,6 +36,7 @@ import pe.cevicherialourdes.pedidos.domain.model.PedidoAnulado;
 import pe.cevicherialourdes.pedidos.domain.model.TipoCuenta;
 import pe.cevicherialourdes.pedidos.domain.port.out.CuentaRepositorio;
 import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorMesas;
+import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorPedidosListos;
 import pe.cevicherialourdes.pedidos.domain.port.out.PedidoRepositorio;
 import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
 import pe.cevicherialourdes.shared.domain.model.Dinero;
@@ -49,9 +51,11 @@ class AnularCuentaServiceTest {
     @Mock PedidoRepositorio pedidos;
     @Mock NotificadorMesas mesas;
     @Mock NotificadorCocina cocina;
+    @Mock NotificadorPedidosListos listos;
 
     private AnularCuentaService servicio() {
-        return new AnularCuentaService(cuentas, pedidos, mesas, cocina, Clock.fixed(AHORA, ZoneId.of("America/Lima")));
+        return new AnularCuentaService(cuentas, pedidos, mesas, cocina, listos,
+                Clock.fixed(AHORA, ZoneId.of("America/Lima")));
     }
 
     private static Cuenta mesa5(EstadoCuenta estado) {
@@ -84,6 +88,25 @@ class AnularCuentaServiceTest {
         verify(cocina).pedidoAnulado(new PedidoAnulado(50L, 20L, 5));
         verify(cocina).pedidoAnulado(new PedidoAnulado(51L, 20L, 5));
         verifyNoMoreInteractions(cocina);
+        verifyNoInteractions(listos);
+    }
+
+    /** RN-20: lo LISTO no se revierte, pero los mozos reciben PEDIDO_ANULADO por cada uno para quitar el aviso. */
+    @Test
+    void mesaConPedidosListos_avisaALosMozosPorCadaUno() {
+        when(cuentas.buscarPorId(20L)).thenReturn(Optional.of(mesa5(EstadoCuenta.ABIERTA)));
+        when(cuentas.guardar(any())).thenAnswer(i -> i.getArgument(0));
+        when(pedidos.pendientesDeCuenta(20L)).thenReturn(List.of());
+        when(pedidos.idsListosDeCuenta(20L)).thenReturn(List.of(52L, 53L));
+
+        var r = servicio().anular(20L, "Se fueron", 1L);
+
+        assertThat(r.pedidosRetirados()).isZero();
+        verify(listos).avisar(new AvisoPedidoListo(AvisoPedidoListo.Tipo.PEDIDO_ANULADO, 52L, 20L, 5, null, AHORA));
+        verify(listos).avisar(new AvisoPedidoListo(AvisoPedidoListo.Tipo.PEDIDO_ANULADO, 53L, 20L, 5, null, AHORA));
+        verifyNoMoreInteractions(listos);
+        verify(pedidos, never()).actualizarEstado(any());
+        verifyNoInteractions(cocina);
     }
 
     @Test
@@ -94,7 +117,7 @@ class AnularCuentaServiceTest {
         when(pedidos.pendientesDeCuenta(30L)).thenReturn(List.of());
 
         assertThat(servicio().anular(30L, "No volvio", 1L).pedidosRetirados()).isZero();
-        verifyNoInteractions(mesas, cocina);
+        verifyNoInteractions(mesas, cocina, listos);
     }
 
     @Test
@@ -104,7 +127,7 @@ class AnularCuentaServiceTest {
         assertThatThrownBy(() -> servicio().anular(99L, "x", 1L))
                 .isInstanceOf(RecursoNoEncontradoException.class)
                 .hasFieldOrPropertyWithValue("codigo", "CUENTA_NO_ENCONTRADA");
-        verifyNoInteractions(pedidos, mesas, cocina);
+        verifyNoInteractions(pedidos, mesas, cocina, listos);
     }
 
     @Test
@@ -114,7 +137,7 @@ class AnularCuentaServiceTest {
         assertThatThrownBy(() -> servicio().anular(20L, "x", 1L))
                 .hasFieldOrPropertyWithValue("codigo", "CUENTA_PAGADA");
         verify(cuentas, never()).guardar(any());
-        verifyNoInteractions(pedidos, mesas);
+        verifyNoInteractions(pedidos, mesas, listos);
     }
 
     @Test

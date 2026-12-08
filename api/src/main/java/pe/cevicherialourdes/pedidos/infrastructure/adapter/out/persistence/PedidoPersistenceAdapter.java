@@ -103,6 +103,11 @@ class PedidoPersistenceAdapter implements PedidoRepositorio {
         return jpa.idsPendientesDeCuenta(cuentaId).stream().map(this::buscarPorId).flatMap(Optional::stream).toList();
     }
 
+    @Override
+    public List<Long> idsListosDeCuenta(Long cuentaId) {
+        return jpa.idsListosDeCuenta(cuentaId);
+    }
+
     private List<DetallePedido> lineas(Long pedidoId) {
         @SuppressWarnings("unchecked")
         List<Object[]> sinFilas = em.createNativeQuery("""

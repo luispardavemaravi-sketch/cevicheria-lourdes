@@ -8,4 +8,9 @@ interface PedidoJpaRepository extends JpaRepository<PedidoEntity, Long> {
             SELECT id FROM pedido WHERE cuenta_id = :cuentaId AND estado = 'PENDIENTE'
             ORDER BY creado_en, id""", nativeQuery = true)
     java.util.List<Long> idsPendientesDeCuenta(Long cuentaId);
+
+    @org.springframework.data.jpa.repository.Query(value = """
+            SELECT id FROM pedido WHERE cuenta_id = :cuentaId AND estado = 'LISTO'
+            ORDER BY creado_en, id""", nativeQuery = true)
+    java.util.List<Long> idsListosDeCuenta(Long cuentaId);
 }

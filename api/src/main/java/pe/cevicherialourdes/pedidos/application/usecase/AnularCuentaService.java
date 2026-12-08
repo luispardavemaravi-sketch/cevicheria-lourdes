@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import pe.cevicherialourdes.pedidos.domain.model.AvisoPedidoListo;
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoMesa;
 import pe.cevicherialourdes.pedidos.domain.model.MesaEstadoCambiado;
@@ -18,13 +19,15 @@ import pe.cevicherialourdes.pedidos.domain.port.in.AnularCuentaUseCase;
 import pe.cevicherialourdes.pedidos.domain.port.out.CuentaRepositorio;
 import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorCocina;
 import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorMesas;
+import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorPedidosListos;
 import pe.cevicherialourdes.pedidos.domain.port.out.PedidoRepositorio;
 import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
 
 /**
  * Una transaccion: la cuenta queda ANULADA con la version leida (regla 11: un cobro o un pedido simultaneo ->
  * 409 CONFLICTO_CONCURRENTE), sus pedidos PENDIENTE salen de la cola y, si es de mesa, la mesa se libera
- * ({@code /topic/mesas} despues del commit).
+ * ({@code /topic/mesas} despues del commit). Los pedidos LISTO no se revierten (RN-20), pero ya no hay que llevarlos:
+ * los mozos reciben PEDIDO_ANULADO por cada uno en {@code /topic/pedidos-listos}, tambien despues del commit.
  */
 @Service
 public class AnularCuentaService implements AnularCuentaUseCase {
@@ -35,14 +38,16 @@ public class AnularCuentaService implements AnularCuentaUseCase {
     private final PedidoRepositorio pedidos;
     private final NotificadorMesas mesas;
     private final NotificadorCocina cocina;
+    private final NotificadorPedidosListos listos;
     private final Clock clock;
 
     public AnularCuentaService(CuentaRepositorio cuentas, PedidoRepositorio pedidos, NotificadorMesas mesas,
-                               NotificadorCocina cocina, Clock clock) {
+                               NotificadorCocina cocina, NotificadorPedidosListos listos, Clock clock) {
         this.cuentas = cuentas;
         this.pedidos = pedidos;
         this.mesas = mesas;
         this.cocina = cocina;
+        this.listos = listos;
         this.clock = clock;
     }
 
@@ -65,6 +70,11 @@ public class AnularCuentaService implements AnularCuentaUseCase {
                             anulada.getMesa().valor()));
                 }
             }
+        }
+        Integer mesa = anulada.getMesa() == null ? null : anulada.getMesa().valor();
+        for (Long listo : pedidos.idsListosDeCuenta(cuentaId)) {
+            listos.avisar(new AvisoPedidoListo(AvisoPedidoListo.Tipo.PEDIDO_ANULADO, listo, anulada.getId(), mesa,
+                    anulada.getClienteNombre(), ahora));
         }
         if (anulada.getTipo() == TipoCuenta.MESA) {
             mesas.estadoCambiado(new MesaEstadoCambiado(anulada.getMesa().valor(), EstadoMesa.LIBRE));

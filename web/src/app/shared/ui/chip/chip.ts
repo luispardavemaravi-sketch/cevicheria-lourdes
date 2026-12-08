@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
+import { LucideCheck } from '@lucide/angular';
 import { vibrar } from '../../util/haptica';
 
 /**
@@ -10,6 +11,7 @@ import { vibrar } from '../../util/haptica';
 @Component({
   // eslint-disable-next-line @angular-eslint/component-selector -- sobre <button> nativo: conserva foco, teclado y semantica.
   selector: 'button[appChip]',
+  imports: [LucideCheck],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class]': 'clases()',
@@ -19,15 +21,7 @@ import { vibrar } from '../../util/haptica';
   },
   template: `
     @if (seleccionado()) {
-      <svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path
-          d="m3 8.5 3 3 7-7"
-          stroke="currentColor"
-          stroke-width="2.2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        />
-      </svg>
+      <svg lucideCheck class="size-4 shrink-0" [strokeWidth]="3"></svg>
     }
     <ng-content />
   `,
@@ -42,7 +36,7 @@ export class Chip {
       'disabled:cursor-not-allowed disabled:opacity-50',
       this.seleccionado()
         ? 'bg-primary-700 text-white ring-1 ring-primary-700'
-        : 'bg-superficie text-texto ring-1 ring-borde hover:bg-superficie-alta',
+        : 'bg-superficie text-texto ring-1 ring-borde-fuerte hover:bg-superficie-alta',
     ].join(' '),
   );
 

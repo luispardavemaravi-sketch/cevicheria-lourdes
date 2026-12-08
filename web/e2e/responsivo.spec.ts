@@ -1,0 +1,86 @@
+import { mkdirSync } from 'node:fs';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { esperarAnimaciones } from './accesibilidad';
+
+/**
+ * F-03: el catalogo en 7 anchos reales (celulares chicos y grandes, tablet, laptop, pantalla de cocina),
+ * en tema claro y cocina. Cada caso adjunta su captura al reporte; con CAPTURAS=1 ademas guarda las de
+ * celular, tablet y PC en docs/capturas/F-03 (las que van en el PR).
+ *
+ * Corre en un solo proyecto (fija el ancho a mano) y con pantalla tactil sin `isMobile`: Chromium no
+ * dibuja bien las capturas de pagina completa con `isMobile`.
+ */
+const ANCHOS = [360, 390, 430, 768, 1024, 1280, 1920] as const;
+const PARA_EL_PR: readonly number[] = [390, 1024, 1920];
+const CARPETA = '../docs/capturas/F-03';
+
+/** Mesas: 2 columnas en celular, 4 desde 640 px, 7 desde 1280 px. */
+function columnasEsperadas(ancho: number): number {
+  if (ancho >= 1280) return 7;
+  if (ancho >= 640) return 4;
+  return 2;
+}
+
+test.describe('F-03 responsivo', () => {
+  test.skip(!!process.env['E2E_BASE_URL'], 'El catalogo /ui solo existe en desarrollo (ng serve)');
+  // Solo en el proyecto caja-tablet (1024 px, tactil sin isMobile): fija el ancho a mano.
+  test.skip(({ viewport }) => viewport?.width !== 1024, 'Basta un proyecto');
+
+  for (const ancho of ANCHOS) {
+    test(`${ancho} px: sin desborde, mesas en ${columnasEsperadas(ancho)} columnas, tema claro y cocina`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width: ancho, height: 900 });
+      await page.goto('/ui');
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Catálogo de componentes' }),
+      ).toBeVisible();
+      await esperarAnimaciones(page);
+
+      const desborde = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(desborde, 'nada se sale por la derecha').toBeLessThanOrEqual(0);
+
+      const columnas = await page
+        .locator('app-tarjeta-mesa')
+        .first()
+        .locator('xpath=..')
+        .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
+      expect(columnas).toBe(columnasEsperadas(ancho));
+
+      const teclado = await page.getByRole('group', { name: 'Teclado numérico' }).boundingBox();
+      expect(teclado!.width).toBeLessThanOrEqual(400);
+
+      await capturar(page, info, ancho, 'claro');
+
+      await page.getByRole('button', { name: 'Tema cocina' }).click();
+      await expect(page.locator('html')).toHaveClass(/tema-cocina/);
+      // El tema pinta toda la pagina, no solo los componentes: el fondo del body es el oscuro de cocina.
+      await expect
+        .poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor))
+        .toBe('rgb(2, 6, 23)');
+      await esperarAnimaciones(page);
+
+      await capturar(page, info, ancho, 'cocina');
+    });
+  }
+});
+
+async function capturar(
+  page: Page,
+  info: TestInfo,
+  ancho: number,
+  tema: 'claro' | 'cocina',
+): Promise<void> {
+  const imagen = await page.screenshot({ fullPage: true, animations: 'disabled' });
+  await info.attach(`catalogo-${ancho}-${tema}`, { body: imagen, contentType: 'image/png' });
+  if (process.env['CAPTURAS'] && PARA_EL_PR.includes(ancho)) {
+    mkdirSync(CARPETA, { recursive: true });
+    await page.screenshot({
+      path: `${CARPETA}/catalogo-${ancho}-${tema}.png`,
+      fullPage: true,
+      animations: 'disabled',
+    });
+  }
+}

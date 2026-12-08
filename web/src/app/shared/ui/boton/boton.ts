@@ -7,16 +7,18 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { LucideLoaderCircle } from '@lucide/angular';
 
 export type VarianteBoton = 'primario' | 'secundario' | 'exito' | 'peligro' | 'fantasma';
 export type TamanoBoton = 'normal' | 'grande';
 
 const VARIANTES: Record<VarianteBoton, string> = {
-  primario: 'bg-primary-700 text-white hover:bg-primary-800',
-  secundario: 'bg-superficie text-texto ring-1 ring-borde hover:bg-superficie-alta',
-  exito: 'bg-accent-500 text-neutral-900 hover:bg-accent-400',
-  peligro: 'bg-peligro-600 text-white hover:bg-peligro-700',
-  fantasma: 'bg-transparent text-primary-700 hover:bg-primary-50',
+  primario: 'bg-primary-700 text-white shadow-tarjeta hover:bg-primary-800',
+  secundario:
+    'bg-superficie text-texto shadow-tarjeta ring-1 ring-borde-fuerte hover:bg-superficie-alta',
+  exito: 'bg-accent-500 text-neutral-900 shadow-tarjeta hover:bg-accent-400',
+  peligro: 'bg-peligro-600 text-white shadow-tarjeta hover:bg-peligro-700',
+  fantasma: 'bg-transparent text-enlace hover:bg-superficie-alta',
 };
 
 const TAMANOS: Record<TamanoBoton, string> = {
@@ -45,6 +47,7 @@ const VIDA_MAXIMA_ONDA_MS = 600;
 @Component({
   // eslint-disable-next-line @angular-eslint/component-selector -- sobre <button> nativo: conserva foco, teclado y semantica.
   selector: 'button[appBoton]',
+  imports: [LucideLoaderCircle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class]': 'clases()',
@@ -65,15 +68,7 @@ const VIDA_MAXIMA_ONDA_MS = 600;
       ></span>
     }
     @if (cargando()) {
-      <svg class="size-5 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity="0.25" />
-        <path
-          d="M21 12a9 9 0 0 0-9-9"
-          stroke="currentColor"
-          stroke-width="3"
-          stroke-linecap="round"
-        />
-      </svg>
+      <svg lucideLoaderCircle class="relative size-5 shrink-0 animate-spin"></svg>
     }
     <span class="relative inline-flex items-center gap-2"><ng-content /></span>
   `,

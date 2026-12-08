@@ -22,9 +22,9 @@ export class Tarjeta {
 
   protected readonly clases = computed(() =>
     [
-      'block rounded-2xl bg-superficie p-4 text-left text-texto shadow-sm ring-1 ring-borde',
+      'block rounded-2xl bg-superficie p-4 text-left text-texto ring-1 ring-borde',
       this.indice() === null ? '' : 'cascada',
-      this.interactiva() ? 'press hover:bg-superficie-alta' : '',
+      this.interactiva() ? 'press elevable' : 'shadow-tarjeta',
     ].join(' '),
   );
 }

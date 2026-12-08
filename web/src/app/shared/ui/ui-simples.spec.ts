@@ -71,7 +71,7 @@ describe('componentes simples de shared/ui', () => {
     it('es decorativo y dibuja las lineas pedidas, la ultima mas corta', async () => {
       const { raiz } = await crear();
       const texto = raiz.querySelector('#texto')!;
-      const lineas = texto.querySelectorAll('.animate-brillo');
+      const lineas = texto.querySelectorAll('.shimmer');
 
       expect(texto.getAttribute('aria-hidden')).toBe('true');
       expect(lineas).toHaveLength(3);
@@ -81,19 +81,21 @@ describe('componentes simples de shared/ui', () => {
   });
 
   describe('BadgeEstado', () => {
-    it('muestra texto y color del tono, con pulso opcional', async () => {
+    it('muestra texto, icono y tinte del tono, con pulso opcional en el icono', async () => {
       const { fixture, raiz } = await crear();
       const badge = raiz.querySelector('app-badge-estado')!;
       expect(badge.textContent).toContain('Pedido listo');
-      expect(badge.className).toContain('bg-mesa-listo');
-      expect(badge.className).toContain('animate-pulso');
+      expect(badge.className).toContain('bg-tinte-info');
+      expect(badge.className).toContain('text-tinta-info');
+      expect(badge.querySelector('svg')).not.toBeNull();
+      expect(badge.querySelector('[data-pulso]')!.className).toContain('animate-pulso');
 
       fixture.componentInstance.tono.set('urgente');
       fixture.componentInstance.pulso.set(false);
       await fixture.whenStable();
 
-      expect(badge.className).toContain('bg-coral-500');
-      expect(badge.className).not.toContain('animate-pulso');
+      expect(badge.className).toContain('bg-tinte-coral');
+      expect(badge.querySelector('.animate-pulso')).toBeNull();
     });
   });
 });

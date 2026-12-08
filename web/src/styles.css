@@ -1,6 +1,7 @@
 /* Punto de entrada de estilos. Valores solo en styles/tokens.css (CLAUDE.md, regla 9 del frontend). */
 @import 'tailwindcss';
 @import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/bricolage-grotesque/wght.css';
 @import './styles/tokens.css';
 @import './styles/base.css';
 @import './styles/motion.css';

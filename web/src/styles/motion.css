@@ -2,14 +2,15 @@
  * Movimiento: solo transform y opacity, 150-250 ms. Sin @angular/animations:
  * las entradas y salidas usan animate.enter / animate.leave con estas clases.
  */
-/* Solo escala: bajar la opacidad del badge tambien bajaria el contraste de su texto por debajo de AA. */
+
+/* Solo escala: bajar la opacidad tambien bajaria el contraste del texto por debajo de AA. */
 @keyframes pulso {
   0%,
   100% {
     transform: scale(1);
   }
   50% {
-    transform: scale(1.06);
+    transform: scale(1.12);
   }
 }
 
@@ -65,19 +66,64 @@
   }
 }
 
-/* Skeleton: respiracion suave mientras carga. */
-@keyframes brillo {
+/* Error de PIN: sacudida horizontal corta. */
+@keyframes sacudir {
   0%,
   100% {
-    opacity: 1;
+    transform: translateX(0);
   }
-  50% {
-    opacity: 0.55;
+  20%,
+  60% {
+    transform: translateX(-0.5rem);
+  }
+  40%,
+  80% {
+    transform: translateX(0.5rem);
   }
 }
 
-/* Ripple del boton: crece desde el punto tocado y se desvanece. */
+/* Punto del PIN que se llena. */
+@keyframes llenar {
+  from {
+    transform: scale(0.3);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+/* Skeleton: un reflejo que cruza de izquierda a derecha (solo transform). */
+@keyframes reflejo {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@utility shimmer {
+  position: relative;
+  overflow: hidden;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(90deg, transparent, var(--color-brillo), transparent);
+    animation: reflejo 1.4s ease-in-out infinite;
+  }
+}
+
+/*
+ * Ripple del boton: crece desde el punto tocado y se desvanece del todo (opacidad 0 en el ultimo fotograma y
+ * `forwards`): nunca queda mancha aunque el boton tarde en quitar el <span>.
+ */
 @keyframes onda {
+  from {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.28;
+  }
   to {
     transform: translate(-50%, -50%) scale(1);
     opacity: 0;
@@ -88,9 +134,8 @@
   position: absolute;
   border-radius: 9999px;
   background-color: currentColor;
-  opacity: 0.22;
+  opacity: 0;
   pointer-events: none;
-  transform: translate(-50%, -50%) scale(0);
   animation: onda var(--duration-slow) var(--ease-estandar) forwards;
 }
 
@@ -107,7 +152,7 @@
 
 /* Todo elemento tocable: se hunde al presionar. */
 @utility press {
-  transition-property: transform, background-color, color, box-shadow, opacity;
+  transition-property: transform, background-color, color, box-shadow, border-color, opacity;
   transition-duration: var(--duration-fast);
   transition-timing-function: var(--ease-estandar);
   &:active:not(:disabled) {
@@ -115,13 +160,29 @@
   }
 }
 
+/* Elevacion: la tarjeta tocable sube su sombra al pasar el puntero (solo con mouse) o al presionar. */
+@utility elevable {
+  box-shadow: var(--shadow-tarjeta);
+  &:active:not(:disabled) {
+    box-shadow: var(--shadow-elevada);
+  }
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      box-shadow: var(--shadow-elevada);
+    }
+  }
+}
+
 /* Cascada: cada hijo entra con un retraso segun --i (lo fija la plantilla con [style.--i]). */
 @utility cascada {
   animation: var(--animate-entrada);
-  animation-delay: calc(min(var(--i, 0), 12) * 35ms);
+  animation-delay: calc(min(var(--i, 0), 14) * 30ms);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .onda {
+    display: none;
+  }
   *,
   *::before,
   *::after {

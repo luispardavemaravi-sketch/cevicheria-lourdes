@@ -1,17 +1,20 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   type ElementRef,
+  inject,
   input,
   model,
   viewChild,
 } from '@angular/core';
+import { LucideX } from '@lucide/angular';
+import { Toasts } from '../toast/toasts';
+import { CapaSuperiorService } from './capa-superior.service';
 
 export type ModoDialogo = 'centro' | 'hoja';
-
-let contador = 0;
 
 /**
  * Dialogo modal sobre <dialog> nativo: el navegador atrapa el foco, cierra con Esc, vuelve el foco al boton
@@ -27,6 +30,7 @@ let contador = 0;
  */
 @Component({
   selector: 'app-dialogo',
+  imports: [LucideX, Toasts],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- El teclado ya cierra con Esc (nativo de <dialog>); el clic en el fondo es solo un atajo de puntero. -->
@@ -53,14 +57,7 @@ let contador = 0;
             aria-label="Cerrar"
             (click)="abierto.set(false)"
           >
-            <svg class="size-5" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path
-                d="m5 5 10 10M15 5 5 15"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-              />
-            </svg>
+            <svg lucideX class="size-5"></svg>
           </button>
         </header>
         <div class="text-texto"><ng-content /></div>
@@ -68,6 +65,8 @@ let contador = 0;
           <ng-content select="[acciones]" />
         </footer>
       </div>
+      <!-- Lo de fuera de un dialogo modal queda inerte: los toasts se muestran aqui mientras este arriba. -->
+      <app-toasts [dialogo]="id" />
     </dialog>
   `,
 })
@@ -80,13 +79,14 @@ export class Dialogo {
   readonly cerrarAlTocarFondo = input(true);
 
   private readonly dialogo = viewChild.required<ElementRef<HTMLDialogElement>>('dialogo');
-  private readonly id = ++contador;
+  private readonly capa = inject(CapaSuperiorService);
+  protected readonly id = this.capa.nuevoId();
   protected readonly idTitulo = `dialogo-titulo-${this.id}`;
   protected readonly idDescripcion = `dialogo-descripcion-${this.id}`;
 
   protected readonly clases = computed(() =>
     [
-      'bg-superficie text-texto shadow-xl backdrop:bg-neutral-950/50',
+      'bg-superficie text-texto shadow-elevada ring-1 ring-borde',
       this.modo() === 'hoja'
         ? 'mx-0 mt-auto mb-0 w-full max-w-none rounded-t-3xl pb-seguro open:animate-subir sm:m-auto sm:max-w-lg sm:rounded-3xl sm:pb-0 sm:open:animate-entrada'
         : 'm-auto w-11/12 max-w-lg rounded-3xl open:animate-entrada',
@@ -98,10 +98,15 @@ export class Dialogo {
       const elemento = this.dialogo().nativeElement;
       if (this.abierto() && !elemento.open) {
         elemento.showModal();
+        this.capa.abrir(this.id);
       } else if (!this.abierto() && elemento.open) {
         elemento.close();
       }
+      if (!this.abierto()) {
+        this.capa.cerrar(this.id);
+      }
     });
+    inject(DestroyRef).onDestroy(() => this.capa.cerrar(this.id));
   }
 
   /** Un clic cuyo destino es el propio <dialog> cayo sobre el fondo oscuro, fuera del contenido. */

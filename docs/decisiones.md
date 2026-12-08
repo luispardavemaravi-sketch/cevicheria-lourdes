@@ -285,3 +285,13 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
   - El e2e de accesibilidad espera a que terminen las animaciones finitas antes de medir: axe juzga el estado estable, no un fotograma de la entrada en cascada.
   - Ripple de 250 ms (dentro del rango 150–250 ms de CLAUDE.md), con limpieza por `animationend` y respaldo por temporizador.
   - Catálogo `/ui` solo en desarrollo (`isDevMode()`): sirve para revisar a ojo y para que los e2e pasen axe sobre cada componente, sin agregar una pantalla al producto.
+  - Revisión del usuario (PR #47), correcciones:
+    - PIN: `app-indicador-pin` muestra 4 puntos que se llenan; nunca los dígitos (ni en el DOM ni en el nombre accesible). Al fallar: sacudida + vibración de error + puntos en rojo hasta el siguiente dígito (el error se ve también con `prefers-reduced-motion`).
+    - Tema cocina en `<html>` (`TemaService`): antes solo se aplicaba a un contenedor y el fondo de la página quedaba blanco.
+    - Toasts dentro de diálogos: con un `<dialog>` modal abierto el navegador deja inerte todo lo de fuera, incluso un popover (probado). Cada `app-dialogo` lleva su propio `app-toasts` y `CapaSuperiorService` decide cuál muestra: el del diálogo de arriba, o el de la raíz si no hay. Mismo estilo sólido (mar profundo, texto claro) en todos los anchos.
+    - Velo del diálogo: `dialog::backdrop` al 55 % con `blur(3px)`.
+    - Ripple: opacidad 0 en el estado base y en el último fotograma; nunca queda mancha. Con reduced motion no se dibuja.
+    - Paleta: estados con tinte + borde/texto fuertes; "pedido listo" pasa de azul a índigo para separarse del primario cian. Contrastes medidos ≥ 4,86:1.
+    - Dependencias nuevas: `@lucide/angular` (iconos locales, componentes standalone y signals, un import por icono) y `@fontsource-variable/bricolage-grotesque` (tipografía de marca local). Ninguna carga recursos de internet.
+    - Tarjeta de mesa como elemento (`app-tarjeta-mesa` con un `<button>` dentro): su nombre accesible es el texto visible (WCAG 2.5.3, lo marcó axe con `aria-label`).
+    - Responsivo: `e2e/responsivo.spec.ts` recorre 360/390/430/768/1024/1280/1920 en claro y cocina (sin desborde, mesas 2→4→7 columnas, teclado ≤ 400 px) y adjunta capturas; con `CAPTURAS=1` guarda las del PR en `docs/capturas/F-03`. Se corre con pantalla táctil sin `isMobile`: Chromium dibuja en blanco la captura de página completa con `isMobile`.

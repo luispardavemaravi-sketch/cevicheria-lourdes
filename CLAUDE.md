@@ -134,7 +134,7 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 - HU-16 Marcar ENTREGADO + aviso al mozo en `/topic/pedidos-listos`.
 - HU-26 Ranking de platos por rango de fechas.
 
-**Backlog (no implementar salvo pedido):** HU-20 pago mixto, HU-27 pedidos por hora.
+**Backlog (no implementar salvo pedido):** HU-20 pago mixto, HU-27 pedidos por hora, HU-32 cerrar las sesiones WebSocket del usuario al revocar sus credenciales (issue #37, después del go-live).
 
 ## API (`/api/v1`)
 

@@ -210,3 +210,8 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
 - [HU-02] Riesgo residual: la validación ocurre en el `CONNECT`, así que una sesión STOMP que ya estaba abierta al desactivar al usuario sigue recibiendo mensajes hasta que se desconecte.
   - Se acepta hasta después del go-live; lo cierra **HU-32 (issue #37)**: cerrar las sesiones WebSocket del usuario al revocar sus credenciales.
   - No lleva test `@Disabled` porque HU-32 aún no está en ningún sprint de CLAUDE.md.
+- [HU-11] `GET /mesas` (MOZO; ADMIN hereda) devuelve **siempre las 14 mesas sin paginar**: son filas fijas de la tabla `mesa` (RN-13), no un listado que crezca, así que la regla 8 no aplica.
+  - Una sola consulta nativa (`TableroMesasJpaAdapter`): `mesa LEFT JOIN cuenta ABIERTA LEFT JOIN pedido LISTO`, agrupada por mesa. `MesasIT.unaSolaConsulta_sinNMasUno` cuenta los statements con las estadísticas de Hibernate (= 1).
+  - Estado: sin cuenta ABIERTA → `LIBRE`; con cuenta y algún pedido `LISTO` sin entregar → `PEDIDO_LISTO` (pesa más que ocupada: es lo primero que el mozo debe atender); si no → `OCUPADA`. Lo decide `SituacionMesa.estado()` en el dominio. Una cuenta PAGADA o ANULADA deja la mesa LIBRE.
+  - En vivo: `/topic/mesas` ya anuncia `MESA_LIBERADA` (HU-19, HU-31) y HU-16 anuncia los pedidos listos en `/topic/pedidos-listos`. **No** se agrega `MESA_OCUPADA`: si dos mozos abren la misma mesa, el segundo recibe 409 `MESA_OCUPADA` (RN-13) y la pantalla se refresca con este GET. Si el negocio lo pide, es un evento más en el mismo tópico.
+- [HU-11] CLAUDE.md: HU-32 (issue #37) pasa al Backlog.

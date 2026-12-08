@@ -55,3 +55,8 @@
   --color-sobre-aviso-nada: var(--color-neutral-50);
   color-scheme: dark;
 }
+
+/* Respeta la barra de gestos / muesca del celular en elementos fijos al borde inferior. */
+@utility pb-seguro {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}

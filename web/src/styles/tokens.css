@@ -137,6 +137,8 @@
   --animate-destello: destello 900ms var(--ease-estandar) 1;
   --animate-entrada: entrada var(--duration-base) var(--ease-estandar) both;
   --animate-salida: salida var(--duration-fast) var(--ease-estandar) both;
+  --animate-subir: subir var(--duration-slow) var(--ease-estandar) both;
+  --animate-brillo: brillo 1.4s ease-in-out infinite;
 }
 
 :root {

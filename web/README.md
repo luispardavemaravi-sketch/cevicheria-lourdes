@@ -47,6 +47,22 @@ Los colores, los tiempos de animación y los tamaños de toque viven **solo** en
 
 Utilidades propias: `press` (se hunde al tocar), `cascada` (entrada escalonada con `--i`), `duration-fast|base|slow`, `animate-pulso|parpadeo|destello|entrada|salida`, `.cifras` (números de ancho fijo) y `.tema-cocina` (tema oscuro). Con `prefers-reduced-motion` todas las animaciones se apagan.
 
+## Design system (`src/app/shared/ui`)
+
+Catálogo vivo en **`http://localhost:4200/ui`** (solo con `npm start`; no existe en el build de producción).
+
+| Componente | Uso |
+| --- | --- |
+| `button[appBoton]` | Botón sobre `<button>` nativo: `variante` primario/secundario/exito/peligro/fantasma, `tamano` normal (48 px) o grande (72 px), `bloque`, `cargando` (se deshabilita y anuncia `aria-busy`), `deshabilitado`. Ripple y press. |
+| `button[appChip]` | Opción que se activa con un toque (`[(seleccionado)]`), con `aria-pressed` y check. |
+| `app-tarjeta`, `button[appTarjeta]` | Superficie; tocable con `interactiva`; `indice` para la entrada en cascada. |
+| `app-skeleton` | Marcador decorativo (`forma` texto/bloque/circulo, `lineas`). El contenedor lleva `aria-busy`. |
+| `app-badge-estado` | Estado con color + texto (`tono` libre/ocupada/listo/pendiente/preparando/hecho/urgente/peligro/neutro, `pulso`). |
+| `app-dialogo` | Modal sobre `<dialog>` nativo (foco, Esc, fondo). `modo="hoja"` sube desde abajo en el celular. Acciones con el atributo `acciones`. |
+| `app-teclado-numerico` | Teclado de 72 px para PIN y montos; emite `digito`, `borrar`, `accion`. |
+| `ToastService` + `app-toasts` | `exito/error/info/aviso(mensaje, { duracionMs, accion })`; máx. 3; errores como `role="alert"`. |
+| `vibrar()` (`shared/util/haptica`) | Vibración corta si el navegador la ofrece (iOS no). |
+
 ## Estructura
 
 ```

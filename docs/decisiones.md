@@ -277,3 +277,11 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
   - `resolver 127.0.0.11 valid=10s` + `proxy_pass` con variable: si el contenedor de la API se reinicia y cambia de IP, Nginx la vuelve a encontrar sin reiniciarse.
   - CI: nuevo job `e2e-stack` que levanta `docker compose --profile full` con secretos aleatorios y corre Playwright contra `http://localhost`. Las pruebas de `e2e/despliegue.spec.ts` se saltan (con motivo) cuando no hay `E2E_BASE_URL`, porque con `ng serve` no hay Nginx que probar.
   - Los contenedores llevan `restart: unless-stopped` para volver solos tras reiniciar la laptop.
+- [F-03] Design system en `web/src/app/shared/ui`.
+  - Botón, chip y tarjeta tocable son componentes con selector de atributo sobre `<button>` nativo (`button[appBoton]`), no elementos propios: se conserva gratis el foco, Enter/Espacio, `disabled` y la semántica. La regla de lint de selectores se desactiva solo en esa línea, con el motivo.
+  - El botón se deshabilita solo mientras `cargando` es true: un doble toque no puede enviar dos veces. Complementa la Idempotency-Key, no la reemplaza.
+  - Diálogo sobre `<dialog>` + `showModal()`: el navegador da el foco atrapado, Esc, el fondo y la devolución del foco. El clic en el fondo es un atajo de puntero (el teclado ya tiene Esc); `cerrarAlTocarFondo=false` para formularios que no deben perderse (cobro).
+  - El pulso de "pedido listo" anima solo la escala: también bajaba la opacidad y el texto blanco sobre azul caía a 4,36:1 en el punto más tenue (lo detectó axe).
+  - El e2e de accesibilidad espera a que terminen las animaciones finitas antes de medir: axe juzga el estado estable, no un fotograma de la entrada en cascada.
+  - Ripple de 250 ms (dentro del rango 150–250 ms de CLAUDE.md), con limpieza por `animationend` y respaldo por temporizador.
+  - Catálogo `/ui` solo en desarrollo (`isDevMode()`): sirve para revisar a ojo y para que los e2e pasen axe sobre cada componente, sin agregar una pantalla al producto.

@@ -67,13 +67,33 @@ class InsumosIT extends IntegracionBase {
     // ---- GET ---------------------------------------------------------------------------------
 
     @Test
+    void migracionV13_dejaLosNueveInsumosActivosEnOrden_yConservaInactivos_b05() {
+        ResponseEntity<Map> activos = listar(tokenDe("MOZO"), "");
+
+        assertThat(activos.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(nombres(activos)).containsExactly(
+                "Ceviche", "Jugo de ceviche", "Pescado de ceviche", "Cancha", "Camote",
+                "Chicharrón", "Cebolla", "Fideos", "Arroz con mariscos");
+        assertThat((List<Map<String, Object>>) activos.getBody().get("contenido"))
+                .extracting(i -> ((Number) i.get("orden")).intValue())
+                .containsExactly(1, 2, 3, 4, 5, 6, 7, 8, 9);
+
+        ResponseEntity<Map> todos = listar(admin, "?incluirInactivos=true");
+        List<Map<String, Object>> inactivos = ((List<Map<String, Object>>) todos.getBody().get("contenido")).stream()
+                .filter(i -> Boolean.FALSE.equals(i.get("activo"))).toList();
+        assertThat(inactivos).extracting(i -> (String) i.get("nombre"))
+                .contains("Lechuga", "Chaufa", "Parihuela");
+    }
+
+    @Test
     void mozoSinParametro_soloActivosOrdenados() {
         jdbc.update("UPDATE insumo SET activo = FALSE WHERE nombre = 'Cancha'");
 
         ResponseEntity<Map> r = listar(tokenDe("MOZO"), "");
 
         assertThat(r.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(nombres(r)).doesNotContain("Cancha").startsWith("Ceviche", "Chicharrón", "Camote");
+        assertThat(nombres(r)).doesNotContain("Cancha")
+                .startsWith("Ceviche", "Jugo de ceviche", "Pescado de ceviche", "Camote");
     }
 
     @Test

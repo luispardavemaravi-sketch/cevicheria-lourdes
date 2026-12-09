@@ -10,6 +10,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -17,9 +19,12 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
+import jakarta.persistence.EntityManagerFactory;
 import pe.cevicherialourdes.avisos.domain.model.AvisoInsumo;
 import pe.cevicherialourdes.avisos.domain.model.EstadoAviso;
+import pe.cevicherialourdes.avisos.domain.port.in.ListarAvisosUseCase;
 import pe.cevicherialourdes.avisos.domain.port.out.AvisoRepositorio;
+import pe.cevicherialourdes.shared.domain.model.Paginacion;
 import pe.cevicherialourdes.support.IntegracionBase;
 
 /** HU-28 contra PostgreSQL real. Cada prueba usa un insumo propio y lo borra al final. */
@@ -27,6 +32,8 @@ import pe.cevicherialourdes.support.IntegracionBase;
 class AvisosIT extends IntegracionBase {
 
     @Autowired AvisoRepositorio repositorio;
+    @Autowired ListarAvisosUseCase listar;
+    @Autowired EntityManagerFactory emf;
     @Autowired TransactionTemplate tx;
 
     private ResponseEntity<Map> avisar(String token, long insumoId, String prioridad) {
@@ -269,5 +276,77 @@ class AvisosIT extends IntegracionBase {
         assertThat(jdbc.queryForObject("SELECT estado FROM aviso_insumo WHERE id = ?", String.class, id))
                 .isEqualTo("PREPARANDO");
         borrarInsumo(insumo);
+    }
+
+    // ---- B-04: GET /avisos ------------------------------------------------------------------
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void listar_activosTrueExcluyeListo_yActivosFalseIncluyeTodos_b04() {
+        long insPendiente = crearInsumo(unico("Limon"), true);
+        long insPreparando = crearInsumo(unico("Cancha"), true);
+        long insListo = crearInsumo(unico("Camote"), true);
+        String mozo = tokenDe("MOZO");
+        String cocina = tokenDe("COCINA");
+        try {
+            long idPendiente = ((Number) avisar(mozo, insPendiente, "URGENTE").getBody().get("id")).longValue();
+            long idPreparando = ((Number) avisar(mozo, insPreparando, "NORMAL").getBody().get("id")).longValue();
+            atender(cocina, idPreparando, "PREPARANDO");
+            long idListo = ((Number) avisar(mozo, insListo, "NORMAL").getBody().get("id")).longValue();
+            atender(cocina, idListo, "PREPARANDO");
+            atender(cocina, idListo, "LISTO");
+
+            ResponseEntity<Map> activos = llamar(HttpMethod.GET, "/api/v1/avisos?activos=true&size=100", mozo, null,
+                    Map.class);
+            assertThat(activos.getStatusCode()).isEqualTo(HttpStatus.OK);
+            List<Map<String, Object>> listaActivos = (List<Map<String, Object>>) activos.getBody().get("contenido");
+            List<Long> idsActivos = listaActivos.stream().map(a -> ((Number) a.get("id")).longValue()).toList();
+            assertThat(idsActivos).contains(idPendiente, idPreparando).doesNotContain(idListo);
+            Map<String, Object> primero = listaActivos.stream()
+                    .filter(a -> ((Number) a.get("id")).longValue() == idPendiente).findFirst().orElseThrow();
+            assertThat(primero).containsEntry("estado", "PENDIENTE").containsEntry("prioridad", "URGENTE")
+                    .containsKey("insumo");
+
+            ResponseEntity<Map> todos = llamar(HttpMethod.GET, "/api/v1/avisos?activos=false&size=100", cocina, null,
+                    Map.class);
+            assertThat(todos.getStatusCode()).isEqualTo(HttpStatus.OK);
+            List<Long> idsTodos = ((List<Map<String, Object>>) todos.getBody().get("contenido")).stream()
+                    .map(a -> ((Number) a.get("id")).longValue()).toList();
+            assertThat(idsTodos).contains(idPendiente, idPreparando, idListo);
+
+            assertThat(llamar(HttpMethod.GET, "/api/v1/avisos", tokenAdmin(), null, Map.class).getStatusCode())
+                    .isEqualTo(HttpStatus.OK);
+            assertThat(llamar(HttpMethod.GET, "/api/v1/avisos", null, null, Map.class).getStatusCode())
+                    .isEqualTo(HttpStatus.UNAUTHORIZED);
+        } finally {
+            borrarInsumo(insPendiente);
+            borrarInsumo(insPreparando);
+            borrarInsumo(insListo);
+        }
+    }
+
+    @Test
+    void listar_consultasFijas_sinNMasUno_b04() {
+        List<Long> insumos = List.of(crearInsumo(unico("N1"), true), crearInsumo(unico("N2"), true),
+                crearInsumo(unico("N3"), true), crearInsumo(unico("N4"), true));
+        String mozo = tokenDe("MOZO");
+        try {
+            insumos.forEach(i -> avisar(mozo, i, "NORMAL"));
+            Statistics stats = emf.unwrap(SessionFactory.class).getStatistics();
+
+            stats.clear();
+            assertThat(listar.listar(true, new Paginacion(0, 1)).contenido()).hasSize(1);
+            long conUno = stats.getPrepareStatementCount();
+
+            stats.clear();
+            assertThat(listar.listar(true, new Paginacion(0, 4)).contenido()).hasSize(4);
+            long conCuatro = stats.getPrepareStatementCount();
+
+            assertThat(conCuatro).as("pagina + count + findAllById(insumos), sin N+1")
+                    .isEqualTo(conUno)
+                    .isLessThanOrEqualTo(3);
+        } finally {
+            insumos.forEach(this::borrarInsumo);
+        }
     }
 }

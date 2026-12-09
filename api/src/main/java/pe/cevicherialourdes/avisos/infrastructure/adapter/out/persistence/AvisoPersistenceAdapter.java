@@ -1,11 +1,17 @@
 package pe.cevicherialourdes.avisos.infrastructure.adapter.out.persistence;
 
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 
 import pe.cevicherialourdes.avisos.domain.model.AvisoInsumo;
@@ -13,6 +19,8 @@ import pe.cevicherialourdes.avisos.domain.model.EstadoAviso;
 import pe.cevicherialourdes.avisos.domain.model.Prioridad;
 import pe.cevicherialourdes.avisos.domain.port.out.AvisoRepositorio;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
+import pe.cevicherialourdes.shared.domain.model.Pagina;
+import pe.cevicherialourdes.shared.domain.model.Paginacion;
 
 @Component
 class AvisoPersistenceAdapter implements AvisoRepositorio {
@@ -26,6 +34,21 @@ class AvisoPersistenceAdapter implements AvisoRepositorio {
     AvisoPersistenceAdapter(AvisoInsumoJpaRepository jpa, InsumoJpaRepository insumos) {
         this.jpa = jpa;
         this.insumos = insumos;
+    }
+
+    /** B-04: una consulta para la pagina de avisos y una sola para los nombres de insumo (sin N+1). */
+    @Override
+    public Pagina<AvisoInsumo> buscar(boolean soloActivos, Paginacion paginacion) {
+        Page<AvisoInsumoEntity> pagina = jpa.buscar(soloActivos, PageRequest.of(paginacion.pagina(),
+                paginacion.tamano(), Sort.by(Sort.Direction.DESC, "creadoEn", "id")));
+        Set<Long> insumoIds = pagina.getContent().stream().map(AvisoInsumoEntity::getInsumoId)
+                .collect(Collectors.toSet());
+        Map<Long, String> nombres = insumoIds.isEmpty() ? Map.of()
+                : insumos.findAllById(insumoIds).stream()
+                        .collect(Collectors.toMap(InsumoEntity::getId, InsumoEntity::getNombre));
+        return new Pagina<>(
+                pagina.getContent().stream().map(e -> e.aDominio(nombres.get(e.getInsumoId()))).toList(),
+                paginacion.pagina(), paginacion.tamano(), pagina.getTotalElements());
     }
 
     @Override

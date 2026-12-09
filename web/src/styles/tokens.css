@@ -158,6 +158,10 @@
   --color-apagado: var(--color-neutral-200);
   --color-sobre-apagado: var(--color-neutral-500);
 
+  /* Avatar del usuario en la cabecera: blanco en claro; turquesa en oscuro (base.css). */
+  --color-avatar: var(--color-white);
+  --color-sobre-avatar: var(--color-primary-800);
+
   /* Degradado de la cabecera de marca. */
   --color-cabecera-desde: var(--color-primary-950);
   --color-cabecera-medio: var(--color-primary-900);

@@ -1,4 +1,4 @@
-/* Estilos base: tipografia, foco visible, comportamiento tactil, areas seguras y tema oscuro de cocina. */
+/* Estilos base: tipografia, foco visible, comportamiento tactil, areas seguras y tema oscuro. */
 
 /* Pantallas tactiles (celular, tablet): `tactil:` para ajustes que solo aplican con el dedo. */
 @custom-variant tactil (@media (pointer: coarse));
@@ -7,6 +7,7 @@
 
 @layer base {
   html {
+    color-scheme: light;
     font-family: var(--font-sans);
     background-color: var(--color-fondo);
     color: var(--color-texto);
@@ -64,10 +65,11 @@
 }
 
 /*
- * Tema oscuro de la pantalla de cocina. Se aplica en <html> (TemaService), asi que pinta toda la pagina:
- * mismos nombres de token, otros valores.
+ * Tema oscuro: nacio para la pantalla de cocina y ahora lo usan todas las pantallas (cocina siempre; las demas
+ * segun el sistema o el boton sol/luna). Se aplica en <html> (public/tema.js antes de pintar, luego TemaService),
+ * asi que pinta toda la pagina: mismos nombres de token, otros valores.
  */
-.tema-cocina {
+.tema-oscuro {
   color-scheme: dark;
   --color-fondo: var(--color-marino-950);
   --color-superficie: var(--color-marino-900);
@@ -95,6 +97,9 @@
   --color-sobre-anular: var(--color-neutral-950);
   --color-apagado: var(--color-marino-800);
   --color-sobre-apagado: var(--color-neutral-500);
+
+  --color-avatar: var(--color-primary-400);
+  --color-sobre-avatar: var(--color-neutral-950);
 
   /* La cabecera se funde con el fondo. */
   --color-cabecera-desde: var(--color-marino-950);
@@ -168,4 +173,16 @@
   background-color: var(--color-vidrio);
   box-shadow: inset 0 0 0 1px var(--color-vidrio-borde);
   backdrop-filter: blur(12px);
+}
+
+/* Menu de cuenta (popover en la capa superior): bajo el avatar, alineado al borde derecho de la cabecera. */
+@utility menu-cuenta {
+  inset: auto;
+  margin: 0;
+  top: calc(max(1rem, env(safe-area-inset-top)) + 3.5rem);
+  right: max(1rem, env(safe-area-inset-right));
+  max-width: calc(100vw - 2rem);
+  @media (width >= 64rem) {
+    right: 2rem;
+  }
 }

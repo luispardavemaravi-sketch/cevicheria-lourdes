@@ -2,10 +2,15 @@ import { defineConfig, devices } from '@playwright/test';
 
 /**
  * e2e (DoD del frontend): un proyecto por dispositivo real del local.
- * Sin E2E_BASE_URL levanta `ng serve`; con E2E_BASE_URL (p. ej. http://localhost) prueba el stack
+ * Sin E2E_BASE_URL levanta su propio `ng serve`; con E2E_BASE_URL (p. ej. http://localhost) prueba el stack
  * completo de docker compose (Nginx + API), que es lo que necesitan las HU con backend.
+ *
+ * El `ng serve` de las e2e es propio y congelado: puerto 4300 (no choca con el 4200 de desarrollo), sin watch,
+ * sin live reload ni HMR, y nunca se reusa uno que ya corre. Con un servidor de desarrollo reusado, editar un
+ * archivo durante la corrida recompilaba y recargaba las paginas a mitad de un test ("element(s) not found").
  */
-const baseURL = process.env['E2E_BASE_URL'] ?? 'http://localhost:4200';
+const PUERTO_E2E = 4300;
+const baseURL = process.env['E2E_BASE_URL'] ?? `http://localhost:${PUERTO_E2E}`;
 const enCI = !!process.env['CI'];
 
 export default defineConfig({
@@ -41,5 +46,14 @@ export default defineConfig({
   ],
   webServer: process.env['E2E_BASE_URL']
     ? undefined
-    : { command: 'npm start', url: baseURL, reuseExistingServer: !enCI, timeout: 120_000 },
+    : {
+        command: `npx ng serve --port ${PUERTO_E2E} --watch=false --live-reload=false --hmr=false`,
+        // Listo cuando sirve la app y su configuracion de runtime (no basta con que el puerto abra).
+        url: `${baseURL}/config.json`,
+        reuseExistingServer: false,
+        // Arranque en frio (cache de .angular vacia) en Windows y en CI.
+        timeout: 180_000,
+        stdout: 'ignore',
+        stderr: 'pipe',
+      },
 });

@@ -12,9 +12,9 @@ import { LucideClipboardList, LucideLogOut, LucideSettings, LucideWallet } from 
 import { Cabecera } from '../../shared/ui/cabecera/cabecera';
 import { IndicadorConexion } from '../../shared/ui/indicador-conexion/indicador-conexion';
 import { AuthStore } from '../auth/auth.store';
-import { NOMBRE_ROL } from '../auth/sesion';
 import { ConexionService } from '../realtime/conexion.service';
 import { TemaService } from '../tema/tema.service';
+import { MenuCuenta } from './menu-cuenta';
 
 export type Area = 'mozo' | 'cocina' | 'caja' | 'admin';
 
@@ -36,8 +36,8 @@ const PANELES_ADMIN: readonly { ruta: string; texto: string; icono: IconoPanel }
 
 /**
  * Marco de cada panel por rol: cabecera con marca, area, conexion, usuario y Salir; menu de paneles para ADMIN;
- * y el contenido. El area llega por `data` de la ruta (withComponentInputBinding). Cocina usa el tema oscuro
- * mientras el panel esta abierto.
+ * y el contenido. El area llega por `data` de la ruta (withComponentInputBinding). El avatar abre el menu de cuenta
+ * con el tema del dispositivo, salvo en cocina, que usa siempre el tema oscuro mientras el panel esta abierto.
  */
 @Component({
   selector: 'app-layout-panel',
@@ -45,6 +45,7 @@ const PANELES_ADMIN: readonly { ruta: string; texto: string; icono: IconoPanel }
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
+    MenuCuenta,
     Cabecera,
     IndicadorConexion,
     LucideLogOut,
@@ -62,18 +63,8 @@ const PANELES_ADMIN: readonly { ruta: string; texto: string; icono: IconoPanel }
     >
     <app-cabecera [subtitulo]="subtitulo()">
       <app-indicador-conexion [estado]="conexion.estado()" />
-      @if (usuario(); as u) {
-        <div class="flex items-center gap-3">
-          <span
-            class="grid size-10 shrink-0 place-items-center rounded-full bg-white font-display text-lg font-bold text-primary-800"
-            aria-hidden="true"
-            >{{ inicial() }}</span
-          >
-          <span class="sr-only lg:not-sr-only lg:flex lg:flex-col lg:leading-tight">
-            <span class="max-w-40 truncate text-base font-semibold text-white">{{ u.nombre }}</span>
-            <span class="text-sm text-primary-100">{{ rol() }}</span>
-          </span>
-        </div>
+      @if (usuario()) {
+        <app-menu-cuenta [conTema]="area() !== 'cocina'" />
       }
       <button
         type="button"
@@ -138,17 +129,10 @@ export class LayoutPanel {
   protected readonly subtitulo = computed(() => SUBTITULO[this.area()]);
   protected readonly usuario = this.auth.usuario;
   protected readonly esAdmin = computed(() => this.auth.rol() === 'ADMIN');
-  protected readonly rol = computed(() => {
-    const rol = this.auth.rol();
-    return rol ? NOMBRE_ROL[rol] : '';
-  });
-  protected readonly inicial = computed(
-    () => this.usuario()?.nombre.trim().charAt(0).toLocaleUpperCase('es-PE') || '?',
-  );
 
   constructor() {
-    effect(() => this.tema.tema.set(this.area() === 'cocina' ? 'cocina' : 'claro'));
-    inject(DestroyRef).onDestroy(() => this.tema.tema.set('claro'));
+    effect(() => this.tema.cocina.set(this.area() === 'cocina'));
+    inject(DestroyRef).onDestroy(() => this.tema.cocina.set(false));
   }
 
   protected salir(): void {

@@ -1,16 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import {
-  LucideLogIn,
-  LucideMoon,
-  LucideSend,
-  LucideSun,
-  LucideTrash2,
-  LucideWallet,
-} from '@lucide/angular';
-import { TemaService } from '../../../core/tema/tema.service';
+import { LucideLogIn, LucideSend, LucideTrash2, LucideWallet } from '@lucide/angular';
 import { BadgeEstado } from '../../../shared/ui/badge-estado/badge-estado';
 import { Boton } from '../../../shared/ui/boton/boton';
+import { BotonTema } from '../../../shared/ui/boton-tema/boton-tema';
 import { Cabecera } from '../../../shared/ui/cabecera/cabecera';
 import { Chip } from '../../../shared/ui/chip/chip';
 import { Dialogo } from '../../../shared/ui/dialogo/dialogo';
@@ -69,6 +62,7 @@ const COLORES = [
   selector: 'app-catalogo-ui-page',
   imports: [
     Boton,
+    BotonTema,
     Chip,
     Skeleton,
     BadgeEstado,
@@ -78,8 +72,6 @@ const COLORES = [
     Cabecera,
     EstadoVacio,
     TarjetaMesa,
-    LucideMoon,
-    LucideSun,
     LucideSend,
     LucideWallet,
     LucideTrash2,
@@ -97,19 +89,7 @@ const COLORES = [
         <svg lucideLogIn class="size-5"></svg><span class="hidden sm:inline">Login</span
         ><span class="sr-only sm:hidden">Ver el login</span>
       </a>
-      <button
-        type="button"
-        class="press inline-flex min-h-toque items-center gap-2 rounded-xl bg-primary-950/40 px-3 font-semibold text-white ring-1 ring-primary-300/50 hover:bg-primary-950/70"
-        [attr.aria-pressed]="cocina()"
-        (click)="tema.alternar()"
-      >
-        @if (cocina()) {
-          <svg lucideSun class="size-5"></svg>
-        } @else {
-          <svg lucideMoon class="size-5"></svg>
-        }
-        Tema cocina
-      </button>
+      <app-boton-tema />
     </app-cabecera>
 
     <main class="flex w-full flex-1 flex-col gap-6 px-seguro py-6 pb-seguro lg:px-8 2xl:px-12">
@@ -338,8 +318,6 @@ const COLORES = [
 })
 export class CatalogoUiPage {
   protected readonly toast = inject(ToastService);
-  protected readonly tema = inject(TemaService);
-  protected readonly cocina = computed(() => this.tema.tema() === 'cocina');
   protected readonly confirmando = signal(false);
   protected readonly hojaAbierta = signal(false);
   protected readonly pin = signal('');

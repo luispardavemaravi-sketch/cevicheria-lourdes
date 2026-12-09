@@ -17,6 +17,7 @@ import type { ElementRef } from '@angular/core';
 import { LucideCircleAlert } from '@lucide/angular';
 import { NOMBRE_ROL } from '../../../../core/auth/sesion';
 import { Boton } from '../../../../shared/ui/boton/boton';
+import { BotonTema } from '../../../../shared/ui/boton-tema/boton-tema';
 import { IndicadorPin } from '../../../../shared/ui/indicador-pin/indicador-pin';
 import { Marca } from '../../../../shared/ui/marca/marca';
 import { TecladoNumerico } from '../../../../shared/ui/teclado-numerico/teclado-numerico';
@@ -29,8 +30,8 @@ const LONGITUD_PIN = 4;
 /**
  * Pantalla de ingreso (presentacional; LoginPage la conecta con la API).
  * Tablet horizontal y PC: dividida, formulario a la izquierda y panel oceano a la derecha.
- * Celular: franja de marca compacta arriba y el contenido centrado en el alto que queda (100dvh), con aire bajo la
- * franja y sobre la barra de gestos (safe areas). En pantallas bajas (iPhone SE) teclas de 64 px.
+ * Celular: franja de marca compacta arriba y el contenido centrado en el alto que queda (100dvh), con el mismo aire
+ * sobre "Bienvenido" que bajo "Entrar" (mas la barra de gestos, safe areas). En pantallas bajas (iPhone SE) teclas de 64 px.
  *
  * Usuario: si el dispositivo recuerda al ultimo, se ofrece y solo se pide el PIN ("Cambiar" abre el campo).
  * PIN: vive aqui y nunca sale salvo en `entrar`, que se emite solo al escribir el 4.o digito. Los puntos quedan
@@ -39,14 +40,16 @@ const LONGITUD_PIN = 4;
  */
 @Component({
   selector: 'app-login-vista',
-  imports: [Boton, IndicadorPin, Marca, TecladoNumerico, PanelOceano, LucideCircleAlert],
+  imports: [Boton, BotonTema, IndicadorPin, Marca, TecladoNumerico, PanelOceano, LucideCircleAlert],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex min-h-dvh flex-col bg-fondo lg:grid lg:grid-cols-5' },
   template: `
-    <app-panel-oceano class="block lg:hidden" [compacto]="true" />
+    <app-panel-oceano class="block lg:hidden" [compacto]="true"
+      ><app-boton-tema
+    /></app-panel-oceano>
 
     <main
-      class="relative -mt-6 flex flex-1 flex-col rounded-t-3xl bg-fondo px-seguro pt-8 pb-seguro-holgado bajo:pt-5 lg:col-span-2 lg:mt-0 lg:justify-center lg:rounded-none lg:px-12"
+      class="relative -mt-6 flex flex-1 flex-col rounded-t-3xl bg-fondo px-seguro pt-5 pb-seguro-holgado lg:col-span-2 lg:mt-0 lg:justify-center lg:rounded-none lg:px-12"
     >
       <div
         class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-5 bajo:gap-3 sm:gap-6 lg:flex-none"
@@ -149,7 +152,7 @@ const LONGITUD_PIN = 4;
       </div>
     </main>
 
-    <app-panel-oceano class="hidden lg:col-span-3 lg:block" />
+    <app-panel-oceano class="hidden lg:col-span-3 lg:block"><app-boton-tema /></app-panel-oceano>
   `,
 })
 export class LoginVista {

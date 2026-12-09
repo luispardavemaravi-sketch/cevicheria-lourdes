@@ -6,6 +6,7 @@ import { Marca } from '../../../../shared/ui/marca/marca';
  * Lado de marca del login: degradado oceano, olas que derivan despacio, un plato de ceviche dibujado en linea
  * (ilustracion propia) con un halo detras en el tema cocina, y cuatro tarjetas de vidrio con lo que hace el sistema. Todo decorativo salvo el texto.
  * `compacto`: franja superior del celular, solo con el logo y las olas. Quien lo usa decide el display.
+ * Lo proyectado (el boton de tema) va arriba a la derecha: junto al logo en la franja, en la esquina en el panel grande.
  */
 @Component({
   selector: 'app-panel-oceano',
@@ -170,6 +171,12 @@ import { Marca } from '../../../../shared/ui/marca/marca';
         </div>
       </div>
     }
+
+    <!-- Lo proyectado (boton de tema), arriba a la derecha. En la franja queda centrado con el sello de 36 px
+         (48 px de alto, 6 px hacia arriba) sin agrandarla. Un solo ng-content: Angular proyecta en uno. -->
+    <div class="absolute top-0 right-0 flex px-seguro pt-seguro lg:px-6 lg:pt-6">
+      <div class="-mt-1.5 flex lg:mt-0"><ng-content /></div>
+    </div>
   `,
 })
 export class PanelOceano {

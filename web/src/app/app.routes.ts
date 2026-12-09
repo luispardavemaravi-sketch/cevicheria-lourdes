@@ -56,6 +56,12 @@ export const routes: Routes = [
         import('./features/mozo/pedido/pages/pedido-mesa-page').then((m) => m.PedidoMesaPage),
     },
     {
+      path: 'listos',
+      title: 'Pedidos listos · Cevichería Lourdes',
+      loadComponent: () =>
+        import('./features/mozo/listos/pages/pedidos-listos-page').then((m) => m.PedidosListosPage),
+    },
+    {
       path: 'cuenta/:cuentaId',
       title: 'Cuenta de mesa · Cevichería Lourdes',
       loadComponent: () =>

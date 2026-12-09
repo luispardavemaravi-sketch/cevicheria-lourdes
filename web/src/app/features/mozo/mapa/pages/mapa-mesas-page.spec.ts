@@ -7,7 +7,11 @@ import { TiempoRealFalso } from '../../../../../testing/tiempo-real-falso';
 import { AuthStore } from '../../../../core/auth/auth.store';
 import { INTERCEPTORES } from '../../../../core/http/interceptores';
 import { TiempoRealService } from '../../../../core/realtime/tiempo-real.service';
+import { ToastService } from '../../../../shared/ui/toast/toast.service';
+import { RUTA_PEDIDOS_LISTOS } from '../../listos/data-access/pedidos-listos';
 import { MapaMesasPage } from './mapa-mesas-page';
+
+const SIN_LISTOS = { contenido: [], pagina: 0, tamano: 100, totalElementos: 0, totalPaginas: 0 };
 
 function mesas(ocupadas: Record<number, object> = {}): object[] {
   return Array.from({ length: 14 }, (_, i) => ({
@@ -64,6 +68,7 @@ describe('MapaMesasPage (F-07)', () => {
   it('mientras carga muestra el esqueleto, ocupado para el lector', () => {
     expect(vista.querySelector('[aria-busy="true"]')?.textContent).toContain('Cargando mesas');
     http.expectOne('/api/v1/mesas');
+    http.expectOne(RUTA_PEDIDOS_LISTOS);
   });
 
   it('muestra las 14 mesas con estado, total del backend y minutos con la hora del servidor', async () => {
@@ -82,6 +87,7 @@ describe('MapaMesasPage (F-07)', () => {
       }),
       { headers: { Date: 'Tue, 08 Dec 2026 15:00:00 GMT' } },
     );
+    http.expectOne(RUTA_PEDIDOS_LISTOS).flush(SIN_LISTOS);
     await render();
 
     const textos = tarjetas();
@@ -98,6 +104,7 @@ describe('MapaMesasPage (F-07)', () => {
     http
       .expectOne('/api/v1/mesas')
       .flush({ code: 'ACCESO_DENEGADO' }, { status: 403, statusText: 'Forbidden' });
+    http.expectOne(RUTA_PEDIDOS_LISTOS).flush(SIN_LISTOS);
     await render();
 
     const alerta = vista.querySelector('[role="alert"]');
@@ -113,6 +120,7 @@ describe('MapaMesasPage (F-07)', () => {
 
   it('un cambio de mesa en vivo recarga por REST (la fuente de verdad), sin volver al esqueleto', async () => {
     http.expectOne('/api/v1/mesas').flush(mesas());
+    http.expectOne(RUTA_PEDIDOS_LISTOS).flush(SIN_LISTOS);
     await render();
 
     tiempoReal.oyentes.get('/topic/mesas')?.({
@@ -132,20 +140,23 @@ describe('MapaMesasPage (F-07)', () => {
     expect(tarjetas()[2]).toContain('Ocupada');
   });
 
-  it('al reconectar el tiempo real (resincronizar) vuelve a cargar', async () => {
+  it('al reconectar el tiempo real (resincronizar) vuelve a cargar mesas y listos', async () => {
     http.expectOne('/api/v1/mesas').flush(mesas());
+    http.expectOne(RUTA_PEDIDOS_LISTOS).flush(SIN_LISTOS);
     await render();
 
     tiempoReal.resincronizar?.();
     await render();
 
     http.expectOne('/api/v1/mesas').flush(mesas());
+    http.expectOne(RUTA_PEDIDOS_LISTOS).flush(SIN_LISTOS);
   });
 
   it('una fila que no calza con el contrato se descarta sin romper el mapa', async () => {
     const filas = mesas();
     filas[13] = { numero: 14, estado: 'SUCIA' };
     http.expectOne('/api/v1/mesas').flush(filas);
+    http.expectOne(RUTA_PEDIDOS_LISTOS).flush(SIN_LISTOS);
     await render();
 
     expect(tarjetas()).toHaveLength(13);
@@ -158,6 +169,7 @@ describe('MapaMesasPage (F-07)', () => {
         6: { estado: 'OCUPADA', cuentaId: 40, total: 25, abiertaEn: '2026-12-08T14:50:00Z' },
       }),
     );
+    http.expectOne(RUTA_PEDIDOS_LISTOS).flush(SIN_LISTOS);
     await render();
     const botones = vista.querySelectorAll<HTMLButtonElement>('app-tarjeta-mesa button');
 
@@ -166,5 +178,60 @@ describe('MapaMesasPage (F-07)', () => {
 
     expect(navegar).toHaveBeenNthCalledWith(1, ['/mozo/mesa', 5]);
     expect(navegar).toHaveBeenNthCalledWith(2, ['/mozo/cuenta', 40]);
+  });
+
+  it('muestra la franja de pedidos listos en vivo y permite marcar entregado desde el mapa (F-11)', async () => {
+    const exito = vi.spyOn(TestBed.inject(ToastService), 'exito');
+    http.expectOne('/api/v1/mesas').flush(mesas());
+    http.expectOne(RUTA_PEDIDOS_LISTOS).flush(SIN_LISTOS);
+    await render();
+    expect(vista.querySelector('[data-testid="barra-pedidos-listos"]')).toBeNull();
+
+    tiempoReal.emitir('/topic/pedidos-listos', {
+      tipo: 'PEDIDO_LISTO',
+      pedidoId: 91,
+      cuentaId: 41,
+      cliente: 'Rosa',
+      en: '2026-12-08T14:58:00Z',
+    });
+    await render();
+    http.expectOne(RUTA_PEDIDOS_LISTOS).flush({
+      ...SIN_LISTOS,
+      contenido: [
+        {
+          id: 41,
+          tipo: 'PARA_LLEVAR',
+          cliente: 'Rosa',
+          estado: 'PAGADA',
+          total: 25,
+          abiertaEn: '2026-12-08T14:50:00Z',
+          pedidosListos: [{ id: 91, listoEn: '2026-12-08T14:58:00Z' }],
+        },
+      ],
+      totalElementos: 1,
+      totalPaginas: 1,
+    });
+    await render();
+
+    expect(vista.querySelector('[data-testid="contador-listos"]')?.textContent?.trim()).toBe('1');
+    const barra = vista.querySelector('[data-testid="barra-pedidos-listos"]')!;
+    expect(barra.textContent).toContain('Para llevar · Rosa');
+    const btnEntregado = [...barra.querySelectorAll('button')].find((b) =>
+      (b.textContent ?? '').includes('Entregado'),
+    )!;
+    btnEntregado.click();
+    await render();
+
+    const patch = http.expectOne('/api/v1/pedidos/91/estado');
+    expect(patch.request.method).toBe('PATCH');
+    expect(patch.request.body).toEqual({ accion: 'MARCAR_ENTREGADO' });
+    patch.flush({ id: 91, estado: 'ENTREGADO' });
+    await render();
+
+    expect(exito).toHaveBeenCalledWith('Para llevar · Rosa: entregado');
+    http.expectOne(RUTA_PEDIDOS_LISTOS).flush(SIN_LISTOS);
+    http.expectOne('/api/v1/mesas').flush(mesas());
+    await render();
+    expect(vista.querySelector('[data-testid="barra-pedidos-listos"]')).toBeNull();
   });
 });

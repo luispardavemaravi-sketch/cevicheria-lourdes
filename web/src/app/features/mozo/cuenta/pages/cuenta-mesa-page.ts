@@ -12,6 +12,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideArrowLeft,
+  LucideCheck,
   LucideMinus,
   LucidePackage,
   LucidePlus,
@@ -27,6 +28,11 @@ import { Boton } from '../../../../shared/ui/boton/boton';
 import { Dialogo } from '../../../../shared/ui/dialogo/dialogo';
 import { ToastService } from '../../../../shared/ui/toast/toast.service';
 import { formatearSoles } from '../../../../shared/util/formato-dinero';
+import { VIBRACION, vibrar } from '../../../../shared/util/haptica';
+import {
+  CUERPO_MARCAR_ENTREGADO,
+  rutaEstadoPedido,
+} from '../../listos/data-access/pedidos-listos';
 import type { PedidoRegistrado } from '../../pedido/data-access/carta';
 import { CANTIDAD_MAXIMA } from '../../pedido/data-access/pedido';
 import {
@@ -60,6 +66,7 @@ const ESTADO_PEDIDO: Record<EstadoPedido, { texto: string; tono: TonoEstado }> =
     Boton,
     Dialogo,
     LucideArrowLeft,
+    LucideCheck,
     LucideMinus,
     LucidePackage,
     LucidePlus,
@@ -144,6 +151,21 @@ const ESTADO_PEDIDO: Record<EstadoPedido, { texto: string; tono: TonoEstado }> =
                 </li>
               }
             </ul>
+            @if (p.estado === 'LISTO' && c.estado !== 'ANULADA') {
+              <div class="mt-3 flex justify-end border-t border-borde pt-3">
+                <button
+                  appBoton
+                  type="button"
+                  variante="exito"
+                  [cargando]="entregando() === p.id"
+                  [deshabilitado]="entregando() !== null && entregando() !== p.id"
+                  (click)="marcarEntregado(p.id, i + 1)"
+                >
+                  <svg lucideCheck class="size-5 shrink-0" aria-hidden="true"></svg>
+                  Marcar entregado<span class="sr-only"> Pedido {{ i + 1 }}</span>
+                </button>
+              </div>
+            }
           </li>
         }
       </ol>
@@ -242,6 +264,7 @@ export class CuentaMesaPage {
   protected readonly taperAbierto = signal(false);
   protected readonly tapers = signal(1);
   protected readonly agregandoTaper = signal(false);
+  protected readonly entregando = signal<number | null>(null);
 
   protected readonly mesa = computed(() =>
     this.cuenta.hasValue() ? this.cuenta.value().mesa : null,
@@ -334,6 +357,25 @@ export class CuentaMesaPage {
       this.toast.error(mensajeDeError(error));
     } finally {
       this.agregandoTaper.set(false);
+    }
+  }
+
+  protected async marcarEntregado(pedidoId: number, orden: number): Promise<void> {
+    if (this.entregando() !== null) {
+      return;
+    }
+    this.entregando.set(pedidoId);
+    try {
+      await firstValueFrom(this.http.patch(rutaEstadoPedido(pedidoId), CUERPO_MARCAR_ENTREGADO));
+      vibrar(VIBRACION.confirmacion);
+      this.toast.exito(`Pedido ${orden} marcado como entregado`);
+      this.cuenta.reload();
+    } catch (error) {
+      vibrar(VIBRACION.error);
+      this.toast.error(mensajeDeError(error));
+      this.cuenta.reload();
+    } finally {
+      this.entregando.set(null);
     }
   }
 }

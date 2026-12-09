@@ -7,14 +7,12 @@ import { AuthStore, CLAVE_SESION } from '../auth/auth.store';
 import type { Rol } from '../auth/sesion';
 import { ConexionService } from '../realtime/conexion.service';
 import { CLASE_TEMA_COCINA, CLASE_TEMA_OSCURO } from '../tema/tema.service';
+// Las rutas son lazy: precargarlas a nivel de modulo evita que la importacion en jsdom agote el timeout de un hook.
+import './layout-panel';
+import './panel-provisional';
 
 describe('LayoutPanel', () => {
   let harness: RouterTestingHarness;
-
-  // Las rutas son lazy: la primera importacion en jsdom tarda varios segundos y no debe contar en un test.
-  beforeAll(async () => {
-    await Promise.all([import('./layout-panel'), import('./panel-provisional')]);
-  }, 30_000);
 
   beforeEach(async () => {
     localStorage.clear();

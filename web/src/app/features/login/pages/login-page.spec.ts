@@ -7,6 +7,8 @@ import { routes } from '../../../app.routes';
 import { AuthStore, CLAVE_SESION } from '../../../core/auth/auth.store';
 import { INTERCEPTORES } from '../../../core/http/interceptores';
 import { CLAVE_ULTIMO_USUARIO } from '../data-access/ultimo-usuario';
+// Precarga estatica del componente de la ruta lazy (evita agotar el timeout de beforeAll en paralelo con jsdom).
+import './login-page';
 
 const RESPUESTA_ADMIN = {
   token: 'jwt.real',
@@ -21,10 +23,6 @@ describe('LoginPage', () => {
   let harness: RouterTestingHarness;
   let backend: HttpTestingController;
   let raiz: HTMLElement;
-
-  beforeAll(async () => {
-    await import('./login-page');
-  }, 30_000);
 
   beforeEach(async () => {
     localStorage.clear();
@@ -71,10 +69,15 @@ describe('LoginPage', () => {
 
   /** La pagina sigue con `await` tras la respuesta (sesion, navegacion): se deja correr y se espera el render. */
   async function asentar(): Promise<void> {
-    // Si entro al panel del mozo, el mapa (F-07, ruta lazy) pide sus mesas: se responden para que se asiente.
+    // Si entro al panel del mozo, el mapa (F-07/F-11, ruta lazy) pide mesas y listos: se responden para asentarlo.
     for (let i = 0; i < 20; i++) {
       await new Promise((r) => setTimeout(r, 5));
       backend.match('/api/v1/mesas').forEach((r) => r.flush([]));
+      backend
+        .match('/api/v1/cuentas?conPedidoListo=true&size=100')
+        .forEach((r) =>
+          r.flush({ contenido: [], pagina: 0, tamano: 100, totalElementos: 0, totalPaginas: 0 }),
+        );
     }
     await harness.fixture.whenStable();
   }

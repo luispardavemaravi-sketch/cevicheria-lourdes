@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -13,6 +14,7 @@ import static pe.cevicherialourdes.support.ComoUsuario.cocina;
 import static pe.cevicherialourdes.support.ComoUsuario.mozo;
 
 import java.time.Instant;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,9 +32,12 @@ import pe.cevicherialourdes.avisos.domain.model.Prioridad;
 import pe.cevicherialourdes.avisos.domain.port.in.AtenderAvisoUseCase;
 import pe.cevicherialourdes.avisos.domain.port.in.EnviarAvisoUseCase;
 import pe.cevicherialourdes.avisos.domain.port.in.EnviarAvisoUseCase.AvisoEnviado;
+import pe.cevicherialourdes.avisos.domain.port.in.ListarAvisosUseCase;
 import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
 import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
+import pe.cevicherialourdes.shared.domain.model.Pagina;
+import pe.cevicherialourdes.shared.domain.model.Paginacion;
 import pe.cevicherialourdes.support.ConfigWebPrueba;
 
 @WebMvcTest(controllers = AvisoController.class)
@@ -45,6 +50,7 @@ class AvisoControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean EnviarAvisoUseCase enviar;
     @MockitoBean AtenderAvisoUseCase atender;
+    @MockitoBean ListarAvisosUseCase listar;
 
     private ResultActions enviar(RequestPostProcessor usuario, String cuerpo) throws Exception {
         var peticion = post(URL).contentType(MediaType.APPLICATION_JSON).content(cuerpo);
@@ -220,5 +226,50 @@ class AvisoControllerTest {
         cambiar(URL_ESTADO, cocina(), "{\"estado\":\"LISTO\"}")
            .andExpect(status().isConflict())
            .andExpect(jsonPath("$.code").value("AVISO_TRANSICION_INVALIDA"));
+    }
+
+    // ---- B-04: GET /avisos ------------------------------------------------------------------
+
+    @Test
+    void listar_comoMozo_200_activosPorDefecto() throws Exception {
+        when(listar.listar(true, new Paginacion(0, 50)))
+                .thenReturn(new Pagina<>(List.of(creado().aviso()), 0, 50, 1));
+
+        mvc.perform(get(URL).with(mozo()))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.pagina").value(0))
+           .andExpect(jsonPath("$.tamano").value(50))
+           .andExpect(jsonPath("$.totalElementos").value(1))
+           .andExpect(jsonPath("$.contenido[0].id").value(70))
+           .andExpect(jsonPath("$.contenido[0].insumoId").value(4))
+           .andExpect(jsonPath("$.contenido[0].insumo").value("Cebolla"))
+           .andExpect(jsonPath("$.contenido[0].prioridad").value("URGENTE"))
+           .andExpect(jsonPath("$.contenido[0].estado").value("PENDIENTE"));
+    }
+
+    @Test
+    void listar_comoCocinaYAdmin_200_conActivosFalseYPaginacion() throws Exception {
+        when(listar.listar(false, new Paginacion(1, 20))).thenReturn(new Pagina<>(List.of(), 1, 20, 0));
+
+        mvc.perform(get(URL).param("activos", "false").param("page", "1").param("size", "20").with(cocina()))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.pagina").value(1))
+           .andExpect(jsonPath("$.tamano").value(20));
+        mvc.perform(get(URL).param("activos", "false").param("page", "1").param("size", "20").with(admin()))
+           .andExpect(status().isOk());
+    }
+
+    @Test
+    void listar_activosInvalido_400() throws Exception {
+        mvc.perform(get(URL).param("activos", "si").with(mozo()))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.code").value("PARAMETRO_INVALIDO"));
+        verifyNoInteractions(listar);
+    }
+
+    @Test
+    void listar_sinToken_401() throws Exception {
+        mvc.perform(get(URL)).andExpect(status().isUnauthorized());
+        verifyNoInteractions(listar);
     }
 }

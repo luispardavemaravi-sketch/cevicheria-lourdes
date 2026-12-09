@@ -38,10 +38,10 @@ public class StompSeguridadInterceptor implements ChannelInterceptor {
     private static final Logger log = LoggerFactory.getLogger(StompSeguridadInterceptor.class);
     private static final String PREFIJO_BEARER = "Bearer ";
 
-    /** Topico -> autoridades que pueden suscribirse (ya con la jerarquia ADMIN > MOZO aplicada). */
+    /** Topico -> autoridades que pueden suscribirse (ya con la jerarquia ADMIN > MOZO, ADMIN > COCINA). */
     static final Map<String, Set<String>> PERMISOS = Map.of(
             "/topic/cocina", Set.of("ROLE_COCINA", "ROLE_ADMIN"),
-            "/topic/avisos", Set.of("ROLE_COCINA", "ROLE_ADMIN"),
+            "/topic/avisos", Set.of("ROLE_COCINA", "ROLE_MOZO", "ROLE_ADMIN"),
             "/topic/mesas", Set.of("ROLE_MOZO"),
             "/topic/pedidos-listos", Set.of("ROLE_MOZO"));
 

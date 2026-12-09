@@ -3,14 +3,24 @@ package pe.cevicherialourdes.avisos.infrastructure.adapter.out.persistence;
 import java.time.Instant;
 import java.util.Optional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import pe.cevicherialourdes.avisos.domain.model.EstadoAviso;
 import pe.cevicherialourdes.avisos.domain.model.Prioridad;
 
 interface AvisoInsumoJpaRepository extends JpaRepository<AvisoInsumoEntity, Long> {
+
+    /** B-04: con soloActivos = true excluye LISTO. El orden lo pone el Pageable. */
+    @Query("""
+            SELECT a FROM AvisoInsumoEntity a
+            WHERE (:soloActivos = false OR a.estado <> pe.cevicherialourdes.avisos.domain.model.EstadoAviso.LISTO)
+            """)
+    Page<AvisoInsumoEntity> buscar(@Param("soloActivos") boolean soloActivos, Pageable pageable);
 
     Optional<AvisoInsumoEntity> findFirstByInsumoIdAndEstadoNot(Long insumoId, EstadoAviso estado);
 

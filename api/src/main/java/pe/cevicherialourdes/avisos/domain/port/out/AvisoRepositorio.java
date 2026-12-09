@@ -5,8 +5,13 @@ import java.util.Optional;
 import pe.cevicherialourdes.avisos.domain.model.AvisoInsumo;
 import pe.cevicherialourdes.avisos.domain.model.EstadoAviso;
 import pe.cevicherialourdes.avisos.domain.model.Prioridad;
+import pe.cevicherialourdes.shared.domain.model.Pagina;
+import pe.cevicherialourdes.shared.domain.model.Paginacion;
 
 public interface AvisoRepositorio {
+
+    /** B-04: avisos ordenados del mas reciente al mas antiguo, con nombre de insumo (sin N+1). */
+    Pagina<AvisoInsumo> buscar(boolean soloActivos, Paginacion paginacion);
 
     /** RN-15: el aviso PENDIENTE o PREPARANDO del insumo (hay como maximo uno), con el nombre del insumo. */
     Optional<AvisoInsumo> buscarNoListoDe(Long insumoId);

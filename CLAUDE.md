@@ -157,6 +157,7 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 | POST | `/cajas/apertura` · `/cajas/{id}/cierre` · `/cuentas/{id}/pagos` | ADMIN |
 | POST | `/gastos` | ADMIN |
 | GET | `/reportes/ventas-dia`, `/reportes/ganancia-mes`, `/reportes/ranking` | ADMIN |
+| GET | `/avisos` (`activos=true` por defecto; paginado) | MOZO, COCINA |
 | POST | `/avisos` | MOZO |
 | PATCH | `/avisos/{id}/estado` | COCINA |
 | GET | `/insumos` (solo activos; `incluirInactivos=true` solo ADMIN, otro rol → 403) | autenticado |
@@ -168,7 +169,8 @@ Endpoint `/ws`. El handshake HTTP es abierto; el JWT viaja en el header `Authori
 
 | Tópico | Puede suscribirse |
 | --- | --- |
-| `/topic/cocina`, `/topic/avisos` | COCINA, ADMIN |
+| `/topic/cocina` | COCINA, ADMIN |
+| `/topic/avisos` | COCINA, MOZO, ADMIN |
 | `/topic/mesas`, `/topic/pedidos-listos` | MOZO, ADMIN |
 
 - Cualquier otro destino se rechaza.

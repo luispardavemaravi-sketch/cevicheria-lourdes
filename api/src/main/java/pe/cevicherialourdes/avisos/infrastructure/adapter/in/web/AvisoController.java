@@ -5,11 +5,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -19,6 +21,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import pe.cevicherialourdes.avisos.domain.port.in.AtenderAvisoUseCase;
 import pe.cevicherialourdes.avisos.domain.port.in.EnviarAvisoUseCase;
+import pe.cevicherialourdes.avisos.domain.port.in.ListarAvisosUseCase;
+import pe.cevicherialourdes.shared.domain.model.Paginacion;
+import pe.cevicherialourdes.shared.infrastructure.adapter.in.web.PaginaResponse;
 
 @RestController
 @RequestMapping("/api/v1/avisos")
@@ -27,10 +32,30 @@ public class AvisoController {
 
     private final EnviarAvisoUseCase enviar;
     private final AtenderAvisoUseCase atender;
+    private final ListarAvisosUseCase listar;
 
-    public AvisoController(EnviarAvisoUseCase enviar, AtenderAvisoUseCase atender) {
+    public AvisoController(EnviarAvisoUseCase enviar, AtenderAvisoUseCase atender, ListarAvisosUseCase listar) {
         this.enviar = enviar;
         this.atender = atender;
+        this.listar = listar;
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAnyRole('MOZO', 'COCINA')")
+    @Operation(summary = "Listar avisos de insumo [B-04]",
+            description = "Rol: MOZO o COCINA (ADMIN hereda ambos, RN-16). Ordenado del mas reciente al mas "
+                    + "antiguo; maximo 100 por pagina. Con activos=true (por defecto) devuelve solo PENDIENTE y "
+                    + "PREPARANDO; con activos=false incluye tambien los LISTO.")
+    @ApiResponse(responseCode = "200", description = "Pagina de avisos")
+    @ApiResponse(responseCode = "400", description = "PARAMETRO_INVALIDO")
+    @ApiResponse(responseCode = "401", description = "NO_AUTENTICADO")
+    @ApiResponse(responseCode = "403", description = "ACCESO_DENEGADO")
+    public PaginaResponse<AvisoResponse> listar(
+            @Parameter(description = "true = solo PENDIENTE y PREPARANDO; false = incluye LISTO")
+            @RequestParam(defaultValue = "true") boolean activos,
+            @Parameter(description = "Pagina, base 0") @RequestParam(defaultValue = "0") int page,
+            @Parameter(description = "Tamano de pagina, maximo 100") @RequestParam(defaultValue = "50") int size) {
+        return PaginaResponse.de(listar.listar(activos, new Paginacion(page, size)), AvisoResponse::de);
     }
 
     @PostMapping

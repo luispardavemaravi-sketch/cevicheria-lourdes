@@ -658,6 +658,35 @@ class WebSocketIT extends IntegracionBase {
         assertThat(siguiente()).startsWith("ERROR");
     }
 
+    /** B-04: MOZO puede suscribirse a /topic/avisos para ver en vivo cuando cocina prepara o termina un insumo. */
+    @Test
+    @SuppressWarnings("rawtypes")
+    void cambioDeEstadoDelAviso_llegaAMozo_b04() throws Exception {
+        String nombre = unico("Ceviche");
+        long insumo = crearInsumo(nombre, true);
+        String mozo = tokenDe("MOZO");
+        var aviso = llamar(HttpMethod.POST, "/api/v1/avisos", mozo,
+                Map.of("insumoId", insumo, "prioridad", "NORMAL"), Map.class);
+        long avisoId = ((Number) aviso.getBody().get("id")).longValue();
+        try {
+            abrir(null);
+            connect(mozo);
+            assertThat(siguiente()).startsWith("CONNECTED");
+            subscribe("/topic/avisos");
+            sinRespuesta(500);
+
+            var r = llamar(HttpMethod.PATCH, "/api/v1/avisos/" + avisoId + "/estado", tokenDe("COCINA"),
+                    Map.of("estado", "PREPARANDO"), Map.class);
+            assertThat(r.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+            assertThat(siguiente()).startsWith("MESSAGE").contains("destination:/topic/avisos")
+                    .contains("\"id\":" + avisoId).contains("\"insumo\":\"" + nombre + "\"")
+                    .contains("\"estado\":\"PREPARANDO\"");
+        } finally {
+            borrarInsumo(insumo);
+        }
+    }
+
     /** HU-06: agotar un plato avisa a cocina tras el commit; marcarlo igual otra vez no publica nada. */
     @Test
     @SuppressWarnings("rawtypes")

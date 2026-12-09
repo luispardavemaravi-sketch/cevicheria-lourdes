@@ -130,6 +130,9 @@ export class MapaMesasPage {
   }
 
   protected abrir(mesa: Mesa): void {
-    void this.router.navigate(['/mozo/mesa', mesa.numero]);
+    // Libre: pedido nuevo (abre la cuenta). Ocupada o con pedido listo: su cuenta (F-09).
+    void this.router.navigate(
+      mesa.cuentaId === null ? ['/mozo/mesa', mesa.numero] : ['/mozo/cuenta', mesa.cuentaId],
+    );
   }
 }

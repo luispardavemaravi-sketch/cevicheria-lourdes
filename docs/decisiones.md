@@ -367,3 +367,10 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
   - Controller aparte (`ConsultaCuentaController`), para no mezclar lectura con los POST de `CuentaController`.
   - Consultas fijas, sin N+1: cuenta, pedidos, líneas de toda la cuenta y acompañamientos quitados (4 en total, verificado en `CuentaDetalleIT`). Las líneas de un pedido y las de una cuenta comparten la consulta (`lineasDe`, con un filtro fijo).
   - No está paginado: una cuenta tiene pocos pedidos (los de una mesa en un turno). No se pagina el detalle de un recurso.
+- [F-09] Cuenta de mesa (`features/mozo/cuenta`, HU-10 y HU-13).
+  - En el mapa, una mesa libre abre un pedido nuevo (`/mozo/mesa/:n`). Una ocupada o con pedido listo abre su cuenta (`/mozo/cuenta/:cuentaId`), así ya no se intenta abrir una segunda cuenta en una mesa ocupada (409 `MESA_OCUPADA`).
+  - La cuenta sale de `GET /cuentas/{id}` (B-01): pedidos con su estado, ítems con su importe y el total, todo del backend.
+  - Recarga por REST al resincronizar, cuando cambia el estado de su mesa (`/topic/mesas`) y con un aviso de su cuenta en `/topic/pedidos-listos`. Si la cuenta queda pagada o anulada, la pantalla lo dice y quita las acciones.
+  - "Agregar platos" reusa la pantalla de F-08 en `/mozo/cuenta/:cuentaId/agregar?numero=N`: con `cuentaId` envía `POST /cuentas/{id}/pedidos` con solo los `items` y vuelve a la cuenta.
+  - Táper: una hoja con cantidad (1–99) y `POST /cuentas/{id}/taper`. La Idempotency-Key es nueva cada vez que se abre la hoja y se reusa si se reintenta lo mismo. El precio del táper no se muestra ni se suma en el front: el total se relee del backend.
+  - `TiempoRealFalso` pasa a `src/testing/` y lo comparten los specs. `e2e/base.ts` simula una carta vacía para las sesiones falsas: abrir el pedido de una mesa ya no cae al servidor con el token falso (401 → login).

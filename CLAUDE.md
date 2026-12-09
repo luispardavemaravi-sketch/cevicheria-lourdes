@@ -147,6 +147,7 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 | PATCH | `/productos/{id}/disponibilidad` | ADMIN, COCINA |
 | GET | `/mesas` | MOZO |
 | POST | `/pedidos/mesa`, `/pedidos/para-llevar` | MOZO |
+| GET | `/cuentas` (`estado`, `tipo`, `conPedidoListo`; paginado, con `pedidosListos`) | MOZO |
 | GET | `/cuentas/{id}` (detalle con pedidos, ítems vigentes y total) | MOZO |
 | POST | `/cuentas/{id}/pedidos`, `/cuentas/{id}/taper` | MOZO |
 | POST | `/cuentas/{id}/anulacion` | ADMIN |

@@ -7,6 +7,7 @@ import pe.cevicherialourdes.shared.domain.model.Paginacion;
 
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
+import pe.cevicherialourdes.pedidos.domain.model.FiltroCuentas;
 
 public interface CuentaRepositorio {
 
@@ -16,6 +17,9 @@ public interface CuentaRepositorio {
     Pagina<Cuenta> abiertas(Paginacion paginacion);
 
     Optional<Cuenta> buscarPorId(Long id);
+
+    /** B-02: por antiguedad (abierta_en, id); cada filtro null (o false) no filtra. */
+    Pagina<Cuenta> buscar(FiltroCuentas filtro, Paginacion paginacion);
 
     /**
      * Guarda y sincroniza con la base en el acto. Si otra cuenta abierta gano la mesa en paralelo, el indice

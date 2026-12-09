@@ -355,3 +355,10 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
   - Una fila de `GET /mesas` que no calza con el contrato se descarta (`parse` del `httpResource`) en vez de romper el mapa.
   - Tocar una mesa va a `/mozo/mesa/:numero` (provisional hasta F-08).
   - e2e: con una sesión falsa (`jwt.e2e`), `e2e/base.ts` simula la API, porque contra el stack ese token daría 401 y cerraría la sesión. Las peticiones con un token real siguen al servidor.
+- [F-08] Pedido de mesa en 3 toques (`features/mozo/pedido`, HU-07/09).
+  - Mesa (mapa), luego platos (cada toque suma 1), luego "Enviar pedido" en una barra fija abajo. Una bebida abre una hoja para elegir el tamaño (HU-04); "Ajustar" quita acompañamientos y pone una nota de hasta 80 caracteres (HU-09).
+  - El front no suma dinero. Cada producto muestra su precio tal como llega y, al enviar, el toast lleva `totalCuenta` del 201. El contador de la barra solo cuenta unidades.
+  - La carta es `GET /productos?size=100`, una sola página (el local tiene unas decenas de productos). El taper no sale: se agrega a la cuenta en F-09 (HU-13). Un plato agotado queda deshabilitado con el texto "Agotado".
+  - "Enviar" usa un `AccionIdempotente` por pantalla. Si falla (409 `MESA_OCUPADA`, red), el pedido sigue armado y el reintento lleva la misma Idempotency-Key mientras el cuerpo no cambie.
+  - Si el pedido no lleva nada de cocina (RN-17, nace ENTREGADO), el toast dice "registrado" en vez de "enviado a cocina".
+  - El shim de `<dialog>` para jsdom pasa a `src/testing/dialogo-jsdom.ts`, y lo comparten los specs.

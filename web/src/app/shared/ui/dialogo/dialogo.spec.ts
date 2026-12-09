@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { simularDialogoNativo } from '../../../../testing/dialogo-jsdom';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Dialogo, type ModoDialogo } from './dialogo';
 
@@ -28,16 +29,7 @@ describe('Dialogo', () => {
   let fixture: ComponentFixture<Anfitrion>;
   let dialogo: HTMLDialogElement;
 
-  // jsdom no implementa showModal/close: se simulan con el atributo open, que es lo que el componente observa.
-  beforeAll(() => {
-    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
-      this.setAttribute('open', '');
-    };
-    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
-      this.removeAttribute('open');
-      this.dispatchEvent(new Event('close'));
-    };
-  });
+  beforeAll(simularDialogoNativo);
 
   beforeEach(async () => {
     fixture = TestBed.createComponent(Anfitrion);

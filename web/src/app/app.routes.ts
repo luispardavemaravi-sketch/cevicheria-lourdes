@@ -42,7 +42,12 @@ export const routes: Routes = [
       loadComponent: () =>
         import('./features/mozo/mapa/pages/mapa-mesas-page').then((m) => m.MapaMesasPage),
     },
-    provisional('mesa/:numero', 'Pedido de mesa', 'Aquí elegirás los platos de la mesa (F-08).'),
+    {
+      path: 'mesa/:numero',
+      title: 'Pedido de mesa · Cevichería Lourdes',
+      loadComponent: () =>
+        import('./features/mozo/pedido/pages/pedido-mesa-page').then((m) => m.PedidoMesaPage),
+    },
   ]),
   panel('cocina', 'COCINA', [
     provisional('', 'Cola de cocina', 'Aquí llegarán los pedidos en orden de llegada.'),

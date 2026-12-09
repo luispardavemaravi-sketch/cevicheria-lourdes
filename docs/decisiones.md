@@ -374,3 +374,9 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
   - "Agregar platos" reusa la pantalla de F-08 en `/mozo/cuenta/:cuentaId/agregar?numero=N`: con `cuentaId` envía `POST /cuentas/{id}/pedidos` con solo los `items` y vuelve a la cuenta.
   - Táper: una hoja con cantidad (1–99) y `POST /cuentas/{id}/taper`. La Idempotency-Key es nueva cada vez que se abre la hoja y se reusa si se reintenta lo mismo. El precio del táper no se muestra ni se suma en el front: el total se relee del backend.
   - `TiempoRealFalso` pasa a `src/testing/` y lo comparten los specs. `e2e/base.ts` simula una carta vacía para las sesiones falsas: abrir el pedido de una mesa ya no cae al servidor con el token falso (401 → login).
+- [F-10] Pedido para llevar (HU-08). Es un tercer modo de la pantalla de pedido (`/mozo/para-llevar`, con `data: { paraLlevar: true }`). Se entra desde el botón "Para llevar" del mapa.
+  - Pide el nombre del cliente (obligatorio, hasta 30 caracteres). "Registrar pedido" se habilita con nombre y al menos un plato.
+  - Envía `POST /pedidos/para-llevar` con `{ cliente, items }` y su Idempotency-Key.
+  - El toast avisa que se cocina cuando se pague en caja (RN-03): el pedido no va a la cola. La e2e contra el stack lo comprueba con `GET /cocina/cola`.
+  - El táper no aparece: ya va incluido en el para llevar (RN-05).
+  - Arreglo de una e2e de F-06 que fallaba a veces. ADMIN escucha `/topic/mesas` y `/topic/cocina`, y abrir una mesa publica en los dos, en cualquier orden; la región `aria-live` solo guarda el último anuncio. La prueba ahora anota todos los anuncios (`anotarAnuncios`) y comprueba que llegó el de la mesa. No se agregaron reintentos ni timeouts.

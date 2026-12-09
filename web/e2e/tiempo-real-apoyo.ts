@@ -74,6 +74,26 @@ export async function abrirPanel(
 export const indicador = (pagina: Page) => pagina.locator('app-indicador-conexion');
 export const anuncio = (pagina: Page) => pagina.getByTestId('anuncio-tiempo-real');
 
+/**
+ * Todos los anuncios que pasaron por la region aria-live, en orden. Hace falta cuando un rol escucha varios topicos
+ * y una sola accion publica en mas de uno (ADMIN: abrir mesa -> /topic/mesas y /topic/cocina): el orden de llegada
+ * entre topicos no esta garantizado y la region solo muestra el ultimo.
+ */
+export async function anotarAnuncios(pagina: Page): Promise<() => Promise<string[]>> {
+  await pagina.evaluate(() => {
+    const w = window as unknown as { __anuncios: string[] };
+    w.__anuncios = [];
+    const region = document.querySelector('[data-testid="anuncio-tiempo-real"]')!;
+    new MutationObserver(() => {
+      const texto = region.textContent?.trim();
+      if (texto) {
+        w.__anuncios.push(texto);
+      }
+    }).observe(region, { childList: true, characterData: true, subtree: true });
+  });
+  return () => pagina.evaluate(() => (window as unknown as { __anuncios: string[] }).__anuncios);
+}
+
 /** uuid v4 para el Idempotency-Key, con bytes aleatorios de Node (sin crypto.randomUUID en ningun lado). */
 function uuid(): string {
   const b = randomBytes(16);

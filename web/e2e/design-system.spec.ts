@@ -18,7 +18,12 @@ test.describe('F-03 design system', () => {
   test('pasa axe en tema claro y en tema oscuro', async ({ page }) => {
     await expectSinViolacionesGraves(page);
 
-    await page.getByRole('button', { name: 'Tema oscuro' }).click();
+    // Automatico -> Claro -> Oscuro.
+    const tema = page.getByRole('button', { name: /^Tema:/ });
+    await tema.click();
+    await expect(tema).toHaveAccessibleName('Tema: Claro');
+    await tema.click();
+    await expect(tema).toHaveAccessibleName('Tema: Oscuro');
     await expect(page.locator('html')).toHaveClass(/tema-oscuro/);
     await expectSinViolacionesGraves(page);
   });

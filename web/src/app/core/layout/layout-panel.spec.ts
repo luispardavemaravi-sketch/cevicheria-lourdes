@@ -51,11 +51,8 @@ describe('LayoutPanel', () => {
       'D',
     );
     expect(texto(vista.querySelector('app-indicador-conexion'))).toBe('En línea');
-    expect(texto(cabecera)).toContain('Tema oscuro');
-    expect([...(cabecera?.querySelectorAll('button') ?? [])].map((b) => texto(b))).toEqual([
-      'Tema oscuro',
-      'Salir',
-    ]);
+    const botones = [...(cabecera?.querySelectorAll('button') ?? [])];
+    expect(botones.map((b) => texto(b))).toEqual(['Ddiego Mozo, cuenta y tema', 'Salir']);
     expect(texto(vista.querySelector('h1'))).toBe('Mesas');
   });
 
@@ -99,30 +96,43 @@ describe('LayoutPanel', () => {
     expect(document.documentElement.classList).not.toContain(CLASE_TEMA_OSCURO);
   });
 
-  it('boton de tema en mozo, caja y admin; en cocina no (siempre oscuro)', async () => {
-    const tema = (vista: HTMLElement) =>
-      [...vista.querySelectorAll('button')].find((b) => b.textContent?.includes('Tema oscuro'));
+  function radios(vista: HTMLElement): HTMLInputElement[] {
+    return [...vista.querySelectorAll<HTMLInputElement>('#menu-cuenta input[type="radio"]')];
+  }
 
+  it('el avatar abre el menu de cuenta; tema en mozo, caja y admin; en cocina no (siempre oscuro)', async () => {
     for (const url of ['/mozo', '/caja', '/admin']) {
-      const boton = tema(await abrir('ADMIN', url));
-      expect(boton, url).toBeTruthy();
-      expect(boton?.getAttribute('aria-pressed'), url).toBe('false');
+      const vista = await abrir('ADMIN', url);
+      const avatar = vista.querySelector('app-menu-cuenta button');
+      expect(avatar?.getAttribute('popovertarget'), url).toBe('menu-cuenta');
+      expect(vista.querySelector('#menu-cuenta')?.hasAttribute('popover'), url).toBe(true);
+      expect(
+        radios(vista).map((r) => [r.value, r.checked]),
+        url,
+      ).toEqual([
+        ['claro', false],
+        ['oscuro', false],
+        ['auto', true],
+      ]);
     }
-    expect(tema(await abrir('COCINA', '/cocina'))).toBeUndefined();
+    const cocina = await abrir('COCINA', '/cocina');
+    expect(radios(cocina)).toEqual([]);
+    expect(texto(cocina.querySelector('#menu-cuenta'))).toContain('siempre el tema oscuro');
   });
 
-  it('el boton de tema cambia a oscuro y lo recuerda en el dispositivo', async () => {
+  it('elegir Oscuro en el menu lo aplica y lo recuerda; Automatico vuelve al sistema', async () => {
     const vista = await abrir('MOZO', '/mozo');
-    const boton = [...vista.querySelectorAll('button')].find((b) =>
-      b.textContent?.includes('Tema oscuro'),
-    );
 
-    boton?.click();
+    radios(vista)[1]?.click();
     harness.detectChanges();
-
     expect(document.documentElement.classList).toContain(CLASE_TEMA_OSCURO);
-    expect(boton?.getAttribute('aria-pressed')).toBe('true');
     expect(localStorage.getItem('cl.tema')).toBe('oscuro');
+    expect(radios(vista)[1]?.checked).toBe(true);
+
+    radios(vista)[2]?.click();
+    harness.detectChanges();
+    expect(localStorage.getItem('cl.tema')).toBeNull();
+    expect(radios(vista)[2]?.checked).toBe(true);
   });
 
   it('Salir limpia la sesion y va al login', async () => {

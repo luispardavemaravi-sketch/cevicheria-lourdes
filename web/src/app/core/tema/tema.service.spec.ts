@@ -71,19 +71,40 @@ describe('TemaService', () => {
     expect(tema.oscuro()).toBe(false);
   });
 
-  it('alternar pasa al tema contrario del que se ve y lo guarda', () => {
+  it('elegir guarda claro u oscuro; auto borra la eleccion y vuelve a seguir al sistema', () => {
+    sistema(true);
+    const tema = TestBed.inject(TemaService);
+    expect(tema.modo()).toBe('auto');
+
+    tema.elegir('claro');
+    TestBed.tick();
+    expect(tema.oscuro()).toBe(false);
+    expect(localStorage.getItem(CLAVE_TEMA)).toBe('claro');
+    expect(clases().contains(CLASE_TEMA_OSCURO)).toBe(false);
+
+    tema.elegir('auto');
+    TestBed.tick();
+    expect(tema.modo()).toBe('auto');
+    expect(localStorage.getItem(CLAVE_TEMA)).toBeNull();
+    expect(tema.oscuro()).toBe(true);
+    expect(clases().contains(CLASE_TEMA_OSCURO)).toBe(true);
+  });
+
+  it('ciclar pasa de Automatico a Claro, a Oscuro y de vuelta a Automatico', () => {
     sistema(false);
     const tema = TestBed.inject(TemaService);
 
-    tema.alternar();
+    tema.ciclar();
+    expect(tema.modo()).toBe('claro');
+    tema.ciclar();
     TestBed.tick();
-    expect(tema.oscuro()).toBe(true);
+    expect(tema.modo()).toBe('oscuro');
     expect(localStorage.getItem(CLAVE_TEMA)).toBe('oscuro');
     expect(clases().contains(CLASE_TEMA_OSCURO)).toBe(true);
-
-    tema.alternar();
+    tema.ciclar();
     TestBed.tick();
-    expect(localStorage.getItem(CLAVE_TEMA)).toBe('claro');
+    expect(tema.modo()).toBe('auto');
+    expect(localStorage.getItem(CLAVE_TEMA)).toBeNull();
     expect(clases().contains(CLASE_TEMA_OSCURO)).toBe(false);
   });
 
@@ -107,8 +128,13 @@ describe('TemaService', () => {
     const tema = TestBed.inject(TemaService);
     expect(tema.oscuro()).toBe(true);
 
-    expect(() => tema.alternar()).not.toThrow();
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new DOMException('bloqueado', 'SecurityError');
+    });
+    expect(() => tema.elegir('claro')).not.toThrow();
     expect(tema.oscuro()).toBe(false);
+    expect(() => tema.elegir('auto')).not.toThrow();
+    expect(tema.oscuro()).toBe(true);
   });
 
   it('cocina siempre es oscuro, aunque el dispositivo haya elegido claro', () => {

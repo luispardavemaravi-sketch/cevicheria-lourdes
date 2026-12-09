@@ -3,6 +3,17 @@ import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angul
 
 /** Eleccion del usuario en este dispositivo; sin eleccion se sigue al sistema (prefers-color-scheme). */
 export type PreferenciaTema = 'claro' | 'oscuro';
+/** Lo que se elige en el menu y en el boton del login: 'auto' = seguir al sistema (no se guarda nada). */
+export type ModoTema = PreferenciaTema | 'auto';
+
+export const MODOS_TEMA: readonly ModoTema[] = ['claro', 'oscuro', 'auto'];
+export const NOMBRE_MODO_TEMA: Record<ModoTema, string> = {
+  claro: 'Claro',
+  oscuro: 'Oscuro',
+  auto: 'Automático',
+};
+/** Orden del boton del login: cada toque pasa al siguiente. */
+const SIGUIENTE: Record<ModoTema, ModoTema> = { auto: 'claro', claro: 'oscuro', oscuro: 'auto' };
 
 export const CLASE_TEMA_OSCURO = 'tema-oscuro';
 /** Pantalla de cocina: siempre oscura, sin boton para cambiarla. */
@@ -20,7 +31,7 @@ function esPreferencia(valor: unknown): valor is PreferenciaTema {
  *
  * Orden: cocina siempre oscuro > eleccion guardada (localStorage, cada acceso en try/catch) > sistema.
  * public/tema.js aplica la misma regla antes del primer pintado; este servicio la mantiene despues
- * (cambios del sistema, del boton y de otras pestanas) y pinta la barra del navegador (theme-color).
+ * (cambios del sistema, del menu y de otras pestanas) y pinta la barra del navegador (theme-color).
  */
 @Injectable({ providedIn: 'root' })
 export class TemaService {
@@ -31,6 +42,7 @@ export class TemaService {
   private readonly sistemaOscuro = signal(this.consulta?.matches ?? false);
   /** Eleccion guardada; null = seguir al sistema. */
   readonly preferencia = signal<PreferenciaTema | null>(this.leer());
+  readonly modo = computed<ModoTema>(() => this.preferencia() ?? 'auto');
   /** Lo activa el panel de cocina mientras esta abierto. */
   readonly cocina = signal(false);
 
@@ -62,15 +74,23 @@ export class TemaService {
     });
   }
 
-  /** Boton sol/luna: pasa al tema contrario del que se ve y lo guarda en este dispositivo. */
-  alternar(): void {
-    const nueva: PreferenciaTema = this.oscuro() ? 'claro' : 'oscuro';
-    this.preferencia.set(nueva);
+  /** Elige el modo en este dispositivo; 'auto' borra la eleccion y vuelve a seguir al sistema. */
+  elegir(modo: ModoTema): void {
+    this.preferencia.set(modo === 'auto' ? null : modo);
     try {
-      this.ventana?.localStorage.setItem(CLAVE_TEMA, nueva);
+      if (modo === 'auto') {
+        this.ventana?.localStorage.removeItem(CLAVE_TEMA);
+      } else {
+        this.ventana?.localStorage.setItem(CLAVE_TEMA, modo);
+      }
     } catch {
       // Sin almacenamiento el cambio vale hasta recargar.
     }
+  }
+
+  /** Boton del login: Automatico -> Claro -> Oscuro -> Automatico. */
+  ciclar(): void {
+    this.elegir(SIGUIENTE[this.modo()]);
   }
 
   private leer(): PreferenciaTema | null {

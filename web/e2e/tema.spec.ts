@@ -126,25 +126,38 @@ test.describe('tema antes de pintar (public/tema.js, sin Angular)', () => {
   });
 });
 
-test.describe('boton sol/luna', () => {
-  test('en el login cambia a oscuro, lo recuerda al recargar y vuelve a claro', async ({
+/** Menu del avatar en la cabecera de un panel. */
+async function abrirMenuCuenta(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /cuenta y tema$/ }).click();
+  await expect(page.locator('#menu-cuenta')).toBeVisible();
+}
+
+test.describe('eleccion de tema (Claro, Oscuro, Automatico)', () => {
+  test('el boton del login cicla Automatico -> Claro -> Oscuro, lo recuerda y vuelve a Automatico', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.emulateMedia({ colorScheme: 'light' });
+    await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto('/login');
-    const boton = page.getByRole('button', { name: 'Tema oscuro' });
-    await expect(boton).toHaveAttribute('aria-pressed', 'false');
+    const boton = page.getByRole('button', { name: /^Tema:/ });
+    await expect(boton).toHaveAccessibleName('Tema: Automático');
+    await expectTema(page, 'oscuro');
 
     await boton.click();
-    await expectTema(page, 'oscuro');
-    await expect(boton).toHaveAttribute('aria-pressed', 'true');
-    expect(await page.evaluate(() => localStorage.getItem('cl.tema'))).toBe('oscuro');
+    await expect(boton).toHaveAccessibleName('Tema: Claro');
+    await expectTema(page, 'claro');
+    expect(await page.evaluate(() => localStorage.getItem('cl.tema'))).toBe('claro');
 
+    await boton.click();
+    await expect(boton).toHaveAccessibleName('Tema: Oscuro');
     await page.reload();
     await expectTema(page, 'oscuro');
+    await expect(boton).toHaveAccessibleName('Tema: Oscuro');
 
-    await page.getByRole('button', { name: 'Tema oscuro' }).click();
+    await boton.click();
+    await expect(boton).toHaveAccessibleName('Tema: Automático');
+    expect(await page.evaluate(() => localStorage.getItem('cl.tema'))).toBeNull();
+    await page.emulateMedia({ colorScheme: 'light' });
     await expectTema(page, 'claro');
   });
 
@@ -170,15 +183,25 @@ test.describe('boton sol/luna', () => {
     await page.emulateMedia({ colorScheme: 'light' });
     await page.goto('/mozo');
 
-    await page.getByRole('button', { name: 'Tema oscuro' }).click();
+    await abrirMenuCuenta(page);
+    const menu = page.locator('#menu-cuenta');
+    await expect(menu.getByRole('radio', { name: /Automático/ })).toBeChecked();
+    await menu.getByText('Oscuro', { exact: true }).click();
     await expectTema(page, 'oscuro');
+    await expect(menu.getByRole('radio', { name: 'Oscuro' })).toBeChecked();
+    await expect(menu, 'elegir no cierra el menu').toBeVisible();
+    await expectSinViolacionesGraves(page);
+
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(page.getByRole('button', { name: /cuenta y tema$/ })).toBeFocused();
     await page.getByRole('button', { name: 'Salir' }).click();
 
     await expect(page).toHaveURL('/login');
     await expectTema(page, 'oscuro');
   });
 
-  test('cocina es siempre oscura y no tiene boton; al salir vuelve la eleccion', async ({
+  test('cocina es siempre oscura y su menu no elige tema; al salir vuelve la eleccion', async ({
     page,
   }) => {
     await conSesion(page, 'COCINA', 'Julio');
@@ -186,7 +209,9 @@ test.describe('boton sol/luna', () => {
     await page.goto('/cocina');
 
     await expectTema(page, 'oscuro');
-    await expect(page.getByRole('button', { name: 'Tema oscuro' })).toHaveCount(0);
+    await abrirMenuCuenta(page);
+    await expect(page.locator('#menu-cuenta').getByRole('radio')).toHaveCount(0);
+    await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Salir' }).click();
     await expect(page).toHaveURL('/login');
@@ -232,10 +257,7 @@ test.describe('AA en ambos temas', () => {
           await elegido(page, tema);
           await page.goto(ruta);
           await expectTema(page, tema);
-          await expect(page.getByRole('button', { name: 'Tema oscuro' })).toHaveAttribute(
-            'aria-pressed',
-            String(tema === 'oscuro'),
-          );
+          await expect(page.locator(`#menu-cuenta input[value="${tema}"]`)).toBeChecked();
 
           await expectSinViolacionesGraves(page);
           const desborde = await page.evaluate(

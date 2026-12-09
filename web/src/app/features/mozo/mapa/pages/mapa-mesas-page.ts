@@ -1,7 +1,7 @@
 import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { LucideRefreshCw } from '@lucide/angular';
+import { LucideRefreshCw, LucideShoppingBag } from '@lucide/angular';
 import { mensajeDeError } from '../../../../core/errores/mensajes';
 import { TiempoRealService } from '../../../../core/realtime/tiempo-real.service';
 import { HoraServidor, minutosDesde } from '../../../../core/tiempo/hora-servidor';
@@ -21,17 +21,24 @@ const CASILLAS = Array.from({ length: 14 }, (_, i) => i + 1);
  */
 @Component({
   selector: 'app-mapa-mesas-page',
-  imports: [TarjetaMesa, EstadoVacio, Boton, LucideRefreshCw],
+  imports: [TarjetaMesa, EstadoVacio, Boton, LucideRefreshCw, LucideShoppingBag],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-1 flex-col gap-4' },
   template: `
-    <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-      <h1 class="font-display text-2xl font-bold tracking-tight text-texto">Mesas</h1>
-      @if (resumen(); as r) {
-        <p class="text-texto-suave cifras" data-testid="resumen-mesas">
-          {{ r.libres }} libres · {{ r.ocupadas }} ocupadas · {{ r.listas }} con pedido listo
-        </p>
-      }
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class="flex flex-col gap-1">
+        <h1 class="font-display text-2xl font-bold tracking-tight text-texto">Mesas</h1>
+        @if (resumen(); as r) {
+          <p class="text-texto-suave cifras" data-testid="resumen-mesas">
+            {{ r.libres }} libres · {{ r.ocupadas }} ocupadas · {{ r.listas }} con pedido listo
+          </p>
+        }
+      </div>
+      <!-- HU-08: el pedido para llevar no ocupa mesa. -->
+      <button appBoton type="button" variante="secundario" (click)="paraLlevar()">
+        <svg lucideShoppingBag class="size-5 shrink-0" aria-hidden="true"></svg>
+        Para llevar
+      </button>
     </div>
 
     @if (mesas.error(); as error) {
@@ -127,6 +134,10 @@ export class MapaMesasPage {
 
   protected mensaje(error: unknown): string {
     return mensajeDeError(error);
+  }
+
+  protected paraLlevar(): void {
+    void this.router.navigateByUrl('/mozo/para-llevar');
   }
 
   protected abrir(mesa: Mesa): void {

@@ -49,6 +49,13 @@ export const routes: Routes = [
         import('./features/mozo/pedido/pages/pedido-mesa-page').then((m) => m.PedidoMesaPage),
     },
     {
+      path: 'para-llevar',
+      title: 'Para llevar · Cevichería Lourdes',
+      data: { paraLlevar: true },
+      loadComponent: () =>
+        import('./features/mozo/pedido/pages/pedido-mesa-page').then((m) => m.PedidoMesaPage),
+    },
+    {
       path: 'cuenta/:cuentaId',
       title: 'Cuenta de mesa · Cevichería Lourdes',
       loadComponent: () =>

@@ -28,6 +28,7 @@ import { formatearSoles } from '../../../../shared/util/formato-dinero';
 import {
   leerCarta,
   RUTA_CARTA,
+  RUTA_PARA_LLEVAR,
   RUTA_PEDIDO_MESA,
   type Producto,
   type PedidoRegistrado,
@@ -37,7 +38,9 @@ import {
   agregar,
   ajustar,
   cambiarCantidad,
+  CLIENTE_MAXIMO,
   cuerpoNuevoPedido,
+  cuerpoParaLlevar,
   cuerpoPedidoMesa,
   NOTA_MAXIMA,
   unidades,
@@ -76,12 +79,33 @@ import {
         <span class="sr-only">{{ cuentaId() ? 'Volver a la cuenta' : 'Volver a las mesas' }}</span>
       </a>
       <h1 class="font-display text-2xl font-bold tracking-tight text-texto">
-        Mesa {{ numero() }}
+        {{ paraLlevar() ? 'Para llevar' : 'Mesa ' + numero() }}
         @if (cuentaId()) {
           <span class="font-sans text-lg font-semibold text-texto-suave">· agregar</span>
         }
       </h1>
     </div>
+
+    @if (paraLlevar()) {
+      <label class="flex flex-col gap-1">
+        <span class="font-semibold text-texto">Nombre del cliente</span>
+        <input
+          type="text"
+          autocomplete="off"
+          autocapitalize="words"
+          enterkeyhint="done"
+          required
+          [attr.maxlength]="clienteMaximo"
+          class="min-h-toque rounded-xl bg-superficie px-3 text-lg text-texto ring-1 ring-borde-fuerte outline-none focus:ring-2 focus:ring-accion"
+          placeholder="p. ej. Rosa"
+          [value]="cliente()"
+          (input)="escribirCliente($event)"
+        />
+        <span class="text-sm text-texto-suave"
+          >Se cobra antes de cocinar: después del pedido, pásalo a caja.</span
+        >
+      </label>
+    }
 
     @if (carta.error(); as error) {
       <div
@@ -201,23 +225,25 @@ import {
     >
       <div class="mx-auto flex max-w-5xl items-center gap-3">
         <p class="flex-1 text-texto" aria-live="polite">
-          @if (total() > 0) {
+          @if (total() === 0) {
+            <span class="text-texto-suave">Toca los platos para agregarlos</span>
+          } @else if (faltaCliente()) {
+            <span class="text-texto-suave">Escribe el nombre del cliente</span>
+          } @else {
             <span class="font-bold cifras">{{ total() }}</span>
             {{ total() === 1 ? 'producto' : 'productos' }}
-          } @else {
-            <span class="text-texto-suave">Toca los platos para agregarlos</span>
           }
         </p>
         <button
           appBoton
           type="button"
           tamano="grande"
-          [deshabilitado]="total() === 0"
+          [deshabilitado]="total() === 0 || faltaCliente()"
           [cargando]="enviando()"
           (click)="enviar()"
         >
           <svg lucideSend class="size-5 shrink-0" aria-hidden="true"></svg>
-          Enviar pedido
+          {{ paraLlevar() ? 'Registrar pedido' : 'Enviar pedido' }}
         </button>
       </div>
     </div>
@@ -295,8 +321,13 @@ import {
   `,
 })
 export class PedidoMesaPage {
-  /** De la ruta (/mozo/mesa/:numero). */
-  readonly numero = input.required({ transform: numberAttribute });
+  /** De la ruta (/mozo/mesa/:numero) o del query param al agregar a una cuenta; null en para llevar. */
+  readonly numero = input(null, {
+    transform: (v: unknown) =>
+      v === undefined || v === null || v === '' ? null : numberAttribute(v),
+  });
+  /** /mozo/para-llevar (HU-08), por `data` de la ruta: pide el nombre del cliente y no abre mesa. */
+  readonly paraLlevar = input(false);
   /** /mozo/cuenta/:cuentaId/agregar (HU-10): el pedido va a esa cuenta abierta en vez de abrir una. */
   readonly cuentaId = input(null, {
     transform: (v: unknown) =>
@@ -309,6 +340,11 @@ export class PedidoMesaPage {
   private readonly envio = new AccionIdempotente();
 
   protected readonly notaMaxima = NOTA_MAXIMA;
+  protected readonly clienteMaximo = CLIENTE_MAXIMO;
+  protected readonly cliente = signal('');
+  protected readonly faltaCliente = computed(
+    () => this.paraLlevar() && this.cliente().trim().length === 0,
+  );
   protected readonly carta = httpResource(() => RUTA_CARTA, { parse: leerCarta });
   protected readonly lineas = signal<Linea[]>([]);
   protected readonly enviando = signal(false);
@@ -404,6 +440,10 @@ export class PedidoMesaPage {
     this.nota.set((evento.target as HTMLTextAreaElement).value);
   }
 
+  protected escribirCliente(evento: Event): void {
+    this.cliente.set((evento.target as HTMLInputElement).value);
+  }
+
   protected guardarAjuste(): void {
     const l = this.ajustando();
     if (l) {
@@ -414,16 +454,31 @@ export class PedidoMesaPage {
     this.ajustando.set(null);
   }
 
-  /** Mesa libre: abre la cuenta (HU-07). Cuenta abierta: nuevo pedido en la misma cuenta (HU-10). */
+  /**
+   * Mesa libre: abre la cuenta (HU-07). Cuenta abierta: nuevo pedido en la misma cuenta (HU-10). Para llevar:
+   * cuenta a nombre del cliente, pendiente de pago (HU-08).
+   */
   private peticion(): [string, object] {
     const cuenta = this.cuentaId();
+    if (this.paraLlevar()) {
+      return [RUTA_PARA_LLEVAR, cuerpoParaLlevar(this.cliente(), this.lineas())];
+    }
     return cuenta === null
-      ? [RUTA_PEDIDO_MESA, cuerpoPedidoMesa(this.numero(), this.lineas())]
+      ? [RUTA_PEDIDO_MESA, cuerpoPedidoMesa(this.numero() ?? 0, this.lineas())]
       : [rutaPedidosDeCuenta(cuenta), cuerpoNuevoPedido(this.lineas())];
   }
 
+  private avisoDeExito(r: PedidoRegistrado): string {
+    const total = formatearSoles(r.totalCuenta);
+    if (this.paraLlevar()) {
+      return `Para llevar de ${this.cliente().trim()}: total ${total}. Se cocina cuando se pague en caja.`;
+    }
+    const destino = r.pedido.estado === 'ENTREGADO' ? 'registrado' : 'enviado a cocina';
+    return `Mesa ${this.numero()}: pedido ${destino}. Total ${total}`;
+  }
+
   protected async enviar(): Promise<void> {
-    if (this.enviando() || this.lineas().length === 0) {
+    if (this.enviando() || this.lineas().length === 0 || this.faltaCliente()) {
       return;
     }
     this.enviando.set(true);
@@ -431,10 +486,7 @@ export class PedidoMesaPage {
       const respuesta = await firstValueFrom(
         this.http.post<PedidoRegistrado>(...this.peticion(), { context: conAccion(this.envio) }),
       );
-      const destino = respuesta.pedido.estado === 'ENTREGADO' ? 'registrado' : 'enviado a cocina';
-      this.toast.exito(
-        `Mesa ${this.numero()}: pedido ${destino}. Total ${formatearSoles(respuesta.totalCuenta)}`,
-      );
+      this.toast.exito(this.avisoDeExito(respuesta));
       this.lineas.set([]);
       void this.router.navigateByUrl(this.volver());
     } catch (error) {

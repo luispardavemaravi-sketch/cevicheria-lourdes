@@ -1,6 +1,8 @@
 import type { Producto } from './carta';
 
 export const NOTA_MAXIMA = 80;
+/** Nombre del cliente de un pedido para llevar (HU-08). */
+export const CLIENTE_MAXIMO = 30;
 export const CANTIDAD_MAXIMA = 99;
 
 /**
@@ -95,4 +97,9 @@ export function cuerpoPedidoMesa(mesa: number, lineas: readonly Linea[]): object
 /** Cuerpo de POST /cuentas/{id}/pedidos (agrega a la cuenta abierta, HU-10). */
 export function cuerpoNuevoPedido(lineas: readonly Linea[]): object {
   return { items: items(lineas) };
+}
+
+/** Cuerpo de POST /pedidos/para-llevar (HU-08): queda pendiente de pago y no va a cocina hasta pagarse (RN-03). */
+export function cuerpoParaLlevar(cliente: string, lineas: readonly Linea[]): object {
+  return { cliente: cliente.trim(), items: items(lineas) };
 }

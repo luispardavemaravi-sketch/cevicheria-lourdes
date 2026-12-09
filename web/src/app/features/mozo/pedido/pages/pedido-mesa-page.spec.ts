@@ -206,6 +206,39 @@ describe('PedidoMesaPage (F-08)', () => {
     expect(navegar).toHaveBeenCalledWith('/mozo/cuenta/40');
   });
 
+  it('para llevar (HU-08): exige el nombre, envia cliente + items y avisa que se cobra antes de cocinar', async () => {
+    const navegar = vi.mocked(TestBed.inject(Router).navigateByUrl);
+    const exito = vi.spyOn(TestBed.inject(ToastService), 'exito');
+    fixture.componentRef.setInput('numero', undefined);
+    fixture.componentRef.setInput('paraLlevar', true);
+    await cargarCarta();
+    expect(vista.querySelector('h1')?.textContent).toContain('Para llevar');
+    boton('Ceviche de pescado').click();
+    await render();
+    expect(boton('Registrar pedido').disabled).toBe(true);
+    expect(vista.textContent).toContain('Escribe el nombre del cliente');
+
+    const nombre = vista.querySelector<HTMLInputElement>('input[type="text"]')!;
+    nombre.value = '  Rosa ';
+    nombre.dispatchEvent(new Event('input'));
+    await render();
+    boton('Registrar pedido').click();
+    await render();
+    const req = http.expectOne('/api/v1/pedidos/para-llevar');
+    expect(req.request.body).toEqual({ cliente: 'Rosa', items: [{ productoId: 1, cantidad: 1 }] });
+    expect(req.request.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/);
+    req.flush(
+      { ...REGISTRADO, tipoCuenta: 'PARA_LLEVAR', mesa: null, cliente: 'Rosa', totalCuenta: 25 },
+      { status: 201, statusText: 'Created' },
+    );
+    await render();
+
+    expect(exito.mock.calls[0]?.[0]).toMatch(
+      /Para llevar de Rosa: total S\/\s?25\.00\. Se cocina cuando se pague en caja\./,
+    );
+    expect(navegar).toHaveBeenCalledWith('/mozo');
+  });
+
   it('409 MESA_OCUPADA: avisa, conserva el pedido y reintenta con la misma clave', async () => {
     const error = vi.spyOn(TestBed.inject(ToastService), 'error');
     await cargarCarta();

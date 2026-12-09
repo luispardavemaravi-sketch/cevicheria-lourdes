@@ -4,6 +4,7 @@ import {
   abrirPanel,
   admin,
   anularCuenta,
+  anotarAnuncios,
   anuncio,
   crearMozo,
   crearPlato,
@@ -56,12 +57,13 @@ test.describe('F-06 tiempo real', () => {
     const mozo = await abrirPanel(browser, sesionMozo, '/mozo');
     let recargas = 0;
     mozo.pagina.on('load', () => recargas++);
+    const anunciosCaja = await anotarAnuncios(caja.pagina);
 
     const mesa = await mesaLibre(request, sesionAdmin.token);
     const cuenta = await abrirMesa(request, sesionAdmin.token, mesa, plato);
     await expect(anuncio(mozo.pagina)).toHaveText(`Mesa ${mesa}: ocupada`);
-    // ADMIN hereda MOZO (RN-16): tambien lo ve.
-    await expect(anuncio(caja.pagina)).toHaveText(`Mesa ${mesa}: ocupada`);
+    // ADMIN hereda MOZO (RN-16): tambien lo ve. Ademas recibe la comanda (/topic/cocina), en cualquier orden.
+    await expect.poll(anunciosCaja).toContain(`Mesa ${mesa}: ocupada`);
 
     await anularCuenta(request, sesionAdmin.token, cuenta);
     await expect(anuncio(mozo.pagina)).toHaveText(`Mesa ${mesa}: libre`);

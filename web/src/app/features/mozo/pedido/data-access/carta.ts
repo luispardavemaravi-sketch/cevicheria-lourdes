@@ -3,6 +3,7 @@ import { API } from '../../../../core/http/api';
 /** La carta entera cabe en una pagina (maximo 100 del backend): el local tiene unas decenas de productos. */
 export const RUTA_CARTA = `${API}/productos?size=100`;
 export const RUTA_PEDIDO_MESA = `${API}/pedidos/mesa`;
+export const RUTA_PARA_LLEVAR = `${API}/pedidos/para-llevar`;
 
 export type Categoria = 'PLATO' | 'BEBIDA';
 

@@ -87,7 +87,8 @@ test.describe('F-05 login con la API simulada', () => {
     await expect(page).toHaveURL('/mozo');
     expect(cuerpo).toEqual({ username: 'diego', pin: '4826' });
     expect(consola.join('\n')).not.toContain('4826');
-    await expect(page.getByText('Diego')).toBeVisible();
+    // El nombre sale en el avatar de la cabecera (y otra vez dentro de su menu, cerrado).
+    await expect(page.getByRole('button', { name: /^Diego Mozo/ })).toBeVisible();
   });
 
   test('recuerda al ultimo usuario: la siguiente vez solo pide el PIN', async ({ page }) => {
@@ -258,6 +259,44 @@ test.describe('F-05 login con la API simulada', () => {
       });
     }
 
+    /** Celulares de los mozos, en claro y en oscuro: subtitulo a la vista, Entrar sin scroll y aire parejo. */
+    for (const { width, height } of [
+      { width: 360, height: 800 },
+      { width: 390, height: 844 },
+      { width: 393, height: 873 },
+      { width: 430, height: 932 },
+    ]) {
+      for (const esquema of ['light', 'dark'] as const) {
+        test(`${width}x${height} ${esquema === 'light' ? 'claro' : 'oscuro'}: subtitulo visible, Entrar en pantalla y aire parejo`, async ({
+          page,
+        }) => {
+          await page.emulateMedia({ colorScheme: esquema });
+          await page.setViewportSize({ width, height });
+          await page.goto('/login');
+          const titulo = page.getByRole('heading', { level: 1, name: 'Bienvenido' });
+          await expect(titulo).toBeVisible();
+          await esperarAnimaciones(page);
+
+          // No basta toBeVisible: sr-only (1 px recortado) tambien cuenta como visible.
+          const subtitulo = page.getByText('Escribe tu usuario y tu PIN de 4 dígitos.');
+          await expect(subtitulo).toBeInViewport({ ratio: 1 });
+          expect((await subtitulo.boundingBox())!.height).toBeGreaterThanOrEqual(16);
+          await expect(page.getByRole('button', { name: 'Entrar' })).toBeInViewport({ ratio: 1 });
+
+          const aire = await page.evaluate(() => {
+            const hoja = document.querySelector('main')!.getBoundingClientRect();
+            const h1 = document.querySelector('h1')!.getBoundingClientRect();
+            const entrar = [...document.querySelectorAll('button')]
+              .find((b) => b.textContent?.trim() === 'Entrar')!
+              .getBoundingClientRect();
+            return { arriba: h1.top - hoja.top, abajo: window.innerHeight - entrar.bottom };
+          });
+          // env(safe-area-inset-bottom) es 0 en Chromium: el aire de arriba y el de abajo deben coincidir.
+          expect(Math.abs(aire.arriba - aire.abajo), JSON.stringify(aire)).toBeLessThanOrEqual(4);
+        });
+      }
+    }
+
     test('Limpiar queda junto al 0 y el borde de abajo respeta la barra de gestos', async ({
       page,
     }) => {
@@ -349,7 +388,7 @@ test.describe('F-05 login contra el stack real', () => {
     await escribirPin(page, PIN);
 
     await expect(page).toHaveURL('/mozo');
-    await expect(page.getByText('E2E MOZO')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^E2E MOZO Mozo/ })).toBeVisible();
   });
 
   test('COCINA entra a la cola, con el tema oscuro', async ({ page }) => {

@@ -75,7 +75,12 @@ export const routes: Routes = [
     },
   ]),
   panel('cocina', 'COCINA', [
-    provisional('', 'Cola de cocina', 'Aquí llegarán los pedidos en orden de llegada.'),
+    {
+      path: '',
+      title: 'Cola de cocina · Cevichería Lourdes',
+      loadComponent: () =>
+        import('./features/cocina/cola/pages/cola-cocina-page').then((m) => m.ColaCocinaPage),
+    },
   ]),
   panel('caja', 'ADMIN', [
     provisional('', 'Caja', 'Aquí abrirás la caja del día y cobrarás las cuentas.'),

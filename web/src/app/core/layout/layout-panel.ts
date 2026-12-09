@@ -120,7 +120,7 @@ const PANELES_ADMIN: readonly { ruta: string; texto: string; icono: IconoPanel }
 
     <main id="contenido" tabindex="-1" class="flex flex-1 flex-col gap-6 px-seguro py-6 lg:px-8">
       @if (!tiempoReal.activo()) {
-        <app-iniciar-turno />
+        <app-iniciar-turno [pantallaCompleta]="area() === 'cocina'" />
       }
       <!-- Lo ultimo que llego en vivo, para el lector de pantalla (regla 11). -->
       <p class="sr-only" aria-live="polite" data-testid="anuncio-tiempo-real">{{ anuncio() }}</p>

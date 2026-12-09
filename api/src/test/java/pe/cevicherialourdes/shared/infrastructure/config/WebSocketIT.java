@@ -146,7 +146,18 @@ class WebSocketIT extends IntegracionBase {
 
         abrir(null);
         connect(token);
-        assertThat(siguiente()).startsWith("ERROR");
+        // Codigo estable: el cliente cierra sesion igual que con un 401 de REST (F-06).
+        assertThat(siguiente()).startsWith("ERROR").contains("message:CREDENCIALES_INVALIDAS");
+    }
+
+    /** F-06: el servidor late cada 10 s; el cliente detecta un socket muerto sin esperar al TCP. */
+    @Test
+    void connectAceptado_negociaHeartbeatsDe10s() throws Exception {
+        abrir(null);
+        enviar("CONNECT", Map.of("accept-version", "1.2", "host", "localhost", "heart-beat", "10000,10000",
+                "Authorization", "Bearer " + tokenDe("COCINA")));
+
+        assertThat(siguiente()).startsWith("CONNECTED").contains("heart-beat:10000,10000");
     }
 
     /** Cambiar el PIN tambien revoca: el token anterior no conecta y el del nuevo login si. */

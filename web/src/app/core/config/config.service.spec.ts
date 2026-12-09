@@ -36,6 +36,7 @@ describe('ConfigService', () => {
       cocinaEsperaAmbarMin: 8,
       cocinaEsperaRojoMin: 15,
       avisoListoVisibleSeg: 45,
+      tiempoRealRuta: '/ws',
     });
     expect(servicio.origen()).toBe('archivo');
   });

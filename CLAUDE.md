@@ -173,6 +173,8 @@ Endpoint `/ws`. El handshake HTTP es abierto; el JWT viaja en el header `Authori
 - Ningún cliente envía `SEND`: solo publica el servidor.
 - `SUBSCRIBE` sin `CONNECT` autenticado se rechaza.
 - Orígenes permitidos desde `WS_ALLOWED_ORIGINS` (obligatoria, la app no arranca sin ella; nunca `*`). Debe estar configurada en el perfil de los IT.
+- Heartbeats de 10 s en ambos sentidos (el broker los negocia en el `CONNECTED`).
+- Todo rechazo responde un frame `ERROR` con un código estable en el header `message` (`StompErrorHandler`): `CREDENCIALES_INVALIDAS` (sin token, inválido, expirado o revocado por el claim `ver`: el cliente cierra sesión como con un 401), `SERVICIO_NO_DISPONIBLE` (no se pudo verificar las credenciales, base caída: el cliente reintenta sin cerrar sesión), `ACCESO_DENEGADO` (destino no permitido o `SEND`), `ERROR_STOMP` (otro).
 
 Contrato de mensajes (todos se publican después del commit; un campo nulo se omite):
 
@@ -207,8 +209,8 @@ Se sirve con Nginx en docker-compose: `/` → build; `/api` y `/ws` → proxy a 
 web/src/
 ├── styles/          tokens.css (@theme), base.css, motion.css
 └── app/
-    ├── core/        auth/ (store, guards por rol), http/ (interceptores: jwt, error, reintento-503, idempotencia),
-    │                realtime/ (StompService, resync), config/ (config.json en runtime), api/ (schema.d.ts generado),
+    ├── core/        auth/ (store, guards por rol, fin-sesion), http/ (interceptores: jwt, error, reintento-503, idempotencia),
+    │                realtime/ (TiempoRealService, contrato-ws, resync), config/ (config.json en runtime), api/ (schema.d.ts generado),
     │                errores/ (code de ProblemDetail → mensaje), tiempo/ (hora del servidor)
     ├── shared/ui/   design system: boton, tarjeta, chip, skeleton, toast, dialogo, hoja-inferior, teclado-numerico, badge-estado
     ├── shared/util/ formato-dinero, espera, haptica, sonido, uuid
@@ -254,6 +256,20 @@ web/src/
 | Tipografía | Inter local (interfaz); Bricolage Grotesque local (`font-display`: marca, títulos, n.º de mesa); `tabular-nums` en dinero y tiempos | cocina: base 24 px, n.º de mesa ≥ 56 px |
 
 Tema oscuro (`.tema-cocina`, en `<html>` vía `TemaService`) redefine superficies (marino #0B1220 → #111B2E, bordes blancos al 8 %), tintes translúcidos (~15 %) con borde vivo, botones luminosos y un brillo (`shadow-brillo-*`) en pedido listo, urgente y el botón principal, con los mismos nombres de token. Iconos: `@lucide/angular` (local, tree-shaking por icono).
+
+### Tiempo real (F-06)
+
+`core/realtime/`: `TiempoRealService` es el único dueño del socket; `contrato-ws.ts` tiene los tipos y validadores de los mensajes (el WebSocket no está en OpenAPI) y `TOPICOS_POR_ROL`.
+
+- Arranca solo con el gesto "Iniciar turno" (`IniciarTurno`, en el layout de cada panel), nunca en el login. Al recargar se vuelve a pedir.
+- URL del mismo origen con la ruta `tiempoRealRuta` de `/config.json` (`TIEMPO_REAL_RUTA`, por defecto `/ws`); JWT en el `CONNECT`.
+- Tópicos = los que el backend permite al rol: COCINA `/topic/cocina`, `/topic/avisos`; MOZO `/topic/mesas`, `/topic/pedidos-listos` (`/topic/avisos` llega con B-04); ADMIN los cuatro. Suscribirse a uno no permitido hace que el servidor cierre el socket.
+- Reconexión propia (la de stompjs va apagada): backoff exponencial 1 s → 30 s con jitter ±20 %, vuelve a 1 s al conectar; al volver la red (`online`) reintenta en seguida.
+- Estado `conectado` / `reconectando` / `desconectado` (+ `inactivo` sin turno) en el indicador de la cabecera. `SERVICIO_NO_DISPONIBLE` → "Sin conexión" y sigue reintentando, sin cerrar sesión; `CREDENCIALES_INVALIDAS` → `FinSesion` (el mismo flujo que un 401 de REST).
+- **REST es la fuente de verdad.** Cada `CONNECT` aceptado (el primero y cada reconexión) dispara `alResincronizar` / sube `resincronizaciones()`: cada pantalla recarga por REST antes de aplicar eventos. Un evento solo dice "algo cambió"; nunca se arma estado solo con eventos.
+- Las pantallas usan `escuchar(topico, fn)` (mensajes ya validados) y sueltan el oyente al destruirse. Un mensaje que no calza con el contrato se descarta con un warn (`core/registro`), sin romper la pantalla.
+- Logout o cambio de usuario: se cierra el socket y el turno termina.
+- El layout anuncia en una región `aria-live` lo último que llegó ("Mesa 3: ocupada").
 
 ### Avisos de insumo (cuadrícula)
 

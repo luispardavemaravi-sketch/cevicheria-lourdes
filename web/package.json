@@ -24,6 +24,7 @@
     "@fontsource-variable/bricolage-grotesque": "^5.3.1",
     "@fontsource-variable/inter": "^5.3.1",
     "@lucide/angular": "^1.89.0",
+    "@stomp/stompjs": "^7.5.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },

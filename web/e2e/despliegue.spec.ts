@@ -28,6 +28,7 @@ test.describe('F-02 Nginx + API en el mismo origen', () => {
       cocinaEsperaAmbarMin: expect.any(Number),
       cocinaEsperaRojoMin: expect.any(Number),
       avisoListoVisibleSeg: expect.any(Number),
+      tiempoRealRuta: '/ws',
     });
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     expect(errores).toEqual([]);

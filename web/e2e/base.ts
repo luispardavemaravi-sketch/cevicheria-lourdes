@@ -25,6 +25,14 @@ const SIMULADAS: Record<string, () => unknown> = {
     totalElementos: 0,
     totalPaginas: 0,
   }),
+  // Cola de cocina (F-13): vacia por defecto en sesiones falsas.
+  'GET /api/v1/cocina/cola': () => ({
+    contenido: [],
+    pagina: 0,
+    tamano: 100,
+    totalElementos: 0,
+    totalPaginas: 0,
+  }),
   // Carta vacia (F-08): abrir el pedido de una mesa no debe caer al servidor con el token falso.
   'GET /api/v1/productos': () => ({
     contenido: [],

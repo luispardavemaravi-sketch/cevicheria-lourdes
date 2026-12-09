@@ -9,6 +9,8 @@ export interface ConfigOperacion {
   readonly cocinaEsperaRojoMin: number;
   /** Segundos que un aviso LISTO se ve en verde antes de volver a gris (solo visual). */
   readonly avisoListoVisibleSeg: number;
+  /** Ruta del endpoint STOMP en el mismo origen (Nginx hace de proxy). El host sale de la pagina, nunca del codigo. */
+  readonly tiempoRealRuta: string;
 }
 
 /** Valores acordados (10/20 min, 30 s). Se usan si /config.json falta o no es valido. */
@@ -16,28 +18,37 @@ export const CONFIG_POR_DEFECTO: ConfigOperacion = {
   cocinaEsperaAmbarMin: 10,
   cocinaEsperaRojoMin: 20,
   avisoListoVisibleSeg: 30,
+  tiempoRealRuta: '/ws',
 };
+
+/** Ruta absoluta del mismo origen: sin esquema, host ni query string (el JWT nunca va en la URL). */
+function esRutaLocal(valor: unknown): valor is string {
+  return typeof valor === 'string' && /^\/[A-Za-z0-9/_-]*$/.test(valor);
+}
 
 function enteroPositivo(valor: unknown): valor is number {
   return typeof valor === 'number' && Number.isInteger(valor) && valor > 0;
 }
 
-/** Devuelve la configuracion si el JSON es valido y coherente; si no, null. */
+/** Devuelve la configuracion si el JSON es valido y coherente; si no, null. `tiempoRealRuta` falta = '/ws'. */
 export function validarConfig(json: unknown): ConfigOperacion | null {
   if (typeof json !== 'object' || json === null) {
     return null;
   }
-  const { cocinaEsperaAmbarMin, cocinaEsperaRojoMin, avisoListoVisibleSeg } = json as Record<
-    string,
-    unknown
-  >;
+  const {
+    cocinaEsperaAmbarMin,
+    cocinaEsperaRojoMin,
+    avisoListoVisibleSeg,
+    tiempoRealRuta = CONFIG_POR_DEFECTO.tiempoRealRuta,
+  } = json as Record<string, unknown>;
   if (
     !enteroPositivo(cocinaEsperaAmbarMin) ||
     !enteroPositivo(cocinaEsperaRojoMin) ||
     !enteroPositivo(avisoListoVisibleSeg) ||
+    !esRutaLocal(tiempoRealRuta) ||
     cocinaEsperaAmbarMin >= cocinaEsperaRojoMin
   ) {
     return null;
   }
-  return { cocinaEsperaAmbarMin, cocinaEsperaRojoMin, avisoListoVisibleSeg };
+  return { cocinaEsperaAmbarMin, cocinaEsperaRojoMin, avisoListoVisibleSeg, tiempoRealRuta };
 }

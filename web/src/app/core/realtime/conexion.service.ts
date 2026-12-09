@@ -1,25 +1,25 @@
 import { DOCUMENT } from '@angular/common';
-import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 
 export type EstadoConexion = 'conectado' | 'reconectando' | 'sin-conexion';
 
 /**
- * Estado de conexion que muestra la cabecera. Hasta F-06 solo refleja la red del dispositivo (eventos
- * online/offline); F-06 lo alimenta desde el StompService (conectado / reconectando / sin conexion con el
- * servidor) llamando a `informar`.
+ * Estado de conexion que muestra la cabecera. Sin turno iniciado refleja la red del dispositivo (eventos
+ * online/offline); con el turno iniciado manda el TiempoRealService (`informar`), que sabe si el servidor responde.
  */
 @Injectable({ providedIn: 'root' })
 export class ConexionService {
   private readonly ventana = inject(DOCUMENT).defaultView;
-  private readonly actual = signal<EstadoConexion>(
+  private readonly red = signal<EstadoConexion>(
     this.ventana?.navigator.onLine === false ? 'sin-conexion' : 'conectado',
   );
+  private readonly tiempoReal = signal<EstadoConexion | null>(null);
 
-  readonly estado = this.actual.asReadonly();
+  readonly estado = computed(() => this.tiempoReal() ?? this.red());
 
   constructor() {
-    const enLinea = (): void => this.actual.set('conectado');
-    const sinRed = (): void => this.actual.set('sin-conexion');
+    const enLinea = (): void => this.red.set('conectado');
+    const sinRed = (): void => this.red.set('sin-conexion');
     this.ventana?.addEventListener('online', enLinea);
     this.ventana?.addEventListener('offline', sinRed);
     inject(DestroyRef).onDestroy(() => {
@@ -28,7 +28,8 @@ export class ConexionService {
     });
   }
 
-  informar(estado: EstadoConexion): void {
-    this.actual.set(estado);
+  /** Estado del tiempo real; `null` (turno detenido) vuelve a mostrar el de la red. */
+  informar(estado: EstadoConexion | null): void {
+    this.tiempoReal.set(estado);
   }
 }

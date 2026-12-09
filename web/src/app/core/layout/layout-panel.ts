@@ -6,14 +6,19 @@ import {
   effect,
   inject,
   input,
+  signal,
 } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { LucideClipboardList, LucideLogOut, LucideSettings, LucideWallet } from '@lucide/angular';
 import { Cabecera } from '../../shared/ui/cabecera/cabecera';
 import { IndicadorConexion } from '../../shared/ui/indicador-conexion/indicador-conexion';
 import { AuthStore } from '../auth/auth.store';
+import { anunciar } from '../realtime/anuncios';
 import { ConexionService } from '../realtime/conexion.service';
+import { TOPICOS } from '../realtime/contrato-ws';
+import { TiempoRealService } from '../realtime/tiempo-real.service';
 import { TemaService } from '../tema/tema.service';
+import { IniciarTurno } from './iniciar-turno';
 import { MenuCuenta } from './menu-cuenta';
 
 export type Area = 'mozo' | 'cocina' | 'caja' | 'admin';
@@ -46,6 +51,7 @@ const PANELES_ADMIN: readonly { ruta: string; texto: string; icono: IconoPanel }
     RouterLink,
     RouterLinkActive,
     MenuCuenta,
+    IniciarTurno,
     Cabecera,
     IndicadorConexion,
     LucideLogOut,
@@ -112,7 +118,12 @@ const PANELES_ADMIN: readonly { ruta: string; texto: string; icono: IconoPanel }
       </nav>
     }
 
-    <main id="contenido" tabindex="-1" class="flex flex-1 flex-col px-seguro py-6 lg:px-8">
+    <main id="contenido" tabindex="-1" class="flex flex-1 flex-col gap-6 px-seguro py-6 lg:px-8">
+      @if (!tiempoReal.activo()) {
+        <app-iniciar-turno />
+      }
+      <!-- Lo ultimo que llego en vivo, para el lector de pantalla (regla 11). -->
+      <p class="sr-only" aria-live="polite" data-testid="anuncio-tiempo-real">{{ anuncio() }}</p>
       <router-outlet />
     </main>
   `,
@@ -124,6 +135,8 @@ export class LayoutPanel {
   private readonly router = inject(Router);
   private readonly tema = inject(TemaService);
   protected readonly conexion = inject(ConexionService);
+  protected readonly tiempoReal = inject(TiempoRealService);
+  protected readonly anuncio = signal('');
   protected readonly paneles = PANELES_ADMIN;
 
   protected readonly subtitulo = computed(() => SUBTITULO[this.area()]);
@@ -132,10 +145,17 @@ export class LayoutPanel {
 
   constructor() {
     effect(() => this.tema.cocina.set(this.area() === 'cocina'));
-    inject(DestroyRef).onDestroy(() => this.tema.cocina.set(false));
+    const dejar = TOPICOS.map((topico) =>
+      this.tiempoReal.escuchar(topico, (mensaje) => this.anuncio.set(anunciar(topico, mensaje))),
+    );
+    inject(DestroyRef).onDestroy(() => {
+      this.tema.cocina.set(false);
+      dejar.forEach((d) => d());
+    });
   }
 
   protected salir(): void {
+    this.tiempoReal.detener();
     this.auth.cerrar();
     void this.router.navigateByUrl('/login');
   }

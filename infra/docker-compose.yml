@@ -54,6 +54,7 @@ services:
       COCINA_ESPERA_AMBAR_MIN: ${COCINA_ESPERA_AMBAR_MIN:-10}
       COCINA_ESPERA_ROJO_MIN: ${COCINA_ESPERA_ROJO_MIN:-20}
       AVISO_LISTO_VISIBLE_SEG: ${AVISO_LISTO_VISIBLE_SEG:-30}
+      TIEMPO_REAL_RUTA: ${TIEMPO_REAL_RUTA:-/ws}
     ports:
       # 0.0.0.0 a proposito: es la unica puerta de entrada para los celulares y tablets de la red local.
       - "0.0.0.0:${WEB_PORT:-80}:8080"

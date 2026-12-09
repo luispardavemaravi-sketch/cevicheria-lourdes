@@ -101,14 +101,14 @@ class StompSeguridadInterceptorTest {
                 .isInstanceOf(BadCredentialsException.class);
     }
 
-    /** Falla cerrada en STOMP: no conecta, y el mensaje pide reintentar en vez de iniciar sesion. */
+    /** Falla cerrada en STOMP: no conecta; StompErrorHandler lo traduce a SERVICIO_NO_DISPONIBLE (reintentar). */
     @Test
     void connectConBaseCaida_rechazado_conMensajeDeReintento() {
         String token = token("COCINA");
         baseCaida = true;
 
         assertThatThrownBy(() -> interceptor.preSend(frame(StompCommand.CONNECT, "Bearer " + token, null, null), null))
-                .isInstanceOf(org.springframework.messaging.MessageDeliveryException.class)
+                .isInstanceOf(CredencialesNoVerificablesException.class)
                 .hasMessageContaining("intenta de nuevo");
     }
 

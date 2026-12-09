@@ -1,5 +1,6 @@
 {
   "cocinaEsperaAmbarMin": 10,
   "cocinaEsperaRojoMin": 20,
-  "avisoListoVisibleSeg": 30
+  "avisoListoVisibleSeg": 30,
+  "tiempoRealRuta": "/ws"
 }

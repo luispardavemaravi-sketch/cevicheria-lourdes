@@ -10,6 +10,9 @@ import { defineConfig, devices } from '@playwright/test';
  * archivo durante la corrida recompilaba y recargaba las paginas a mitad de un test ("element(s) not found").
  */
 const PUERTO_E2E = 4300;
+/** Detiene la API del stack (docker stop): corre en su propio proyecto, despues de todos los demas. */
+const CORTE = /tiempo-real-corte\.spec\.ts/;
+const DISPOSITIVOS = ['mozo-celular', 'caja-tablet', 'cocina-pantalla'];
 const baseURL = process.env['E2E_BASE_URL'] ?? `http://localhost:${PUERTO_E2E}`;
 const enCI = !!process.env['CI'];
 
@@ -28,6 +31,7 @@ export default defineConfig({
   projects: [
     {
       name: 'mozo-celular',
+      testIgnore: CORTE,
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 390, height: 844 },
@@ -37,11 +41,20 @@ export default defineConfig({
     },
     {
       name: 'caja-tablet',
+      testIgnore: CORTE,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1024, height: 768 }, hasTouch: true },
     },
     {
       name: 'cocina-pantalla',
+      testIgnore: CORTE,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1920, height: 1080 } },
+    },
+    {
+      // Con la API detenida cualquier otra prueba fallaria: va al final y sola.
+      name: 'tiempo-real-corte',
+      testMatch: CORTE,
+      dependencies: DISPOSITIVOS,
+      use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 } },
     },
   ],
   webServer: process.env['E2E_BASE_URL']

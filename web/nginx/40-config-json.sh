@@ -20,6 +20,22 @@ entero_positivo COCINA_ESPERA_AMBAR_MIN "$COCINA_ESPERA_AMBAR_MIN"
 entero_positivo COCINA_ESPERA_ROJO_MIN "$COCINA_ESPERA_ROJO_MIN"
 entero_positivo AVISO_LISTO_VISIBLE_SEG "$AVISO_LISTO_VISIBLE_SEG"
 
+# Ruta del STOMP en el mismo origen (el proxy de /ws de default.conf.template). Solo ruta: sin host ni query.
+TIEMPO_REAL_RUTA="${TIEMPO_REAL_RUTA:-/ws}"
+case "$TIEMPO_REAL_RUTA" in
+  /*) ;;
+  *)
+    echo "config.json: TIEMPO_REAL_RUTA debe ser una ruta que empiece con / (valor: '$TIEMPO_REAL_RUTA')" >&2
+    exit 1
+    ;;
+esac
+case "$TIEMPO_REAL_RUTA" in
+  *[!A-Za-z0-9/_-]*)
+    echo "config.json: TIEMPO_REAL_RUTA solo admite letras, numeros, /, _ y - (valor: '$TIEMPO_REAL_RUTA')" >&2
+    exit 1
+    ;;
+esac
+
 if [ "$COCINA_ESPERA_AMBAR_MIN" -ge "$COCINA_ESPERA_ROJO_MIN" ]; then
   echo "config.json: COCINA_ESPERA_AMBAR_MIN ($COCINA_ESPERA_AMBAR_MIN) debe ser menor que COCINA_ESPERA_ROJO_MIN ($COCINA_ESPERA_ROJO_MIN)" >&2
   exit 1
@@ -30,7 +46,8 @@ cat > "$DESTINO" <<EOF
 {
   "cocinaEsperaAmbarMin": $COCINA_ESPERA_AMBAR_MIN,
   "cocinaEsperaRojoMin": $COCINA_ESPERA_ROJO_MIN,
-  "avisoListoVisibleSeg": $AVISO_LISTO_VISIBLE_SEG
+  "avisoListoVisibleSeg": $AVISO_LISTO_VISIBLE_SEG,
+  "tiempoRealRuta": "$TIEMPO_REAL_RUTA"
 }
 EOF
-echo "config.json: ambar ${COCINA_ESPERA_AMBAR_MIN} min, rojo ${COCINA_ESPERA_ROJO_MIN} min, aviso listo ${AVISO_LISTO_VISIBLE_SEG} s"
+echo "config.json: ambar ${COCINA_ESPERA_AMBAR_MIN} min, rojo ${COCINA_ESPERA_ROJO_MIN} min, aviso listo ${AVISO_LISTO_VISIBLE_SEG} s, tiempo real ${TIEMPO_REAL_RUTA}"

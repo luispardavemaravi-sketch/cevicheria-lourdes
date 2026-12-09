@@ -32,10 +32,12 @@ import {
   type Producto,
   type PedidoRegistrado,
 } from '../data-access/carta';
+import { rutaPedidosDeCuenta } from '../../cuenta/data-access/cuenta';
 import {
   agregar,
   ajustar,
   cambiarCantidad,
+  cuerpoNuevoPedido,
   cuerpoPedidoMesa,
   NOTA_MAXIMA,
   unidades,
@@ -67,13 +69,18 @@ import {
   template: `
     <div class="flex items-center gap-3">
       <a
-        routerLink="/mozo"
+        [routerLink]="volver()"
         class="press inline-flex min-h-toque min-w-toque items-center justify-center rounded-xl text-enlace ring-1 ring-borde hover:bg-superficie-alta"
       >
         <svg lucideArrowLeft class="size-5" aria-hidden="true"></svg>
-        <span class="sr-only">Volver a las mesas</span>
+        <span class="sr-only">{{ cuentaId() ? 'Volver a la cuenta' : 'Volver a las mesas' }}</span>
       </a>
-      <h1 class="font-display text-2xl font-bold tracking-tight text-texto">Mesa {{ numero() }}</h1>
+      <h1 class="font-display text-2xl font-bold tracking-tight text-texto">
+        Mesa {{ numero() }}
+        @if (cuentaId()) {
+          <span class="font-sans text-lg font-semibold text-texto-suave">· agregar</span>
+        }
+      </h1>
     </div>
 
     @if (carta.error(); as error) {
@@ -290,6 +297,11 @@ import {
 export class PedidoMesaPage {
   /** De la ruta (/mozo/mesa/:numero). */
   readonly numero = input.required({ transform: numberAttribute });
+  /** /mozo/cuenta/:cuentaId/agregar (HU-10): el pedido va a esa cuenta abierta en vez de abrir una. */
+  readonly cuentaId = input(null, {
+    transform: (v: unknown) =>
+      v === undefined || v === null || v === '' ? null : numberAttribute(v),
+  });
 
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
@@ -305,6 +317,10 @@ export class PedidoMesaPage {
   protected readonly sinElegidos = linkedSignal(() => [...(this.ajustando()?.sin ?? [])]);
   protected readonly nota = linkedSignal(() => this.ajustando()?.nota ?? '');
 
+  protected readonly volver = computed(() => {
+    const cuenta = this.cuentaId();
+    return cuenta === null ? '/mozo' : `/mozo/cuenta/${cuenta}`;
+  });
   protected readonly total = computed(() => unidades(this.lineas()));
   protected readonly grupos = computed(() => {
     const productos = this.carta.hasValue() ? this.carta.value() : [];
@@ -398,6 +414,14 @@ export class PedidoMesaPage {
     this.ajustando.set(null);
   }
 
+  /** Mesa libre: abre la cuenta (HU-07). Cuenta abierta: nuevo pedido en la misma cuenta (HU-10). */
+  private peticion(): [string, object] {
+    const cuenta = this.cuentaId();
+    return cuenta === null
+      ? [RUTA_PEDIDO_MESA, cuerpoPedidoMesa(this.numero(), this.lineas())]
+      : [rutaPedidosDeCuenta(cuenta), cuerpoNuevoPedido(this.lineas())];
+  }
+
   protected async enviar(): Promise<void> {
     if (this.enviando() || this.lineas().length === 0) {
       return;
@@ -405,18 +429,14 @@ export class PedidoMesaPage {
     this.enviando.set(true);
     try {
       const respuesta = await firstValueFrom(
-        this.http.post<PedidoRegistrado>(
-          RUTA_PEDIDO_MESA,
-          cuerpoPedidoMesa(this.numero(), this.lineas()),
-          { context: conAccion(this.envio) },
-        ),
+        this.http.post<PedidoRegistrado>(...this.peticion(), { context: conAccion(this.envio) }),
       );
       const destino = respuesta.pedido.estado === 'ENTREGADO' ? 'registrado' : 'enviado a cocina';
       this.toast.exito(
         `Mesa ${this.numero()}: pedido ${destino}. Total ${formatearSoles(respuesta.totalCuenta)}`,
       );
       this.lineas.set([]);
-      void this.router.navigateByUrl('/mozo');
+      void this.router.navigateByUrl(this.volver());
     } catch (error) {
       // El pedido queda armado: "Enviar" reintenta con la misma Idempotency-Key si el cuerpo no cambio.
       this.toast.error(mensajeDeError(error));

@@ -76,16 +76,23 @@ export function unidades(lineas: readonly Linea[]): number {
   return lineas.reduce((n, l) => n + l.cantidad, 0);
 }
 
-/** Cuerpo de POST /pedidos/mesa (PedidoMesaRequest). Campos vacios se omiten. */
+/** items de PedidoMesaRequest y NuevoPedidoRequest. Campos vacios se omiten. */
+function items(lineas: readonly Linea[]): object[] {
+  return lineas.map((l) => ({
+    productoId: l.productoId,
+    ...(l.presentacionId !== null ? { presentacionId: l.presentacionId } : {}),
+    cantidad: l.cantidad,
+    ...(l.nota ? { nota: l.nota } : {}),
+    ...(l.sin.length > 0 ? { sinAcompanamientos: [...l.sin] } : {}),
+  }));
+}
+
+/** Cuerpo de POST /pedidos/mesa (abre la cuenta, HU-07). */
 export function cuerpoPedidoMesa(mesa: number, lineas: readonly Linea[]): object {
-  return {
-    mesa,
-    items: lineas.map((l) => ({
-      productoId: l.productoId,
-      ...(l.presentacionId !== null ? { presentacionId: l.presentacionId } : {}),
-      cantidad: l.cantidad,
-      ...(l.nota ? { nota: l.nota } : {}),
-      ...(l.sin.length > 0 ? { sinAcompanamientos: [...l.sin] } : {}),
-    })),
-  };
+  return { mesa, items: items(lineas) };
+}
+
+/** Cuerpo de POST /cuentas/{id}/pedidos (agrega a la cuenta abierta, HU-10). */
+export function cuerpoNuevoPedido(lineas: readonly Linea[]): object {
+  return { items: items(lineas) };
 }

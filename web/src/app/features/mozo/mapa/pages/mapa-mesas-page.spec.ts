@@ -3,26 +3,11 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { sesionDe } from '../../../../../testing/sesiones';
+import { TiempoRealFalso } from '../../../../../testing/tiempo-real-falso';
 import { AuthStore } from '../../../../core/auth/auth.store';
 import { INTERCEPTORES } from '../../../../core/http/interceptores';
 import { TiempoRealService } from '../../../../core/realtime/tiempo-real.service';
 import { MapaMesasPage } from './mapa-mesas-page';
-
-type Oyente = (m: unknown) => void;
-
-/** Tiempo real falso: la prueba decide cuando llega un evento o una resincronizacion. */
-class TiempoRealFalso {
-  readonly oyentes = new Map<string, Oyente>();
-  resincronizar: (() => void) | null = null;
-  escuchar(topico: string, oyente: Oyente): () => void {
-    this.oyentes.set(topico, oyente);
-    return () => this.oyentes.delete(topico);
-  }
-  alResincronizar(oyente: () => void): () => void {
-    this.resincronizar = oyente;
-    return () => (this.resincronizar = null);
-  }
-}
 
 function mesas(ocupadas: Record<number, object> = {}): object[] {
   return Array.from({ length: 14 }, (_, i) => ({
@@ -137,13 +122,11 @@ describe('MapaMesasPage (F-07)', () => {
     });
     await render();
     expect(tarjetas()).toHaveLength(14); // sigue el mapa anterior mientras recarga
-    http
-      .expectOne('/api/v1/mesas')
-      .flush(
-        mesas({
-          3: { estado: 'OCUPADA', cuentaId: 1, total: 15, abiertaEn: '2026-12-08T15:00:00Z' },
-        }),
-      );
+    http.expectOne('/api/v1/mesas').flush(
+      mesas({
+        3: { estado: 'OCUPADA', cuentaId: 1, total: 15, abiertaEn: '2026-12-08T15:00:00Z' },
+      }),
+    );
     await render();
 
     expect(tarjetas()[2]).toContain('Ocupada');
@@ -168,13 +151,20 @@ describe('MapaMesasPage (F-07)', () => {
     expect(tarjetas()).toHaveLength(13);
   });
 
-  it('tocar una mesa abre su pedido', async () => {
+  it('tocar una mesa libre abre un pedido nuevo; una ocupada, su cuenta (F-09)', async () => {
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    http.expectOne('/api/v1/mesas').flush(mesas());
+    http.expectOne('/api/v1/mesas').flush(
+      mesas({
+        6: { estado: 'OCUPADA', cuentaId: 40, total: 25, abiertaEn: '2026-12-08T14:50:00Z' },
+      }),
+    );
     await render();
+    const botones = vista.querySelectorAll<HTMLButtonElement>('app-tarjeta-mesa button');
 
-    (vista.querySelectorAll('app-tarjeta-mesa button')[4] as HTMLButtonElement).click();
+    botones[4]!.click();
+    botones[5]!.click();
 
-    expect(navegar).toHaveBeenCalledWith(['/mozo/mesa', 5]);
+    expect(navegar).toHaveBeenNthCalledWith(1, ['/mozo/mesa', 5]);
+    expect(navegar).toHaveBeenNthCalledWith(2, ['/mozo/cuenta', 40]);
   });
 });

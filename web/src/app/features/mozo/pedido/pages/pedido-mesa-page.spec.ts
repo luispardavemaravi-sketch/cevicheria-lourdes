@@ -186,6 +186,26 @@ describe('PedidoMesaPage (F-08)', () => {
     expect(navegar).toHaveBeenCalledWith('/mozo');
   });
 
+  it('con cuenta (HU-10): POST /cuentas/{id}/pedidos solo con items y vuelve a la cuenta', async () => {
+    const navegar = vi.mocked(TestBed.inject(Router).navigateByUrl);
+    fixture.componentRef.setInput('cuentaId', '40');
+    await cargarCarta();
+    expect(vista.querySelector('h1')?.textContent).toContain('agregar');
+    expect(vista.querySelector('a')?.getAttribute('href')).toBe('/mozo/cuenta/40');
+    boton('Ceviche de pescado').click();
+    await render();
+
+    boton('Enviar pedido').click();
+    await render();
+    const req = http.expectOne('/api/v1/cuentas/40/pedidos');
+    expect(req.request.body).toEqual({ items: [{ productoId: 1, cantidad: 1 }] });
+    expect(req.request.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/);
+    req.flush(REGISTRADO, { status: 201, statusText: 'Created' });
+    await render();
+
+    expect(navegar).toHaveBeenCalledWith('/mozo/cuenta/40');
+  });
+
   it('409 MESA_OCUPADA: avisa, conserva el pedido y reintenta con la misma clave', async () => {
     const error = vi.spyOn(TestBed.inject(ToastService), 'error');
     await cargarCarta();

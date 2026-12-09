@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
+import pe.cevicherialourdes.pedidos.domain.model.PedidoListoDeCuenta;
 
 public interface PedidoRepositorio {
 
@@ -43,6 +44,9 @@ public interface PedidoRepositorio {
      * anuladas. Consultas fijas, sin importar cuantos pedidos tenga la cuenta.
      */
     List<Pedido> deCuenta(Long cuentaId);
+
+    /** B-02: los pedidos LISTO de esas cuentas, por listo_en. Una sola consulta. */
+    List<PedidoListoDeCuenta> listosDeCuentas(List<Long> cuentaIds);
 
     /** HU-19 (RN-03): los pedidos PENDIENTE de la cuenta, en orden de creacion. */
     List<Pedido> pendientesDeCuenta(Long cuentaId);

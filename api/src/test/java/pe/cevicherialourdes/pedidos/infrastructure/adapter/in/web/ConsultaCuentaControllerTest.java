@@ -24,25 +24,33 @@ import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.DetallePedido;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoCuenta;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoPedido;
+import pe.cevicherialourdes.pedidos.domain.model.FiltroCuentas;
 import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
+import pe.cevicherialourdes.pedidos.domain.model.PedidoListoDeCuenta;
 import pe.cevicherialourdes.pedidos.domain.model.TipoCuenta;
 import pe.cevicherialourdes.pedidos.domain.port.in.ConsultarCuentaUseCase;
 import pe.cevicherialourdes.pedidos.domain.port.in.ConsultarCuentaUseCase.CuentaDetalle;
+import pe.cevicherialourdes.pedidos.domain.port.in.ListarCuentasUseCase;
+import pe.cevicherialourdes.pedidos.domain.port.in.ListarCuentasUseCase.CuentaResumen;
 import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
 import pe.cevicherialourdes.shared.domain.model.Dinero;
+import pe.cevicherialourdes.shared.domain.model.Pagina;
+import pe.cevicherialourdes.shared.domain.model.Paginacion;
 import pe.cevicherialourdes.support.ConfigWebPrueba;
 
-/** B-01. Un GET de lectura: no hay 409 ni 422 que probar (no cambia nada). */
+/** B-01 y B-02. Endpoints GET de lectura: no hay 409 ni 422 que probar (no cambian nada). */
 @WebMvcTest(controllers = ConsultaCuentaController.class)
 @Import({ConfigWebPrueba.class, PedidoWebMapperImpl.class})
 class ConsultaCuentaControllerTest {
 
+    private static final String URL_LISTA = "/api/v1/cuentas";
     private static final String URL = "/api/v1/cuentas/20";
     private static final Instant ABIERTA_EN = Instant.parse("2026-12-08T15:00:00Z");
 
     @Autowired MockMvc mvc;
     @MockitoBean ConsultarCuentaUseCase consultar;
+    @MockitoBean ListarCuentasUseCase listar;
 
     private static CuentaDetalle detalleDeMesa() {
         Cuenta cuenta = Cuenta.reconstituir(20L, TipoCuenta.MESA, new NumeroMesa(5), null, EstadoCuenta.ABIERTA,
@@ -134,5 +142,96 @@ class ConsultaCuentaControllerTest {
         mvc.perform(get(URL).with(mozo()))
            .andExpect(status().isNotFound())
            .andExpect(jsonPath("$.code").value("CUENTA_NO_ENCONTRADA"));
+    }
+
+    @Test
+    void listar_comoMozo_200_sinFiltros_paginacionPorDefecto() throws Exception {
+        Cuenta mesa = Cuenta.reconstituir(20L, TipoCuenta.MESA, new NumeroMesa(5), null, EstadoCuenta.ABIERTA,
+                Dinero.de("53.00"), ABIERTA_EN, 0L);
+        Cuenta llevar = Cuenta.reconstituir(21L, TipoCuenta.PARA_LLEVAR, null, "Rosa", EstadoCuenta.PAGADA,
+                Dinero.de("25.00"), ABIERTA_EN.plusSeconds(60), ABIERTA_EN.plusSeconds(90), 1L);
+        var resumenMesa = new CuentaResumen(mesa, List.of(new PedidoListoDeCuenta(20L, 90L, ABIERTA_EN.plusSeconds(30))));
+        var resumenLlevar = new CuentaResumen(llevar, List.of());
+        when(listar.listar(new FiltroCuentas(null, null, false), new Paginacion(0, 50)))
+                .thenReturn(new Pagina<>(List.of(resumenMesa, resumenLlevar), 0, 50, 2));
+
+        mvc.perform(get(URL_LISTA).with(mozo()))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.pagina").value(0))
+           .andExpect(jsonPath("$.tamano").value(50))
+           .andExpect(jsonPath("$.totalElementos").value(2))
+           .andExpect(jsonPath("$.totalPaginas").value(1))
+           .andExpect(jsonPath("$.contenido.length()").value(2))
+           .andExpect(jsonPath("$.contenido[0].id").value(20))
+           .andExpect(jsonPath("$.contenido[0].tipo").value("MESA"))
+           .andExpect(jsonPath("$.contenido[0].mesa").value(5))
+           .andExpect(jsonPath("$.contenido[0].cliente").doesNotExist())
+           .andExpect(jsonPath("$.contenido[0].estado").value("ABIERTA"))
+           .andExpect(jsonPath("$.contenido[0].total").value(53.00))
+           .andExpect(jsonPath("$.contenido[0].abiertaEn").value("2026-12-08T15:00:00Z"))
+           .andExpect(jsonPath("$.contenido[0].pagadaEn").doesNotExist())
+           .andExpect(jsonPath("$.contenido[0].pedidosListos[0].id").value(90))
+           .andExpect(jsonPath("$.contenido[0].pedidosListos[0].listoEn").value("2026-12-08T15:00:30Z"))
+           .andExpect(jsonPath("$.contenido[1].tipo").value("PARA_LLEVAR"))
+           .andExpect(jsonPath("$.contenido[1].cliente").value("Rosa"))
+           .andExpect(jsonPath("$.contenido[1].mesa").doesNotExist())
+           .andExpect(jsonPath("$.contenido[1].pagadaEn").value("2026-12-08T15:01:30Z"))
+           .andExpect(jsonPath("$.contenido[1].pedidosListos").isEmpty());
+    }
+
+    @Test
+    void listar_conFiltrosYPaginacion_200() throws Exception {
+        when(listar.listar(new FiltroCuentas(EstadoCuenta.ABIERTA, TipoCuenta.PARA_LLEVAR, true),
+                new Paginacion(1, 20))).thenReturn(new Pagina<>(List.of(), 1, 20, 0));
+
+        mvc.perform(get(URL_LISTA)
+                        .param("estado", "ABIERTA")
+                        .param("tipo", "PARA_LLEVAR")
+                        .param("conPedidoListo", "true")
+                        .param("page", "1")
+                        .param("size", "20")
+                        .with(admin()))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.pagina").value(1))
+           .andExpect(jsonPath("$.tamano").value(20))
+           .andExpect(jsonPath("$.contenido").isEmpty());
+    }
+
+    @Test
+    void listar_estadoInvalido_400() throws Exception {
+        mvc.perform(get(URL_LISTA).param("estado", "CUALQUIERA").with(mozo()))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.code").value("PARAMETRO_INVALIDO"));
+        verifyNoInteractions(listar);
+    }
+
+    @Test
+    void listar_tipoInvalido_400() throws Exception {
+        mvc.perform(get(URL_LISTA).param("tipo", "DELIVERY").with(mozo()))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.code").value("PARAMETRO_INVALIDO"));
+        verifyNoInteractions(listar);
+    }
+
+    @Test
+    void listar_conPedidoListoInvalido_400() throws Exception {
+        mvc.perform(get(URL_LISTA).param("conPedidoListo", "si").with(mozo()))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.code").value("PARAMETRO_INVALIDO"));
+        verifyNoInteractions(listar);
+    }
+
+    @Test
+    void listar_sinToken_401() throws Exception {
+        mvc.perform(get(URL_LISTA)).andExpect(status().isUnauthorized());
+        verifyNoInteractions(listar);
+    }
+
+    @Test
+    void listar_comoCocina_403() throws Exception {
+        mvc.perform(get(URL_LISTA).with(cocina()))
+           .andExpect(status().isForbidden())
+           .andExpect(jsonPath("$.code").value("ACCESO_DENEGADO"));
+        verifyNoInteractions(listar);
     }
 }

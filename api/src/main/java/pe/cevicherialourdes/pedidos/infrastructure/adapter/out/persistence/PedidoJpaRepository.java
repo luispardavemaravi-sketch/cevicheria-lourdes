@@ -16,4 +16,11 @@ interface PedidoJpaRepository extends JpaRepository<PedidoEntity, Long> {
 
     /** B-01: una cuenta tiene pocos pedidos (los de una mesa en un turno). */
     java.util.List<PedidoEntity> findByCuentaIdOrderByCreadoEnAscIdAsc(Long cuentaId);
+
+    /** B-02: [cuenta_id, id, listo_en] de los pedidos LISTO de esas cuentas. */
+    @org.springframework.data.jpa.repository.Query(value = """
+            SELECT cuenta_id, id, listo_en FROM pedido
+            WHERE estado = 'LISTO' AND cuenta_id IN (:cuentaIds)
+            ORDER BY listo_en, id""", nativeQuery = true)
+    java.util.List<Object[]> listosDeCuentas(java.util.List<Long> cuentaIds);
 }

@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 import pe.cevicherialourdes.pedidos.domain.model.Cuenta;
 import pe.cevicherialourdes.pedidos.domain.model.EstadoCuenta;
+import pe.cevicherialourdes.pedidos.domain.model.FiltroCuentas;
 import pe.cevicherialourdes.shared.domain.model.Pagina;
 import pe.cevicherialourdes.shared.domain.model.Paginacion;
 import pe.cevicherialourdes.pedidos.domain.model.NumeroMesa;
@@ -41,6 +42,14 @@ class CuentaPersistenceAdapter implements CuentaRepositorio {
     public Pagina<Cuenta> abiertas(Paginacion paginacion) {
         Page<CuentaEntity> pagina = jpa.findByEstado(EstadoCuenta.ABIERTA, PageRequest.of(paginacion.pagina(),
                 paginacion.tamano(), Sort.by("abiertaEn", "id")));
+        return new Pagina<>(pagina.getContent().stream().map(CuentaEntity::aDominio).toList(), paginacion.pagina(),
+                paginacion.tamano(), pagina.getTotalElements());
+    }
+
+    @Override
+    public Pagina<Cuenta> buscar(FiltroCuentas filtro, Paginacion paginacion) {
+        Page<CuentaEntity> pagina = jpa.buscar(filtro.estado(), filtro.tipo(), filtro.conPedidoListo(),
+                PageRequest.of(paginacion.pagina(), paginacion.tamano(), Sort.by("abiertaEn", "id")));
         return new Pagina<>(pagina.getContent().stream().map(CuentaEntity::aDominio).toList(), paginacion.pagina(),
                 paginacion.tamano(), pagina.getTotalElements());
     }

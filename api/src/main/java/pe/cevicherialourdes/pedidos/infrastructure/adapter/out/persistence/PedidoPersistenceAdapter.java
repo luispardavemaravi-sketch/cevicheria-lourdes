@@ -1,6 +1,8 @@
 package pe.cevicherialourdes.pedidos.infrastructure.adapter.out.persistence;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,6 +18,7 @@ import jakarta.persistence.LockModeType;
 import pe.cevicherialourdes.pedidos.domain.model.AcompanamientoQuitado;
 import pe.cevicherialourdes.pedidos.domain.model.DetallePedido;
 import pe.cevicherialourdes.pedidos.domain.model.Pedido;
+import pe.cevicherialourdes.pedidos.domain.model.PedidoListoDeCuenta;
 import pe.cevicherialourdes.pedidos.domain.port.out.PedidoRepositorio;
 import pe.cevicherialourdes.shared.domain.model.Dinero;
 
@@ -116,6 +119,15 @@ class PedidoPersistenceAdapter implements PedidoRepositorio {
     }
 
     @Override
+    public List<PedidoListoDeCuenta> listosDeCuentas(List<Long> cuentaIds) {
+        if (cuentaIds.isEmpty()) {
+            return List.of();
+        }
+        return jpa.listosDeCuentas(cuentaIds).stream()
+                .map(f -> new PedidoListoDeCuenta(largo(f[0]), largo(f[1]), instante(f[2]))).toList();
+    }
+
+    @Override
     public List<Long> idsListosDeCuenta(Long cuentaId) {
         return jpa.idsListosDeCuenta(cuentaId);
     }
@@ -162,6 +174,11 @@ class PedidoPersistenceAdapter implements PedidoRepositorio {
                     (String) f[8], sin.getOrDefault(largo(f[0]), List.of())));
         }
         return porPedido;
+    }
+
+    /** El driver devuelve timestamptz como Instant u OffsetDateTime segun la version: se aceptan ambos. */
+    private static Instant instante(Object valor) {
+        return valor instanceof OffsetDateTime odt ? odt.toInstant() : (Instant) valor;
     }
 
     private static Long largo(Object valor) {

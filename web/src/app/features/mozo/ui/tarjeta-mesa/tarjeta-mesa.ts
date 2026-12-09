@@ -95,8 +95,8 @@ const ESTILOS: Record<EstadoMesa, EstiloMesa> = {
 export class TarjetaMesa {
   readonly numero = input.required<number>();
   readonly estado = input.required<EstadoMesa>();
-  /** Total de la cuenta abierta tal como lo da el backend ("42.50"). */
-  readonly total = input<string | null>(null);
+  /** Total de la cuenta abierta tal como lo da el backend ("42.50" o 42.5): solo se formatea. */
+  readonly total = input<string | number | null>(null);
   /** Minutos desde que se abrio la cuenta (calculados con la hora del servidor). */
   readonly minutos = input<number | null>(null);
   readonly indice = input<number | null>(null);

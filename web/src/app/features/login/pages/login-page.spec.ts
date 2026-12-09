@@ -71,7 +71,11 @@ describe('LoginPage', () => {
 
   /** La pagina sigue con `await` tras la respuesta (sesion, navegacion): se deja correr y se espera el render. */
   async function asentar(): Promise<void> {
-    await new Promise((r) => setTimeout(r));
+    // Si entro al panel del mozo, el mapa (F-07, ruta lazy) pide sus mesas: se responden para que se asiente.
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => setTimeout(r, 5));
+      backend.match('/api/v1/mesas').forEach((r) => r.flush([]));
+    }
     await harness.fixture.whenStable();
   }
 

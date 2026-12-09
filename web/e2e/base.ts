@@ -1,14 +1,46 @@
-import { test as base } from '@playwright/test';
+import { test as base, type Route } from '@playwright/test';
 
 export { expect } from '@playwright/test';
 
+/** Token de las sesiones sembradas a mano en las e2e (no es un JWT: el servidor real lo rechazaria con 401). */
+export const TOKEN_FALSO = 'jwt.e2e';
+
+/** Las 14 mesas libres (GET /mesas), lo que ve un local recien abierto. */
+export function mesasLibres(): object[] {
+  return Array.from({ length: 14 }, (_, i) => ({
+    numero: i + 1,
+    estado: 'LIBRE',
+    pedidosListos: 0,
+  }));
+}
+
+/** Respuestas por defecto para las sesiones falsas; cada spec puede pisarlas con su propio page.route. */
+const SIMULADAS: Record<string, () => unknown> = {
+  'GET /api/v1/mesas': mesasLibres,
+};
+
+async function simular(ruta: Route): Promise<void> {
+  const req = ruta.request();
+  if (req.headers()['authorization'] !== `Bearer ${TOKEN_FALSO}`) {
+    await ruta.fallback();
+    return;
+  }
+  const clave = `${req.method()} ${new URL(req.url()).pathname}`;
+  const respuesta = SIMULADAS[clave];
+  await (respuesta ? ruta.fulfill({ json: respuesta() }) : ruta.fallback());
+}
+
 /**
- * `test` de las e2e: marca el splash como visto antes de cargar la app, para que no tape la pantalla.
- * El splash tiene su propio spec (splash.spec.ts), que usa el `test` de Playwright sin esta marca.
+ * `test` de las e2e:
+ *  - marca el splash como visto antes de cargar la app, para que no tape la pantalla (splash.spec.ts usa el `test`
+ *    de Playwright sin esta marca);
+ *  - con una sesion falsa (TOKEN_FALSO) la API se simula: contra el stack real ese token daria 401 y cerraria la
+ *    sesion. Las peticiones con un token real siguen al servidor.
  */
 export const test = base.extend({
   page: async ({ page }, use) => {
     await page.addInitScript(() => sessionStorage.setItem('cl.splash-visto', '1'));
+    await page.route('**/api/v1/**', simular);
     await use(page);
   },
 });

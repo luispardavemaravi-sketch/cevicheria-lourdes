@@ -6,23 +6,24 @@ import { RUTAS_DESARROLLO } from './rutas-desarrollo';
 
 /**
  * Panel de un rol: layout comun (cabecera, menu de ADMIN) y su contenido. ADMIN entra a todos (RN-16).
- * El contenido es provisional hasta la F-HU de cada area (F-07 mozo, F-13 cocina, F-15 caja, F-21 admin).
+ * El contenido es provisional hasta la F-HU de cada area (F-13 cocina, F-15 caja, F-21 admin); mozo tiene su mapa (F-07).
  */
-function panel(area: Area, rol: Rol, titulo: string, descripcion: string): Route {
+function provisional(path: string, titulo: string, descripcion: string): Route {
+  return {
+    path,
+    title: `${titulo} · Cevichería Lourdes`,
+    loadComponent: () => import('./core/layout/panel-provisional').then((m) => m.PanelProvisional),
+    data: { titulo, descripcion },
+  };
+}
+
+function panel(area: Area, rol: Rol, children: Routes): Route {
   return {
     path: area,
     canActivate: [rolGuard(rol)],
     loadComponent: () => import('./core/layout/layout-panel').then((m) => m.LayoutPanel),
     data: { area },
-    children: [
-      {
-        path: '',
-        title: `${titulo} · Cevichería Lourdes`,
-        loadComponent: () =>
-          import('./core/layout/panel-provisional').then((m) => m.PanelProvisional),
-        data: { titulo, descripcion },
-      },
-    ],
+    children,
   };
 }
 
@@ -34,10 +35,24 @@ export const routes: Routes = [
     canActivate: [invitadoGuard],
     loadComponent: () => import('./features/login/pages/login-page').then((m) => m.LoginPage),
   },
-  panel('mozo', 'MOZO', 'Mesas', 'Aquí verás las 14 mesas y tomarás pedidos.'),
-  panel('cocina', 'COCINA', 'Cola de cocina', 'Aquí llegarán los pedidos en orden de llegada.'),
-  panel('caja', 'ADMIN', 'Caja', 'Aquí abrirás la caja del día y cobrarás las cuentas.'),
-  panel('admin', 'ADMIN', 'Administración', 'Aquí gestionarás usuarios, carta e insumos.'),
+  panel('mozo', 'MOZO', [
+    {
+      path: '',
+      title: 'Mesas · Cevichería Lourdes',
+      loadComponent: () =>
+        import('./features/mozo/mapa/pages/mapa-mesas-page').then((m) => m.MapaMesasPage),
+    },
+    provisional('mesa/:numero', 'Pedido de mesa', 'Aquí elegirás los platos de la mesa (F-08).'),
+  ]),
+  panel('cocina', 'COCINA', [
+    provisional('', 'Cola de cocina', 'Aquí llegarán los pedidos en orden de llegada.'),
+  ]),
+  panel('caja', 'ADMIN', [
+    provisional('', 'Caja', 'Aquí abrirás la caja del día y cobrarás las cuentas.'),
+  ]),
+  panel('admin', 'ADMIN', [
+    provisional('', 'Administración', 'Aquí gestionarás usuarios, carta e insumos.'),
+  ]),
   ...RUTAS_DESARROLLO,
   { path: '**', redirectTo: () => destinoInicial() },
 ];

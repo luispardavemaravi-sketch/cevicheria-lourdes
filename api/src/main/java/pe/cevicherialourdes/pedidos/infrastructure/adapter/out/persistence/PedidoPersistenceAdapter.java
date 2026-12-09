@@ -41,7 +41,19 @@ class PedidoPersistenceAdapter implements PedidoRepositorio {
      */
     @Override
     public Optional<Pedido> buscarPorId(Long id) {
-        return jpa.findById(id).map(e -> e.aDominio(lineas(id)));
+        return jpa.findById(id).map(e -> e.aDominio(lineasDe("d.pedido_id = :id", id).getOrDefault(id, List.of())));
+    }
+
+    /** 3 consultas fijas: los pedidos, las lineas no anuladas de toda la cuenta y sus acompanamientos quitados. */
+    @Override
+    public List<Pedido> deCuenta(Long cuentaId) {
+        List<PedidoEntity> entidades = jpa.findByCuentaIdOrderByCreadoEnAscIdAsc(cuentaId);
+        if (entidades.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<DetallePedido>> lineas = lineasDe(
+                "d.pedido_id IN (SELECT p.id FROM pedido p WHERE p.cuenta_id = :id)", cuentaId);
+        return entidades.stream().map(e -> e.aDominio(lineas.getOrDefault(e.getId(), List.of()))).toList();
     }
 
     /**
@@ -70,7 +82,7 @@ class PedidoPersistenceAdapter implements PedidoRepositorio {
     @Override
     public Optional<Pedido> buscarParaModificarItems(Long id) {
         return Optional.ofNullable(em.find(PedidoEntity.class, id, LockModeType.OPTIMISTIC_FORCE_INCREMENT))
-                .map(e -> e.aDominio(lineas(id)));
+                .map(e -> e.aDominio(lineasDe("d.pedido_id = :id", id).getOrDefault(id, List.of())));
     }
 
     @Override
@@ -108,15 +120,19 @@ class PedidoPersistenceAdapter implements PedidoRepositorio {
         return jpa.idsListosDeCuenta(cuentaId);
     }
 
-    private List<DetallePedido> lineas(Long pedidoId) {
+    /**
+     * Lineas no anuladas agrupadas por pedido. {@code filtro} es una condicion fija sobre {@code d}
+     * (nunca texto del usuario) con el parametro {@code :id}.
+     */
+    private Map<Long, List<DetallePedido>> lineasDe(String filtro, Long id) {
         @SuppressWarnings("unchecked")
         List<Object[]> sinFilas = em.createNativeQuery("""
                         SELECT s.detalle_id, a.id, a.nombre
                         FROM detalle_sin_acompanamiento s
                         JOIN acompanamiento a ON a.id = s.acompanamiento_id
                         JOIN detalle_pedido d ON d.id = s.detalle_id
-                        WHERE d.pedido_id = :id""")
-                .setParameter("id", pedidoId)
+                        WHERE """ + " " + filtro)
+                .setParameter("id", id)
                 .getResultList();
         Map<Long, List<AcompanamientoQuitado>> sin = new LinkedHashMap<>();
         for (Object[] f : sinFilas) {
@@ -129,18 +145,23 @@ class PedidoPersistenceAdapter implements PedidoRepositorio {
                         SELECT d.id, d.producto_id, d.presentacion_id,
                                pr.nombre || COALESCE(' ' || pe.nombre, '') AS descripcion,
                                d.cantidad, d.precio_unitario, pr.requiere_cocina, pr.categoria = 'TAPER' AS es_taper,
-                               d.nota
+                               d.nota, d.pedido_id
                         FROM detalle_pedido d
                         JOIN producto pr ON pr.id = d.producto_id
                         LEFT JOIN presentacion pe ON pe.id = d.presentacion_id
-                        WHERE d.pedido_id = :id AND d.anulado = FALSE
+                        WHERE d.anulado = FALSE AND """ + " " + filtro + """
+
                         ORDER BY d.id""")
-                .setParameter("id", pedidoId)
+                .setParameter("id", id)
                 .getResultList();
-        return filas.stream().map(f -> DetallePedido.reconstituir(largo(f[0]), largo(f[1]),
-                f[2] == null ? null : largo(f[2]), (String) f[3], ((Number) f[4]).intValue(),
-                Dinero.de((BigDecimal) f[5]), (Boolean) f[6], (Boolean) f[7], (String) f[8],
-                sin.getOrDefault(largo(f[0]), List.of()))).toList();
+        Map<Long, List<DetallePedido>> porPedido = new LinkedHashMap<>();
+        for (Object[] f : filas) {
+            porPedido.computeIfAbsent(largo(f[9]), k -> new ArrayList<>()).add(DetallePedido.reconstituir(
+                    largo(f[0]), largo(f[1]), f[2] == null ? null : largo(f[2]), (String) f[3],
+                    ((Number) f[4]).intValue(), Dinero.de((BigDecimal) f[5]), (Boolean) f[6], (Boolean) f[7],
+                    (String) f[8], sin.getOrDefault(largo(f[0]), List.of())));
+        }
+        return porPedido;
     }
 
     private static Long largo(Object valor) {

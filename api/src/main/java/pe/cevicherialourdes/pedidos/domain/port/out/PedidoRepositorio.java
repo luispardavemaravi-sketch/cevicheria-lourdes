@@ -38,6 +38,12 @@ public interface PedidoRepositorio {
      */
     Pedido registrarAnulacion(Pedido pedido, Pedido.ItemAnulado item);
 
+    /**
+     * B-01: todos los pedidos de la cuenta (cualquier estado) en orden de creacion, cada uno con sus lineas no
+     * anuladas. Consultas fijas, sin importar cuantos pedidos tenga la cuenta.
+     */
+    List<Pedido> deCuenta(Long cuentaId);
+
     /** HU-19 (RN-03): los pedidos PENDIENTE de la cuenta, en orden de creacion. */
     List<Pedido> pendientesDeCuenta(Long cuentaId);
 

@@ -362,3 +362,8 @@ Una línea por decisión no obvia. Formato: `[historia] decisión — por qué`.
   - "Enviar" usa un `AccionIdempotente` por pantalla. Si falla (409 `MESA_OCUPADA`, red), el pedido sigue armado y el reintento lleva la misma Idempotency-Key mientras el cuerpo no cambie.
   - Si el pedido no lleva nada de cocina (RN-17, nace ENTREGADO), el toast dice "registrado" en vez de "enviado a cocina".
   - El shim de `<dialog>` para jsdom pasa a `src/testing/dialogo-jsdom.ts`, y lo comparten los specs.
+- [B-01] `GET /cuentas/{id}` (MOZO; ADMIN por RN-16). Devuelve la cuenta de cualquier tipo y estado, con sus pedidos en orden de llegada y solo los ítems vigentes (los anulados, RN-10, ni salen ni suman).
+  - Reusa `PedidoResponse` del 201 de los pedidos, así el front lee un solo formato.
+  - Controller aparte (`ConsultaCuentaController`), para no mezclar lectura con los POST de `CuentaController`.
+  - Consultas fijas, sin N+1: cuenta, pedidos, líneas de toda la cuenta y acompañamientos quitados (4 en total, verificado en `CuentaDetalleIT`). Las líneas de un pedido y las de una cuenta comparten la consulta (`lineasDe`, con un filtro fijo).
+  - No está paginado: una cuenta tiene pocos pedidos (los de una mesa en un turno). No se pagina el detalle de un recurso.

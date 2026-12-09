@@ -237,4 +237,27 @@ describe('CuentaMesaPage (F-09)', () => {
     await render();
     await cargar();
   });
+
+  it('Marcar entregado en un pedido LISTO: PATCH MARCAR_ENTREGADO, toast y recarga (F-11)', async () => {
+    const exito = vi.spyOn(TestBed.inject(ToastService), 'exito');
+    await cargar();
+
+    boton('Marcar entregado')!.click();
+    await render();
+    const req = http.expectOne('/api/v1/pedidos/90/estado');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ accion: 'MARCAR_ENTREGADO' });
+    req.flush({ id: 90, estado: 'ENTREGADO' });
+    await render();
+
+    expect(exito).toHaveBeenCalledWith('Pedido 1 marcado como entregado');
+    await cargar(cuenta({ pedidos: [{ ...((cuenta() as { pedidos: object[] }).pedidos[0]!), estado: 'ENTREGADO' }] }));
+    expect(boton('Marcar entregado')).toBeUndefined();
+  });
+
+  it('cuenta anulada: no ofrece Marcar entregado aunque el pedido siga LISTO (RN-20)', async () => {
+    await cargar(cuenta({ estado: 'ANULADA' }));
+
+    expect(boton('Marcar entregado')).toBeUndefined();
+  });
 });

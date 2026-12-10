@@ -155,6 +155,7 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 | GET | `/cocina/cola`, `/cocina/porciones` | COCINA |
 | PATCH | `/pedidos/{id}/estado` | COCINA, MOZO |
 | POST | `/cajas/apertura` · `/cajas/{id}/cierre` · `/cuentas/{id}/pagos` | ADMIN |
+| GET | `/cajas/actual` (caja abierta del día operativo; 404 si no hay) | ADMIN |
 | POST | `/gastos` | ADMIN |
 | GET | `/reportes/ventas-dia`, `/reportes/ganancia-mes`, `/reportes/ranking` | ADMIN |
 | GET | `/avisos` (`activos=true` por defecto; paginado) | MOZO, COCINA |

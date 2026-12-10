@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -13,6 +14,7 @@ import static pe.cevicherialourdes.support.ComoUsuario.mozo;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -28,8 +30,13 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import pe.cevicherialourdes.caja.domain.model.Caja;
 import pe.cevicherialourdes.caja.domain.model.EstadoCaja;
+import pe.cevicherialourdes.caja.domain.model.MetodoPago;
+import pe.cevicherialourdes.caja.domain.model.VentasPorMetodo;
 import pe.cevicherialourdes.caja.domain.port.in.AbrirCajaUseCase;
+import pe.cevicherialourdes.caja.domain.port.in.ConsultarCajaActualUseCase;
+import pe.cevicherialourdes.caja.domain.port.in.ConsultarCajaActualUseCase.CajaActual;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
+import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
 import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
 import pe.cevicherialourdes.shared.domain.model.Dinero;
 import pe.cevicherialourdes.support.ConfigWebPrueba;
@@ -39,10 +46,12 @@ import pe.cevicherialourdes.support.ConfigWebPrueba;
 class CajaControllerTest {
 
     private static final String URL = "/api/v1/cajas/apertura";
+    private static final String URL_ACTUAL = "/api/v1/cajas/actual";
 
     @Autowired MockMvc mvc;
     @MockitoBean AbrirCajaUseCase abrir;
     @MockitoBean pe.cevicherialourdes.caja.domain.port.in.CerrarCajaUseCase cerrar;
+    @MockitoBean ConsultarCajaActualUseCase consultarActual;
 
     private ResultActions enviar(RequestPostProcessor usuario, String cuerpo) throws Exception {
         var peticion = post(URL).contentType(MediaType.APPLICATION_JSON).content(cuerpo);
@@ -120,5 +129,52 @@ class CajaControllerTest {
         enviar(admin(), "{\"montoInicial\":0}")
            .andExpect(status().isUnprocessableEntity())
            .andExpect(jsonPath("$.code").value("MONTO_INICIAL_INVALIDO"));
+    }
+
+    @Test
+    void actualComoAdmin_200() throws Exception {
+        Caja caja = Caja.reconstituir(3L, LocalDate.of(2026, 12, 6), Dinero.de("50.00"), EstadoCaja.ABIERTA,
+                1L, Instant.parse("2026-12-06T12:30:00Z"), null, null);
+        VentasPorMetodo ventas = VentasPorMetodo.de(Map.of(MetodoPago.EFECTIVO, Dinero.de("30.00"),
+                MetodoPago.YAPE, Dinero.de("25.00")));
+        when(consultarActual.actual()).thenReturn(new CajaActual(caja, ventas, Dinero.de("80.00")));
+
+        mvc.perform(get(URL_ACTUAL).with(admin()))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.id").value(3))
+           .andExpect(jsonPath("$.fecha").value("2026-12-06"))
+           .andExpect(jsonPath("$.montoInicial").value(50.0))
+           .andExpect(jsonPath("$.estado").value("ABIERTA"))
+           .andExpect(jsonPath("$.ventasPorMetodo.EFECTIVO").value(30.0))
+           .andExpect(jsonPath("$.ventasPorMetodo.YAPE").value(25.0))
+           .andExpect(jsonPath("$.totalVentas").value(55.0))
+           .andExpect(jsonPath("$.efectivoEsperado").value(80.0))
+           .andExpect(jsonPath("$.abiertaPor").value(1));
+    }
+
+    @Test
+    void actualSinCajaAbierta_404() throws Exception {
+        when(consultarActual.actual()).thenThrow(new RecursoNoEncontradoException("CAJA_NO_ABIERTA", "Sin caja"));
+
+        mvc.perform(get(URL_ACTUAL).with(admin()))
+           .andExpect(status().isNotFound())
+           .andExpect(jsonPath("$.code").value("CAJA_NO_ABIERTA"));
+    }
+
+    @Test
+    void actualComoMozoYComoCocina_403() throws Exception {
+        mvc.perform(get(URL_ACTUAL).with(mozo()))
+           .andExpect(status().isForbidden())
+           .andExpect(jsonPath("$.code").value("ACCESO_DENEGADO"));
+        mvc.perform(get(URL_ACTUAL).with(cocina()))
+           .andExpect(status().isForbidden())
+           .andExpect(jsonPath("$.code").value("ACCESO_DENEGADO"));
+        verifyNoInteractions(consultarActual);
+    }
+
+    @Test
+    void actualSinToken_401() throws Exception {
+        mvc.perform(get(URL_ACTUAL)).andExpect(status().isUnauthorized());
+        verifyNoInteractions(consultarActual);
     }
 }

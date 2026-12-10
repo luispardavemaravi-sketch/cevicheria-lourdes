@@ -8,6 +8,7 @@ import { TecladoNumerico } from './teclado-numerico';
   template: `
     <app-teclado-numerico
       [etiquetaAccion]="etiqueta()"
+      [conPunto]="conPunto()"
       [accionDeshabilitada]="pin().length < 4"
       (digito)="pin.set(pin() + $event)"
       (borrar)="pin.set(pin().slice(0, -1))"
@@ -19,6 +20,7 @@ import { TecladoNumerico } from './teclado-numerico';
 class Anfitrion {
   readonly pin = signal('');
   readonly etiqueta = signal<string | undefined>('Entrar');
+  readonly conPunto = signal(false);
   entradas = 0;
 }
 
@@ -76,5 +78,18 @@ describe('TecladoNumerico', () => {
     tecla('Limpiar').click();
 
     expect(fixture.componentInstance.pin()).toBe('');
+  });
+
+  it('con conPunto y sin etiqueta de accion muestra Punto decimal en el hueco izquierdo', async () => {
+    fixture.componentInstance.etiqueta.set(undefined);
+    fixture.componentInstance.conPunto.set(true);
+    await fixture.whenStable();
+
+    tecla('5').click();
+    tecla('Punto decimal').click();
+    tecla('5').click();
+
+    expect(fixture.componentInstance.pin()).toBe('5.5');
+    expect(tecla('Limpiar')).toBeUndefined();
   });
 });

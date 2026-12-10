@@ -88,6 +88,11 @@ describe('LoginPage', () => {
         .forEach((r) =>
           r.flush({ contenido: [], pagina: 0, tamano: 100, totalElementos: 0, totalPaginas: 0 }),
         );
+      backend
+        .match('/api/v1/cajas/actual')
+        .forEach((r) =>
+          r.flush({ code: 'CAJA_NO_ABIERTA' }, { status: 404, statusText: 'Not Found' }),
+        );
     }
     await harness.fixture.whenStable();
   }

@@ -9,6 +9,7 @@ import { INTERCEPTORES } from '../../../core/http/interceptores';
 import { CLAVE_ULTIMO_USUARIO } from '../data-access/ultimo-usuario';
 // Precarga estatica del componente de la ruta lazy (evita agotar el timeout de beforeAll en paralelo con jsdom).
 import './login-page';
+import '../../caja/pages/caja-page';
 
 const RESPUESTA_ADMIN = {
   token: 'jwt.real',

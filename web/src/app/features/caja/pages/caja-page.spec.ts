@@ -1,6 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { simularDialogoNativo } from '../../../../testing/dialogo-jsdom';
 import { sesionDe } from '../../../../testing/sesiones';
 import { TiempoRealFalso } from '../../../../testing/tiempo-real-falso';
 import { AuthStore } from '../../../core/auth/auth.store';
@@ -8,7 +9,12 @@ import { INTERCEPTORES } from '../../../core/http/interceptores';
 import { TiempoRealService } from '../../../core/realtime/tiempo-real.service';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { RUTA_AVISOS, RUTA_INSUMOS } from '../../avisos/data-access/avisos';
-import { RUTA_APERTURA_CAJA, RUTA_CAJA_ACTUAL } from '../data-access/caja';
+import {
+  RUTA_APERTURA_CAJA,
+  RUTA_CAJA_ACTUAL,
+  RUTA_CUENTAS_ABIERTAS,
+  rutaPagos,
+} from '../data-access/caja';
 import { CajaPage } from './caja-page';
 
 const CAJA_ABIERTA = {
@@ -23,11 +29,34 @@ const CAJA_ABIERTA = {
   abiertaEn: '2026-12-10T12:30:00Z',
 };
 
+const CUENTAS = [
+  {
+    id: 21,
+    tipo: 'MESA',
+    mesa: 5,
+    estado: 'ABIERTA',
+    total: 42.5,
+    abiertaEn: '2026-12-10T13:00:00Z',
+    pedidosListos: [],
+  },
+  {
+    id: 22,
+    tipo: 'PARA_LLEVAR',
+    cliente: 'Rosa',
+    estado: 'ABIERTA',
+    total: 25,
+    abiertaEn: '2026-12-10T13:10:00Z',
+    pedidosListos: [],
+  },
+];
+
 describe('CajaPage (F-15)', () => {
   let fixture: ComponentFixture<CajaPage>;
   let http: HttpTestingController;
   let tiempoReal: TiempoRealFalso;
   let vista: HTMLElement;
+
+  beforeAll(simularDialogoNativo);
 
   async function render(): Promise<void> {
     TestBed.tick();
@@ -47,11 +76,14 @@ describe('CajaPage (F-15)', () => {
     return b;
   };
 
-  function flushAvisosVacios(): void {
+  function flushAvisosYCuentas(): void {
     for (const r of http.match(RUTA_INSUMOS)) {
       r.flush({ contenido: [], pagina: 0, tamano: 100, totalElementos: 0, totalPaginas: 0 });
     }
     for (const r of http.match(RUTA_AVISOS)) {
+      r.flush({ contenido: [], pagina: 0, tamano: 100, totalElementos: 0, totalPaginas: 0 });
+    }
+    for (const r of http.match(RUTA_CUENTAS_ABIERTAS)) {
       r.flush({ contenido: [], pagina: 0, tamano: 100, totalElementos: 0, totalPaginas: 0 });
     }
   }
@@ -74,7 +106,7 @@ describe('CajaPage (F-15)', () => {
   });
 
   afterEach(() => {
-    flushAvisosVacios();
+    flushAvisosYCuentas();
     http.verify();
   });
 
@@ -173,5 +205,50 @@ describe('CajaPage (F-15)', () => {
     boton('Reintentar').click();
     await render();
     http.expectOne(RUTA_CAJA_ACTUAL).flush(CAJA_ABIERTA);
+  });
+
+  it('lista cuentas abiertas (mesa y para llevar), recarga en vivo y actualiza tras cobrar (F-16)', async () => {
+    http.expectOne(RUTA_CAJA_ACTUAL).flush(CAJA_ABIERTA);
+    await render();
+    http.expectOne(RUTA_CUENTAS_ABIERTAS).flush({ contenido: CUENTAS, pagina: 0, tamano: 100 });
+    await render();
+
+    const lista = vista.querySelector('[data-testid="lista-cuentas-cobrar"]')?.textContent ?? '';
+    expect(lista).toContain('Mesa 5');
+    expect(lista).toContain('Para llevar · Rosa');
+
+    // Abre modal de cobro para Mesa 5 y cobra Yape
+    boton('Cobrar · Mesa 5').click();
+    await render();
+    http.expectOne('/api/v1/cuentas/21').flush({
+      id: 21,
+      tipo: 'MESA',
+      mesa: 5,
+      estado: 'ABIERTA',
+      total: 42.5,
+      abiertaEn: '2026-12-10T13:00:00Z',
+      pedidos: [],
+    });
+    await render();
+
+    boton('Yape').click();
+    await render();
+    boton('Confirmar cobro').click();
+    await render();
+
+    http.expectOne(rutaPagos(21)).flush(
+      { pagoId: 5, cuentaId: 21, mesa: 5, metodo: 'YAPE', total: 42.5 },
+      { status: 201, statusText: 'Created' },
+    );
+    await render();
+
+    http.expectOne(RUTA_CAJA_ACTUAL).flush({ ...CAJA_ABIERTA, totalVentas: 92.5 });
+    http.expectOne(RUTA_CUENTAS_ABIERTAS).flush({ contenido: [CUENTAS[1]!], pagina: 0, tamano: 100 });
+    await render();
+
+    // Evento /topic/mesas recarga las cuentas abiertas
+    tiempoReal.emitir('/topic/mesas', { tipo: 'MESA_ESTADO_CAMBIADO', mesa: 3, estado: 'OCUPADA' });
+    await render();
+    http.expectOne(RUTA_CUENTAS_ABIERTAS).flush({ contenido: [CUENTAS[1]!], pagina: 0, tamano: 100 });
   });
 });

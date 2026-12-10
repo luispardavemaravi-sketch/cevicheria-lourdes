@@ -7,12 +7,19 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { LucideRefreshCw, LucideWallet } from '@lucide/angular';
+import {
+  LucideRefreshCw,
+  LucideShoppingBag,
+  LucideUtensils,
+  LucideWallet,
+} from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { mensajeDeError } from '../../../core/errores/mensajes';
 import { TiempoRealService } from '../../../core/realtime/tiempo-real.service';
+import { HoraServidor, minutosDesde } from '../../../core/tiempo/hora-servidor';
 import { BadgeEstado } from '../../../shared/ui/badge-estado/badge-estado';
 import { Boton } from '../../../shared/ui/boton/boton';
+import { EstadoVacio } from '../../../shared/ui/estado-vacio/estado-vacio';
 import { TecladoNumerico } from '../../../shared/ui/teclado-numerico/teclado-numerico';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { formatearSoles } from '../../../shared/util/formato-dinero';
@@ -21,20 +28,25 @@ import { CuadriculaAvisos } from '../../avisos/pages/cuadricula-avisos';
 import {
   RUTA_APERTURA_CAJA,
   RUTA_CAJA_ACTUAL,
+  RUTA_CUENTAS_ABIERTAS,
   agregarTeclaMonto,
   borrarTeclaMonto,
   esCajaCerradaHoy,
   esSinCajaAbierta,
+  etiquetaCuenta,
   formatearHoraApertura,
   leerCajaActual,
+  leerCuentasPorCobrar,
   montoNumerico,
   type CajaActual,
+  type CuentaPorCobrar,
 } from '../data-access/caja';
+import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
 
 /**
- * F-15: panel de Caja (ADMIN). Consulta GET /cajas/actual (B-03):
- *  - Con caja abierta: muestra el resumen del dia operativo (sencillo inicial, ventas por metodo, efectivo
- *    esperado y hora de apertura). F-16 y F-17 acoplaran cobros y cierre aqui.
+ * F-15 / F-16: panel de Caja (ADMIN). Consulta GET /cajas/actual (B-03):
+ *  - Con caja abierta: muestra el resumen del dia, la lista en vivo de cuentas ABIERTAS por cobrar
+ *    (mesa y para llevar, HU-19) con dialogo de cobro en EFECTIVO o YAPE.
  *  - Sin caja abierta (404): muestra la apertura con teclado numerico para el sencillo inicial (HU-18).
  * Mantiene siempre visible la cuadricula de avisos de insumo en modo pedir (F-12, HU-28).
  */
@@ -43,9 +55,13 @@ import {
   imports: [
     BadgeEstado,
     Boton,
+    EstadoVacio,
     CuadriculaAvisos,
+    DialogoCobro,
     TecladoNumerico,
     LucideRefreshCw,
+    LucideShoppingBag,
+    LucideUtensils,
     LucideWallet,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,7 +69,7 @@ import {
   template: `
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="font-display text-2xl font-bold tracking-tight text-texto">Caja</h1>
-      <button appBoton type="button" variante="secundario" (click)="caja.reload()">
+      <button appBoton type="button" variante="secundario" (click)="recargarTodo()">
         <svg lucideRefreshCw class="size-5 shrink-0" aria-hidden="true"></svg>
         Actualizar
       </button>
@@ -98,6 +114,84 @@ import {
             </dd>
           </div>
         </dl>
+      </section>
+
+      <section aria-labelledby="t-por-cobrar" class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="t-por-cobrar" class="font-display text-xl font-bold tracking-tight text-texto">
+            Cuentas por cobrar
+          </h2>
+          @if (listaCuentas(); as lista) {
+            <span class="text-texto-suave cifras" data-testid="resumen-por-cobrar">
+              {{ lista.length === 1 ? '1 cuenta abierta' : lista.length + ' cuentas abiertas' }}
+            </span>
+          }
+        </div>
+
+        @if (cuentas.error(); as errCuentas) {
+          <div
+            role="alert"
+            class="flex flex-col items-start gap-3 rounded-2xl bg-tinte-peligro p-4 ring-1 ring-trazo-peligro"
+          >
+            <p class="font-semibold text-tinta-peligro">{{ mensaje(errCuentas) }}</p>
+            <button appBoton type="button" variante="secundario" (click)="cuentas.reload()">
+              <svg lucideRefreshCw class="size-5 shrink-0" aria-hidden="true"></svg>
+              Reintentar
+            </button>
+          </div>
+        } @else if (listaCuentas(); as lista) {
+          @if (lista.length === 0) {
+            <app-estado-vacio
+              titulo="No hay cuentas por cobrar"
+              descripcion="Cuando los mozos registren pedidos aparecerán aquí para cobrar."
+            />
+          } @else {
+            <ul class="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="lista-cuentas-cobrar">
+              @for (c of lista; track c.id) {
+                <li
+                  class="flex items-center justify-between gap-3 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde"
+                >
+                  <div class="flex min-w-0 flex-col gap-1">
+                    <span class="inline-flex items-center gap-2 text-lg font-bold text-texto">
+                      @if (c.tipo === 'MESA') {
+                        <svg lucideUtensils class="size-5 shrink-0 text-enlace" aria-hidden="true"></svg>
+                      } @else {
+                        <svg lucideShoppingBag class="size-5 shrink-0 text-tinta-coral" aria-hidden="true"></svg>
+                      }
+                      <span class="truncate">{{ etiqueta(c) }}</span>
+                    </span>
+                    <span class="text-sm text-texto-suave cifras">
+                      Hace {{ minutos(c.abiertaEn) }} min
+                    </span>
+                  </div>
+
+                  <div class="flex shrink-0 items-center gap-3">
+                    <span class="font-display text-xl font-bold text-texto cifras">
+                      {{ soles(c.total) }}
+                    </span>
+                    <button
+                      appBoton
+                      type="button"
+                      variante="primario"
+                      (click)="abrirCobro(c)"
+                    >
+                      Cobrar<span class="sr-only"> · {{ etiqueta(c) }}</span>
+                    </button>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        } @else {
+          <div aria-busy="true" data-testid="cargando-cuentas">
+            <p class="sr-only">Cargando cuentas por cobrar</p>
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-2" aria-hidden="true">
+              @for (n of [1, 2]; track n) {
+                <div class="shimmer h-20 rounded-2xl bg-esqueleto"></div>
+              }
+            </div>
+          </div>
+        }
       </section>
     } @else if (sinCaja()) {
       <section
@@ -189,21 +283,40 @@ import {
     }
 
     <app-cuadricula-avisos />
+
+    <app-dialogo-cobro
+      [cuenta]="cuentaSeleccionada()"
+      [(abierto)]="cobroAbierto"
+      (cobrado)="alCobrar()"
+    />
   `,
 })
 export class CajaPage {
   private readonly http = inject(HttpClient);
+  private readonly horaServidor = inject(HoraServidor);
   private readonly toast = inject(ToastService);
   private readonly tiempoReal = inject(TiempoRealService);
 
   protected readonly caja = httpResource(() => RUTA_CAJA_ACTUAL, { parse: leerCajaActual });
+  protected readonly cuentas = httpResource(
+    () => (this.caja.hasValue() ? RUTA_CUENTAS_ABIERTAS : undefined),
+    { parse: leerCuentasPorCobrar },
+  );
+
   protected readonly entrada = signal('');
   protected readonly abriendo = signal(false);
   protected readonly cerradaHoy = signal(false);
+  protected readonly cuentaSeleccionada = signal<CuentaPorCobrar | null>(null);
+  protected readonly cobroAbierto = signal(false);
 
-  protected readonly sinCaja = computed(() => !this.caja.hasValue() && esSinCajaAbierta(this.caja.error()));
+  protected readonly sinCaja = computed(
+    () => !this.caja.hasValue() && esSinCajaAbierta(this.caja.error()),
+  );
   protected readonly cajaActual = computed<CajaActual | undefined>(() =>
     this.caja.hasValue() ? this.caja.value() : undefined,
+  );
+  protected readonly listaCuentas = computed<CuentaPorCobrar[] | undefined>(() =>
+    this.cuentas.hasValue() ? this.cuentas.value() : undefined,
   );
   protected readonly errorReal = computed<unknown>(() => {
     const err = this.caja.error();
@@ -220,8 +333,26 @@ export class CajaPage {
   });
 
   constructor() {
-    const dejarResync = this.tiempoReal.alResincronizar(() => this.caja.reload());
-    inject(DestroyRef).onDestroy(() => dejarResync());
+    const refrescarCuentas = (): void => {
+      if (this.caja.hasValue()) {
+        this.cuentas.reload();
+      }
+    };
+    const dejarMesas = this.tiempoReal.escuchar('/topic/mesas', refrescarCuentas);
+    const dejarCocina = this.tiempoReal.escuchar('/topic/cocina', refrescarCuentas);
+    const dejarResync = this.tiempoReal.alResincronizar(() => this.recargarTodo());
+    inject(DestroyRef).onDestroy(() => {
+      dejarMesas();
+      dejarCocina();
+      dejarResync();
+    });
+  }
+
+  protected recargarTodo(): void {
+    this.caja.reload();
+    if (this.caja.hasValue()) {
+      this.cuentas.reload();
+    }
   }
 
   protected agregar(tecla: string): void {
@@ -234,6 +365,15 @@ export class CajaPage {
 
   protected limpiar(): void {
     this.entrada.set('');
+  }
+
+  protected abrirCobro(c: CuentaPorCobrar): void {
+    this.cuentaSeleccionada.set(c);
+    this.cobroAbierto.set(true);
+  }
+
+  protected alCobrar(): void {
+    this.recargarTodo();
   }
 
   protected async abrirCaja(): Promise<void> {
@@ -266,6 +406,14 @@ export class CajaPage {
 
   protected hora(iso: string): string {
     return formatearHoraApertura(iso);
+  }
+
+  protected minutos(iso: string): number {
+    return minutosDesde(iso, this.horaServidor.ahora());
+  }
+
+  protected etiqueta(c: CuentaPorCobrar): string {
+    return etiquetaCuenta(c);
   }
 
   protected mensaje(error: unknown): string {

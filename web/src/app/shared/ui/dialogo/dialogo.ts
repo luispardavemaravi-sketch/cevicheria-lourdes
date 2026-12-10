@@ -43,8 +43,8 @@ export type ModoDialogo = 'centro' | 'hoja';
       (close)="abierto.set(false)"
       (click)="cerrarSiEsFondo($event)"
     >
-      <div class="flex flex-col gap-4 p-5">
-        <header class="flex items-start justify-between gap-3">
+      <div class="flex min-h-0 flex-1 flex-col gap-3 p-4 sm:gap-4 sm:p-5">
+        <header class="flex shrink-0 items-start justify-between gap-3">
           <div class="min-w-0">
             <h2 [id]="idTitulo" class="text-xl font-semibold text-texto">{{ titulo() }}</h2>
             @if (descripcion(); as texto) {
@@ -60,8 +60,8 @@ export type ModoDialogo = 'centro' | 'hoja';
             <svg lucideX class="size-5"></svg>
           </button>
         </header>
-        <div class="text-texto"><ng-content /></div>
-        <footer class="flex flex-col-reverse gap-2 empty:hidden sm:flex-row sm:justify-end">
+        <div class="min-h-0 flex-1 overflow-y-auto text-texto"><ng-content /></div>
+        <footer class="flex shrink-0 flex-col-reverse gap-2 empty:hidden sm:flex-row sm:justify-end">
           <ng-content select="[acciones]" />
         </footer>
       </div>
@@ -86,7 +86,7 @@ export class Dialogo {
 
   protected readonly clases = computed(() =>
     [
-      'bg-superficie text-texto shadow-elevada ring-1 ring-borde',
+      'bg-superficie text-texto shadow-elevada ring-1 ring-borde open:flex open:flex-col overflow-hidden',
       this.modo() === 'hoja'
         ? 'mx-0 mt-auto mb-0 w-full max-w-none rounded-t-3xl pb-seguro open:animate-subir sm:m-auto sm:max-w-lg sm:rounded-3xl sm:pb-0 sm:open:animate-entrada'
         : 'm-auto w-11/12 max-w-lg rounded-3xl open:animate-entrada',

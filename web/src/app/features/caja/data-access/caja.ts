@@ -6,8 +6,36 @@ import { leerProblema } from '../../../core/errores/problema';
 export const RUTA_CAJA_ACTUAL = `${API}/cajas/actual`;
 /** HU-18: abrir la caja del dia operativo con el sencillo inicial (ADMIN). */
 export const RUTA_APERTURA_CAJA = `${API}/cajas/apertura`;
+/** B-02 / HU-19: cuentas abiertas pendientes de cobro. */
+export const RUTA_CUENTAS_ABIERTAS = `${API}/cuentas?estado=ABIERTA&size=100`;
+/** HU-19: registrar pago en EFECTIVO o YAPE (con Idempotency-Key automatico). */
+export const rutaPagos = (cuentaId: number) => `${API}/cuentas/${cuentaId}/pagos`;
 
 const MAX_ENTEROS = 8;
+
+export type MetodoPago = 'EFECTIVO' | 'YAPE';
+
+export interface CuentaPorCobrar {
+  readonly id: number;
+  readonly tipo: 'MESA' | 'PARA_LLEVAR';
+  readonly mesa: number | null;
+  readonly cliente: string | null;
+  /** Total calculado por el backend; aqui solo se formatea. */
+  readonly total: number;
+  readonly abiertaEn: string;
+}
+
+export interface CobroRealizado {
+  readonly pagoId: number;
+  readonly cuentaId: number;
+  readonly mesa: number | null;
+  readonly cliente: string | null;
+  readonly metodo: MetodoPago;
+  readonly total: number;
+  readonly recibido: number | null;
+  readonly vuelto: number | null;
+  readonly nroOperacion: string | null;
+}
 
 export interface CajaActual {
   readonly id: number;
@@ -107,4 +135,69 @@ const HORA_LIMA = new Intl.DateTimeFormat('es-PE', {
 export function formatearHoraApertura(iso: string): string {
   const ms = Date.parse(iso);
   return Number.isNaN(ms) ? '—' : HORA_LIMA.format(new Date(ms));
+}
+
+function leerCuentaPorCobrar(v: unknown): CuentaPorCobrar | null {
+  if (
+    !esObjeto(v) ||
+    !esNumero(v['id']) ||
+    (v['tipo'] !== 'MESA' && v['tipo'] !== 'PARA_LLEVAR') ||
+    !esNumero(v['total']) ||
+    typeof v['abiertaEn'] !== 'string'
+  ) {
+    return null;
+  }
+  return {
+    id: v['id'],
+    tipo: v['tipo'],
+    mesa: esNumero(v['mesa']) ? v['mesa'] : null,
+    cliente: typeof v['cliente'] === 'string' && v['cliente'] ? v['cliente'] : null,
+    total: v['total'],
+    abiertaEn: v['abiertaEn'],
+  };
+}
+
+/** `parse` de GET /cuentas?estado=ABIERTA&size=100. */
+export function leerCuentasPorCobrar(json: unknown): CuentaPorCobrar[] {
+  if (!esObjeto(json) || !Array.isArray(json['contenido'])) {
+    throw new Error('GET /cuentas no devolvio una pagina');
+  }
+  return json['contenido']
+    .map(leerCuentaPorCobrar)
+    .filter((c): c is CuentaPorCobrar => c !== null);
+}
+
+/** `parse` de POST /cuentas/{id}/pagos (HU-19). `vuelto` lo calcula el backend. */
+export function leerCobroRealizado(json: unknown): CobroRealizado {
+  if (
+    !esObjeto(json) ||
+    !esNumero(json['pagoId']) ||
+    !esNumero(json['cuentaId']) ||
+    (json['metodo'] !== 'EFECTIVO' && json['metodo'] !== 'YAPE') ||
+    !esNumero(json['total'])
+  ) {
+    throw new Error('POST /pagos no devolvio la confirmacion esperada');
+  }
+  return {
+    pagoId: json['pagoId'],
+    cuentaId: json['cuentaId'],
+    mesa: esNumero(json['mesa']) ? json['mesa'] : null,
+    cliente: typeof json['cliente'] === 'string' && json['cliente'] ? json['cliente'] : null,
+    metodo: json['metodo'],
+    total: json['total'],
+    recibido: esNumero(json['recibido']) ? json['recibido'] : null,
+    vuelto: esNumero(json['vuelto']) ? json['vuelto'] : null,
+    nroOperacion: typeof json['nroOperacion'] === 'string' ? json['nroOperacion'] : null,
+  };
+}
+
+export function etiquetaCuenta(c: {
+  readonly tipo?: 'MESA' | 'PARA_LLEVAR';
+  readonly mesa: number | null;
+  readonly cliente: string | null;
+}): string {
+  if (c.mesa !== null) {
+    return `Mesa ${c.mesa}`;
+  }
+  return c.cliente ? `Para llevar · ${c.cliente}` : 'Para llevar';
 }

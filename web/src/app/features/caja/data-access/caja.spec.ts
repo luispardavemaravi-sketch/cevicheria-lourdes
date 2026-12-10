@@ -4,7 +4,10 @@ import {
   borrarTeclaMonto,
   esCajaCerradaHoy,
   esSinCajaAbierta,
+  etiquetaCuenta,
   leerCajaActual,
+  leerCobroRealizado,
+  leerCuentasPorCobrar,
   montoNumerico,
 } from './caja';
 
@@ -63,5 +66,39 @@ describe('caja data-access (F-15)', () => {
     expect(agregarTeclaMonto('0', '5')).toBe('5');
     expect(montoNumerico('0')).toBe(0);
     expect(montoNumerico('')).toBeNull();
+  });
+
+  it('lee GET /cuentas?estado=ABIERTA, POST /pagos y formatea etiquetaCuenta (F-16)', () => {
+    const cuentas = leerCuentasPorCobrar({
+      contenido: [
+        { id: 10, tipo: 'MESA', mesa: 4, estado: 'ABIERTA', total: 45, abiertaEn: '2026-12-10T13:00:00Z' },
+        { id: 11, tipo: 'PARA_LLEVAR', cliente: 'Rosa', estado: 'ABIERTA', total: 22, abiertaEn: '2026-12-10T13:05:00Z' },
+      ],
+    });
+    expect(cuentas).toHaveLength(2);
+    expect(etiquetaCuenta(cuentas[0]!)).toBe('Mesa 4');
+    expect(etiquetaCuenta(cuentas[1]!)).toBe('Para llevar · Rosa');
+
+    const cobroEf = leerCobroRealizado({
+      pagoId: 7,
+      cuentaId: 10,
+      mesa: 4,
+      metodo: 'EFECTIVO',
+      total: 45,
+      recibido: 50,
+      vuelto: 5,
+    });
+    expect(cobroEf.vuelto).toBe(5);
+
+    const cobroYape = leerCobroRealizado({
+      pagoId: 8,
+      cuentaId: 11,
+      cliente: 'Rosa',
+      metodo: 'YAPE',
+      total: 22,
+      nroOperacion: '123456',
+    });
+    expect(cobroYape.nroOperacion).toBe('123456');
+    expect(() => leerCobroRealizado({ pagoId: 1 })).toThrow();
   });
 });

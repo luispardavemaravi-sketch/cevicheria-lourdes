@@ -1,7 +1,9 @@
 import {
+  accionAlAtender,
   accionAlPedir,
   leerAvisos,
   leerInsumos,
+  sonidoParaAvisoEntrante,
   ultimoAvisoPorInsumo,
   vistaDeInsumo,
   type Aviso,
@@ -124,6 +126,62 @@ describe('avisos data-access (F-12)', () => {
         tipo: 'avisar',
         mensaje: 'Cocina ya lo está preparando',
       });
+    });
+  });
+
+  describe('accionAlAtender (F-14)', () => {
+    it('rojo -> PREPARANDO; ambar -> LISTO; gris o verde -> nada', () => {
+      const ped = aviso({ id: 7, estado: 'PENDIENTE' });
+      const prep = aviso({ id: 7, estado: 'PREPARANDO' });
+      const listo = aviso({ id: 7, estado: 'LISTO', listoEn: '2026-12-08T14:59:50Z' });
+
+      expect(accionAlAtender({ estado: 'pendiente', urgente: false }, ped)).toEqual({
+        tipo: 'avanzar',
+        id: 7,
+        estado: 'PREPARANDO',
+      });
+      expect(accionAlAtender({ estado: 'preparando', urgente: true }, prep)).toEqual({
+        tipo: 'avanzar',
+        id: 7,
+        estado: 'LISTO',
+      });
+      expect(accionAlAtender({ estado: 'nada', urgente: false }, undefined)).toEqual({ tipo: 'nada' });
+      expect(accionAlAtender({ estado: 'listo', urgente: false }, listo)).toEqual({ tipo: 'nada' });
+    });
+  });
+
+  describe('sonidoParaAvisoEntrante (F-14)', () => {
+    it('suena aviso-normal al llegar NORMAL nuevo y aviso-urgente al llegar URGENTE o escalado RN-19', () => {
+      expect(
+        sonidoParaAvisoEntrante({ id: 1, prioridad: 'NORMAL', estado: 'PENDIENTE' }, undefined),
+      ).toBe('aviso-normal');
+      expect(
+        sonidoParaAvisoEntrante({ id: 2, prioridad: 'URGENTE', estado: 'PENDIENTE' }, undefined),
+      ).toBe('aviso-urgente');
+      expect(
+        sonidoParaAvisoEntrante(
+          { id: 1, prioridad: 'URGENTE', estado: 'PENDIENTE' },
+          { id: 1, prioridad: 'NORMAL' },
+        ),
+      ).toBe('aviso-urgente');
+      expect(
+        sonidoParaAvisoEntrante(
+          { id: 1, prioridad: 'URGENTE', estado: 'PREPARANDO' },
+          { id: 1, prioridad: 'NORMAL' },
+        ),
+      ).toBe('aviso-urgente');
+      expect(
+        sonidoParaAvisoEntrante(
+          { id: 1, prioridad: 'NORMAL', estado: 'PREPARANDO' },
+          { id: 1, prioridad: 'NORMAL' },
+        ),
+      ).toBeNull();
+      expect(
+        sonidoParaAvisoEntrante(
+          { id: 1, prioridad: 'URGENTE', estado: 'LISTO' },
+          { id: 1, prioridad: 'URGENTE' },
+        ),
+      ).toBeNull();
     });
   });
 });

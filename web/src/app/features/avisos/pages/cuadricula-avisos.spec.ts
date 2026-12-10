@@ -7,7 +7,13 @@ import { AuthStore } from '../../../core/auth/auth.store';
 import { INTERCEPTORES } from '../../../core/http/interceptores';
 import { TiempoRealService } from '../../../core/realtime/tiempo-real.service';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
-import { RUTA_AVISOS, RUTA_ENVIAR_AVISO, RUTA_INSUMOS } from '../data-access/avisos';
+import { SonidoService } from '../../../shared/util/sonido';
+import {
+  RUTA_AVISOS,
+  RUTA_ENVIAR_AVISO,
+  RUTA_INSUMOS,
+  rutaEstadoAviso,
+} from '../data-access/avisos';
 import { CuadriculaAvisos } from './cuadricula-avisos';
 
 const HORA_SERVIDOR = 'Tue, 08 Dec 2026 15:00:00 GMT';
@@ -247,5 +253,170 @@ describe('CuadriculaAvisos en modo pedir (F-12)', () => {
     [...vista.querySelectorAll('button')].find((b) => b.textContent?.includes('Reintentar'))!.click();
     await render();
     await cargar();
+  });
+
+  it('en modo pedir no reproduce sonido cuando llega un evento en /topic/avisos', async () => {
+    const sonido = vi.spyOn(TestBed.inject(SonidoService), 'sonar');
+    await cargar();
+
+    tiempoReal.emitir('/topic/avisos', {
+      id: 99,
+      insumoId: 5,
+      insumo: 'Fideos',
+      prioridad: 'URGENTE',
+      estado: 'PENDIENTE',
+      creadoEn: '2026-12-08T15:00:00Z',
+    });
+    await render();
+    expect(sonido).not.toHaveBeenCalled();
+    await cargar();
+  });
+});
+
+describe('CuadriculaAvisos en modo atender (F-14)', () => {
+  let fixture: ComponentFixture<CuadriculaAvisos>;
+  let http: HttpTestingController;
+  let tiempoReal: TiempoRealFalso;
+  let sonido: { sonar: ReturnType<typeof vi.fn> };
+  let vista: HTMLElement;
+
+  async function render(): Promise<void> {
+    TestBed.tick();
+    await new Promise((r) => setTimeout(r));
+    TestBed.tick();
+  }
+
+  const boton = (nombre: string): HTMLButtonElement => {
+    const b = [...vista.querySelectorAll<HTMLButtonElement>('app-boton-insumo button')].find((x) =>
+      (x.textContent ?? '').includes(nombre),
+    );
+    if (!b) {
+      throw new Error(`no hay boton ${nombre}`);
+    }
+    return b;
+  };
+
+  async function cargar(insumos: object[] = INSUMOS, avisos: object[] = AVISOS): Promise<void> {
+    http.expectOne(RUTA_INSUMOS).flush(pagina(insumos), { headers: { Date: HORA_SERVIDOR } });
+    http.expectOne(RUTA_AVISOS).flush(pagina(avisos), { headers: { Date: HORA_SERVIDOR } });
+    await render();
+  }
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-08T15:00:00Z'));
+    localStorage.clear();
+    tiempoReal = new TiempoRealFalso();
+    sonido = { sonar: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors(INTERCEPTORES)),
+        provideHttpClientTesting(),
+        { provide: TiempoRealService, useValue: tiempoReal },
+        { provide: SonidoService, useValue: sonido },
+      ],
+    });
+    TestBed.inject(AuthStore).iniciar(sesionDe('COCINA'));
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(CuadriculaAvisos);
+    fixture.componentRef.setInput('modo', 'atender');
+    vista = fixture.nativeElement as HTMLElement;
+    await render();
+  });
+
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
+
+  it('rojo -> PATCH PREPARANDO; ambar -> PATCH LISTO; gris o verde -> sin llamada', async () => {
+    await cargar();
+    expect(vista.textContent).toContain('Avisos de insumo');
+
+    // Gris (Fideos) y verde reciente (Camote): tocar no llama a la API.
+    boton('Fideos').click();
+    boton('Camote').click();
+    await render();
+
+    // Rojo PENDIENTE (Ceviche, id 10) -> PREPARANDO y bloquea mientras espera respuesta.
+    boton('Ceviche').click();
+    await render();
+    expect(boton('Ceviche').disabled).toBe(true);
+    const reqPrep = http.expectOne(rutaEstadoAviso(10));
+    expect(reqPrep.request.method).toBe('PATCH');
+    expect(reqPrep.request.body).toEqual({ estado: 'PREPARANDO' });
+    reqPrep.flush(aviso(10, 1, { estado: 'PREPARANDO' }));
+    await render();
+    expect(boton('Ceviche').disabled).toBe(false);
+    http.expectOne(RUTA_AVISOS).flush(pagina(AVISOS));
+
+    // Ambar PREPARANDO (Cancha, id 11) -> LISTO.
+    boton('Cancha').click();
+    await render();
+    const reqListo = http.expectOne(rutaEstadoAviso(11));
+    expect(reqListo.request.body).toEqual({ estado: 'LISTO' });
+    reqListo.flush(aviso(11, 2, { estado: 'LISTO', listoEn: '2026-12-08T15:00:00Z' }));
+    await render();
+    http.expectOne(RUTA_AVISOS).flush(pagina(AVISOS));
+  });
+
+  it('409 AVISO_TRANSICION_INVALIDA: muestra error en espanol, desbloquea y recarga REST', async () => {
+    const error = vi.spyOn(TestBed.inject(ToastService), 'error');
+    await cargar();
+
+    boton('Ceviche').click();
+    await render();
+    http
+      .expectOne(rutaEstadoAviso(10))
+      .flush({ code: 'AVISO_TRANSICION_INVALIDA' }, { status: 409, statusText: 'Conflict' });
+    await render();
+
+    expect(error).toHaveBeenCalledWith('Ese aviso ya cambió de estado');
+    expect(boton('Ceviche').disabled).toBe(false);
+    http.expectOne(RUTA_AVISOS).flush(pagina(AVISOS));
+  });
+
+  it('sonidos diferenciados en cocina al llegar aviso NORMAL, nuevo URGENTE o escalado RN-19', async () => {
+    await cargar();
+
+    // Nuevo aviso NORMAL
+    tiempoReal.emitir('/topic/avisos', {
+      id: 30,
+      insumoId: 5,
+      insumo: 'Fideos',
+      prioridad: 'NORMAL',
+      estado: 'PENDIENTE',
+      creadoEn: '2026-12-08T15:00:00Z',
+    });
+    expect(sonido.sonar).toHaveBeenLastCalledWith('aviso-normal');
+    await render();
+    await cargar(INSUMOS, [aviso(30, 5, { prioridad: 'NORMAL' }), ...AVISOS]);
+
+    // Escalado RN-19 a URGENTE -> sonido mas fuerte
+    tiempoReal.emitir('/topic/avisos', {
+      id: 30,
+      insumoId: 5,
+      insumo: 'Fideos',
+      prioridad: 'URGENTE',
+      estado: 'PENDIENTE',
+      creadoEn: '2026-12-08T15:00:00Z',
+    });
+    expect(sonido.sonar).toHaveBeenLastCalledWith('aviso-urgente');
+    await render();
+    await cargar(INSUMOS, [aviso(30, 5, { prioridad: 'URGENTE' }), ...AVISOS]);
+
+    // Avance a PREPARANDO sin cambio de prioridad -> no vuelve a sonar
+    sonido.sonar.mockClear();
+    tiempoReal.emitir('/topic/avisos', {
+      id: 30,
+      insumoId: 5,
+      insumo: 'Fideos',
+      prioridad: 'URGENTE',
+      estado: 'PREPARANDO',
+      creadoEn: '2026-12-08T15:00:00Z',
+    });
+    expect(sonido.sonar).not.toHaveBeenCalled();
+    await render();
+    await cargar(INSUMOS, [aviso(30, 5, { prioridad: 'URGENTE', estado: 'PREPARANDO' }), ...AVISOS]);
   });
 });

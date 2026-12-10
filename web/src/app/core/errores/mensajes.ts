@@ -25,6 +25,7 @@ export const MENSAJES_POR_CODIGO: Readonly<Record<string, Mensaje>> = {
   PRODUCTO_NO_ENCONTRADO: 'El producto no existe',
   PRODUCTO_INACTIVO: 'Ese producto ya no está en la carta',
   PRODUCTO_NO_DISPONIBLE: 'Ese plato está agotado',
+  PRODUCTO_AGOTADO: 'Ese plato está agotado',
   PRECIO_INVALIDO: 'El precio debe ser mayor que cero',
   PRECIO_EN_PRESENTACION: 'El precio de una bebida va en cada presentación',
   CATEGORIA_NO_MODIFICABLE: 'La categoría de un producto no se puede cambiar',

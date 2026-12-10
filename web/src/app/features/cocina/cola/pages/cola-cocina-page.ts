@@ -7,7 +7,8 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { LucideBan, LucideRefreshCw } from '@lucide/angular';
+import { RouterLink } from '@angular/router';
+import { LucideBan, LucideClipboardList, LucideRefreshCw } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { ConfigService } from '../../../../core/config/config.service';
 import { mensajeDeError } from '../../../../core/errores/mensajes';
@@ -18,6 +19,7 @@ import { EstadoVacio } from '../../../../shared/ui/estado-vacio/estado-vacio';
 import { ToastService } from '../../../../shared/ui/toast/toast.service';
 import { VIBRACION, vibrar } from '../../../../shared/util/haptica';
 import { SonidoService } from '../../../../shared/util/sonido';
+import { CuadriculaAvisos } from '../../../avisos/pages/cuadricula-avisos';
 import {
   CUERPO_DESHACER_LISTO,
   CUERPO_MARCAR_LISTO,
@@ -42,19 +44,29 @@ interface PedidoAnuladoAviso {
 }
 
 /**
- * F-13: kiosko de cocina con la cola en orden de llegada (HU-14), marcar LISTO con ventana de deshacer de 10 s
- * (HU-15) y avisos visuales de pedidos o platos anulados (HU-12, HU-31).
+ * F-13 / F-14: kiosko de cocina con la cola en orden de llegada (HU-14), marcar LISTO con ventana de deshacer
+ * de 10 s (HU-15), avisos de pedidos/platos anulados (HU-12, HU-31), cuadricula de avisos en modo atender
+ * siempre visible (HU-29) y enlace a porciones del dia y agotados (HU-17, HU-06).
  *
  * REST es la fuente de verdad: GET /cocina/cola al entrar, al reconectar el tiempo real y con cada evento de
  * /topic/cocina. Los umbrales de espera (verde/ambar/rojo) salen de /config.json y los minutos de HoraServidor.
  */
 @Component({
   selector: 'app-cola-cocina-page',
-  imports: [Boton, EstadoVacio, TarjetaComanda, LucideBan, LucideRefreshCw],
+  imports: [
+    RouterLink,
+    Boton,
+    EstadoVacio,
+    TarjetaComanda,
+    CuadriculaAvisos,
+    LucideBan,
+    LucideClipboardList,
+    LucideRefreshCw,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-1 flex-col gap-5' },
   template: `
-    <div class="flex flex-wrap items-baseline justify-between gap-3">
+    <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-col gap-1">
         <h1 class="font-display text-3xl font-bold tracking-tight text-texto">Cola de cocina</h1>
         @if (lista(); as items) {
@@ -69,87 +81,107 @@ interface PedidoAnuladoAviso {
           </p>
         }
       </div>
+
+      <a
+        routerLink="/cocina/porciones"
+        class="press inline-flex min-h-toque items-center gap-2 rounded-xl bg-superficie px-4 font-semibold text-texto shadow-tarjeta ring-1 ring-borde-fuerte hover:bg-superficie-alta hover:ring-enlace"
+        data-testid="enlace-porciones"
+      >
+        <svg lucideClipboardList class="size-5 shrink-0" aria-hidden="true"></svg>
+        <span>Porciones del día</span>
+      </a>
     </div>
 
-    @if (pedidosAnulados().length > 0) {
-      <section
-        role="alert"
-        class="flex flex-col gap-3 rounded-2xl bg-tinte-peligro p-4 ring-2 ring-trazo-peligro"
-        data-testid="avisos-anulados"
-      >
-        <h2 class="inline-flex items-center gap-2 text-xl font-bold text-tinta-peligro">
-          <svg lucideBan class="size-6 shrink-0" aria-hidden="true"></svg>
-          Pedido anulado — no preparar
-        </h2>
-        <ul class="flex flex-col gap-2">
-          @for (aviso of pedidosAnulados(); track aviso.pedidoId) {
-            <li class="flex flex-wrap items-center justify-between gap-3">
-              <span class="text-cocina font-bold text-texto">{{ aviso.destino }}</span>
-              <button
-                appBoton
-                type="button"
-                variante="secundario"
-                (click)="descartarPedidoAnulado(aviso.pedidoId)"
-              >
-                Entendido<span class="sr-only"> · {{ aviso.destino }}</span>
-              </button>
-            </li>
-          }
-        </ul>
-      </section>
-    }
+    <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
+      <div class="flex min-w-0 flex-1 flex-col gap-5">
+        @if (pedidosAnulados().length > 0) {
+          <section
+            role="alert"
+            class="flex flex-col gap-3 rounded-2xl bg-tinte-peligro p-4 ring-2 ring-trazo-peligro"
+            data-testid="avisos-anulados"
+          >
+            <h2 class="inline-flex items-center gap-2 text-xl font-bold text-tinta-peligro">
+              <svg lucideBan class="size-6 shrink-0" aria-hidden="true"></svg>
+              Pedido anulado — no preparar
+            </h2>
+            <ul class="flex flex-col gap-2">
+              @for (aviso of pedidosAnulados(); track aviso.pedidoId) {
+                <li class="flex flex-wrap items-center justify-between gap-3">
+                  <span class="text-cocina font-bold text-texto">{{ aviso.destino }}</span>
+                  <button
+                    appBoton
+                    type="button"
+                    variante="secundario"
+                    (click)="descartarPedidoAnulado(aviso.pedidoId)"
+                  >
+                    Entendido<span class="sr-only"> · {{ aviso.destino }}</span>
+                  </button>
+                </li>
+              }
+            </ul>
+          </section>
+        }
 
-    @if (cola.error(); as error) {
-      <div
-        role="alert"
-        class="flex flex-col items-start gap-3 rounded-2xl bg-tinte-peligro p-5 ring-1 ring-trazo-peligro"
+        @if (cola.error(); as error) {
+          <div
+            role="alert"
+            class="flex flex-col items-start gap-3 rounded-2xl bg-tinte-peligro p-5 ring-1 ring-trazo-peligro"
+          >
+            <p class="text-lg font-semibold text-tinta-peligro">{{ mensaje(error) }}</p>
+            <button appBoton type="button" variante="secundario" (click)="cola.reload()">
+              <svg lucideRefreshCw class="size-5 shrink-0" aria-hidden="true"></svg>
+              Reintentar
+            </button>
+          </div>
+        } @else if (lista(); as items) {
+          @if (items.length === 0) {
+            <app-estado-vacio
+              titulo="Sin pedidos en cola"
+              descripcion="Cuando entre una comanda nueva aparecerá aquí al instante."
+            />
+          } @else {
+            <ol
+              class="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3"
+              data-testid="cola-cocina"
+            >
+              @for (comanda of items; track comanda.pedidoId) {
+                <li>
+                  <app-tarjeta-comanda
+                    [comanda]="comanda"
+                    [minutos]="minutos(comanda.llegoEn)"
+                    [nivel]="nivelDe(comanda.llegoEn)"
+                    [marcando]="marcando() === comanda.pedidoId"
+                    [deshabilitado]="marcando() !== null && marcando() !== comanda.pedidoId"
+                    [anulados]="anuladosDe(comanda.pedidoId)"
+                    (marcarListo)="marcarListo(comanda)"
+                    (descartarAnulados)="descartarItemsAnulados(comanda.pedidoId)"
+                  />
+                </li>
+              }
+            </ol>
+          }
+        } @else {
+          <div aria-busy="true" data-testid="cargando-cola">
+            <p class="sr-only">Cargando cola de cocina</p>
+            <div
+              class="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3"
+              aria-hidden="true"
+            >
+              @for (n of [1, 2, 3, 4]; track n) {
+                <div class="shimmer h-72 rounded-2xl bg-esqueleto"></div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      <aside
+        aria-labelledby="t-avisos"
+        class="w-full shrink-0 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde lg:w-88 xl:w-96"
       >
-        <p class="text-lg font-semibold text-tinta-peligro">{{ mensaje(error) }}</p>
-        <button appBoton type="button" variante="secundario" (click)="cola.reload()">
-          <svg lucideRefreshCw class="size-5 shrink-0" aria-hidden="true"></svg>
-          Reintentar
-        </button>
-      </div>
-    } @else if (lista(); as items) {
-      @if (items.length === 0) {
-        <app-estado-vacio
-          titulo="Sin pedidos en cola"
-          descripcion="Cuando entre una comanda nueva aparecerá aquí al instante."
-        />
-      } @else {
-        <ol
-          class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
-          data-testid="cola-cocina"
-        >
-          @for (comanda of items; track comanda.pedidoId) {
-            <li>
-              <app-tarjeta-comanda
-                [comanda]="comanda"
-                [minutos]="minutos(comanda.llegoEn)"
-                [nivel]="nivelDe(comanda.llegoEn)"
-                [marcando]="marcando() === comanda.pedidoId"
-                [deshabilitado]="marcando() !== null && marcando() !== comanda.pedidoId"
-                [anulados]="anuladosDe(comanda.pedidoId)"
-                (marcarListo)="marcarListo(comanda)"
-                (descartarAnulados)="descartarItemsAnulados(comanda.pedidoId)"
-              />
-            </li>
-          }
-        </ol>
-      }
-    } @else {
-      <div aria-busy="true" data-testid="cargando-cola">
-        <p class="sr-only">Cargando cola de cocina</p>
-        <div
-          class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
-          aria-hidden="true"
-        >
-          @for (n of [1, 2, 3, 4]; track n) {
-            <div class="shimmer h-72 rounded-2xl bg-esqueleto"></div>
-          }
-        </div>
-      </div>
-    }
+        <app-cuadricula-avisos modo="atender" />
+      </aside>
+    </div>
   `,
 })
 export class ColaCocinaPage {

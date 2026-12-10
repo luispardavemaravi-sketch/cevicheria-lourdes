@@ -5,7 +5,9 @@ export const RUTA_INSUMOS = `${API}/insumos`;
 /** GET /avisos (B-04): los mas recientes primero, con los LISTO (la cuadricula los muestra en verde un rato). */
 export const RUTA_AVISOS = `${API}/avisos?activos=false&size=100`;
 export const RUTA_ENVIAR_AVISO = `${API}/avisos`;
+export const rutaEstadoAviso = (id: number) => `${API}/avisos/${id}/estado`;
 
+export type ModoCuadricula = 'pedir' | 'atender';
 export type Prioridad = 'NORMAL' | 'URGENTE';
 export type EstadoAviso = 'PENDIENTE' | 'PREPARANDO' | 'LISTO';
 
@@ -36,6 +38,13 @@ export interface VistaInsumo {
 export type AccionAlPedir =
   | { readonly tipo: 'enviar'; readonly prioridad: Prioridad }
   | { readonly tipo: 'avisar'; readonly mensaje: string };
+
+/** Que hace un toque en modo atender (CLAUDE.md, Avisos de insumo / HU-29). */
+export type AccionAlAtender =
+  | { readonly tipo: 'avanzar'; readonly id: number; readonly estado: 'PREPARANDO' | 'LISTO' }
+  | { readonly tipo: 'nada' };
+
+export type SonidoAviso = 'aviso-normal' | 'aviso-urgente';
 
 type Objeto = Record<string, unknown>;
 const esObjeto = (v: unknown): v is Objeto => typeof v === 'object' && v !== null;
@@ -150,4 +159,38 @@ export function accionAlPedir(vista: VistaInsumo): AccionAlPedir {
     default:
       return { tipo: 'enviar', prioridad: 'NORMAL' };
   }
+}
+
+/** Modo atender (cocina, HU-29): rojo -> PREPARANDO; ambar -> LISTO; gris o verde -> nada. */
+export function accionAlAtender(vista: VistaInsumo, aviso: Aviso | undefined): AccionAlAtender {
+  if (!aviso) {
+    return { tipo: 'nada' };
+  }
+  if (vista.estado === 'pendiente') {
+    return { tipo: 'avanzar', id: aviso.id, estado: 'PREPARANDO' };
+  }
+  if (vista.estado === 'preparando') {
+    return { tipo: 'avanzar', id: aviso.id, estado: 'LISTO' };
+  }
+  return { tipo: 'nada' };
+}
+
+/**
+ * Sonido en cocina cuando llega un aviso nuevo o escalado (RN-19); URGENTE usa el tono mas fuerte. Los
+ * cambios de estado normales hechos por cocina (PREPARANDO / LISTO sin cambio de prioridad) no vuelven a sonar.
+ */
+export function sonidoParaAvisoEntrante(
+  entrante: { readonly id: number; readonly prioridad: Prioridad; readonly estado: EstadoAviso },
+  previo: { readonly id: number; readonly prioridad: Prioridad } | undefined,
+): SonidoAviso | null {
+  const esNuevo = previo?.id !== entrante.id;
+  const subioAUrgente =
+    previo?.id === entrante.id && previo.prioridad !== 'URGENTE' && entrante.prioridad === 'URGENTE';
+  if (entrante.estado === 'PENDIENTE' && (esNuevo || subioAUrgente)) {
+    return entrante.prioridad === 'URGENTE' ? 'aviso-urgente' : 'aviso-normal';
+  }
+  if (entrante.estado === 'PREPARANDO' && subioAUrgente) {
+    return 'aviso-urgente';
+  }
+  return null;
 }

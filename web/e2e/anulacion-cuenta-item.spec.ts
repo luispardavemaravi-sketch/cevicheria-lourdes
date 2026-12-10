@@ -429,9 +429,9 @@ test.describe('F-18 anulacion contra el stack real', () => {
       .fill('E2E mesa se retiró');
     await adminCuenta.pagina.getByRole('button', { name: 'Confirmar anulación' }).click();
 
-    await expect(adminCuenta.pagina.getByTestId('lista-cuentas-cobrar')).not.toContainText(
-      `Mesa ${mesa}`,
-    );
+    await expect(
+      adminCuenta.pagina.getByRole('button', { name: `Anular · Mesa ${mesa}` }),
+    ).toHaveCount(0);
     await expect(
       mozo.pagina.getByRole('button', { name: new RegExp(`^Mesa ${mesa} `) }),
     ).toContainText('Libre');

@@ -391,7 +391,7 @@ test.describe('F-18 anulacion contra el stack real', () => {
     const reg = (await rPedido.json()) as {
       cuentaId: number;
       totalCuenta: number;
-      pedido: { items: Array<{ descripcion: string; importe: number }> };
+      pedido: { items: { descripcion: string; importe: number }[] };
     };
 
     const mozo = await abrirPanel(browser, sesionMozo, '/mozo');
@@ -401,11 +401,12 @@ test.describe('F-18 anulacion contra el stack real', () => {
     await expect(
       mozo.pagina.getByRole('button', { name: new RegExp(`^Mesa ${mesa} `) }),
     ).toContainText('Ocupada');
-    await expect(cocina.pagina.getByTestId('cola-cocina')).toContainText(`Mesa ${mesa}`);
+    const descPrimero = reg.pedido.items[0]!.descripcion;
+    const descSegundo = reg.pedido.items[1]!.descripcion;
+    const totalEsperado = reg.pedido.items[1]!.importe.toFixed(2);
+    await expect(cocina.pagina.getByTestId('cola-cocina')).toContainText(descSegundo);
 
     // 1. Anular primer item -> total baja al importe del segundo item calculado por backend.
-    const descPrimero = reg.pedido.items[0]!.descripcion;
-    const totalEsperado = reg.pedido.items[1]!.importe.toFixed(2);
     await adminCuenta.pagina
       .getByRole('button', { name: `Anular ${descPrimero} (Pedido 1)` })
       .click();
@@ -434,7 +435,7 @@ test.describe('F-18 anulacion contra el stack real', () => {
     await expect(
       mozo.pagina.getByRole('button', { name: new RegExp(`^Mesa ${mesa} `) }),
     ).toContainText('Libre');
-    await expect(cocina.pagina.getByTestId('cola-cocina')).not.toContainText(`Mesa ${mesa}`);
+    await expect(cocina.pagina.getByTestId('cola-cocina')).not.toContainText(descSegundo);
 
     await mozo.contexto.close();
     await cocina.contexto.close();

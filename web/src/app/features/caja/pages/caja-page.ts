@@ -39,8 +39,10 @@ import {
   leerCuentasPorCobrar,
   montoNumerico,
   type CajaActual,
+  type CierreCajaRealizado,
   type CuentaPorCobrar,
 } from '../data-access/caja';
+import { DialogoCierre } from '../ui/dialogo-cierre/dialogo-cierre';
 import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
 
 /**
@@ -57,6 +59,7 @@ import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
     Boton,
     EstadoVacio,
     CuadriculaAvisos,
+    DialogoCierre,
     DialogoCobro,
     TecladoNumerico,
     LucideRefreshCw,
@@ -88,7 +91,12 @@ import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
               Abierta a las {{ hora(actual.abiertaEn) }}
             </p>
           </div>
-          <app-badge-estado tono="libre">Abierta</app-badge-estado>
+          <div class="flex items-center gap-2">
+            <app-badge-estado tono="libre">Abierta</app-badge-estado>
+            <button appBoton type="button" variante="secundario" (click)="abrirCierre()">
+              Cerrar caja
+            </button>
+          </div>
         </div>
 
         <dl class="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -194,8 +202,60 @@ import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
         }
       </section>
     } @else if (sinCaja()) {
-      <section
-        aria-label="Abrir caja del día"
+      @if (ultimoCierre(); as cierre) {
+        <section
+          aria-label="Caja cerrada hoy"
+          class="flex flex-col gap-4 rounded-2xl bg-superficie p-5 shadow-tarjeta ring-1 ring-borde"
+          data-testid="resumen-caja-cerrada"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-col gap-0.5">
+              <h2 class="font-display text-xl font-bold text-texto">Caja del {{ cierre.fecha }}</h2>
+              <p class="text-sm text-texto-suave cifras">
+                Cerrada a las {{ hora(cierre.cerradaEn) }} · No se puede volver a abrir hoy (RN-11).
+              </p>
+            </div>
+            <app-badge-estado [tono]="cierre.diferencia === 0 ? 'libre' : 'ocupada'">
+              Cerrada
+            </app-badge-estado>
+          </div>
+
+          <dl class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div class="flex flex-col gap-1 rounded-xl bg-superficie-alta p-3.5">
+              <dt class="text-sm font-medium text-texto-suave">Total ventas</dt>
+              <dd class="font-display text-2xl font-bold text-texto cifras">
+                {{ soles(cierre.totalVentas) }}
+              </dd>
+              <dd class="text-sm text-texto-suave cifras">
+                Efectivo {{ soles(cierre.efectivo) }} · Yape {{ soles(cierre.yape) }}
+              </dd>
+            </div>
+            <div class="flex flex-col gap-1 rounded-xl bg-superficie-alta p-3.5">
+              <dt class="text-sm font-medium text-texto-suave">Esperado vs. contado</dt>
+              <dd class="font-display text-2xl font-bold text-texto cifras">
+                {{ soles(cierre.efectivoContado) }}
+              </dd>
+              <dd class="text-sm text-texto-suave cifras">
+                Esperado {{ soles(cierre.efectivoEsperado) }}
+              </dd>
+            </div>
+            <div class="flex flex-col gap-1 rounded-xl bg-superficie-alta p-3.5">
+              <dt class="text-sm font-medium text-texto-suave">Diferencia</dt>
+              <dd
+                class="font-display text-2xl font-bold cifras"
+                [class]="cierre.diferencia === 0 ? 'text-tinta-exito' : 'text-tinta-atencion'"
+              >
+                {{ soles(cierre.diferencia) }}
+              </dd>
+              @if (cierre.observacion) {
+                <dd class="text-sm text-texto-suave">{{ cierre.observacion }}</dd>
+              }
+            </div>
+          </dl>
+        </section>
+      } @else {
+        <section
+          aria-label="Abrir caja del día"
         class="flex flex-col gap-4 rounded-2xl bg-superficie p-5 shadow-tarjeta ring-1 ring-borde"
         data-testid="apertura-caja"
       >
@@ -264,6 +324,7 @@ import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
           </button>
         </div>
       </section>
+      }
     } @else if (errorReal(); as err) {
       <div
         role="alert"
@@ -289,6 +350,13 @@ import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
       [(abierto)]="cobroAbierto"
       (cobrado)="alCobrar()"
     />
+
+    <app-dialogo-cierre
+      [caja]="cajaActual() ?? null"
+      [(abierto)]="cierreAbierto"
+      (cerrado)="alCerrar($event)"
+      (irACobrar)="recargarTodo()"
+    />
   `,
 })
 export class CajaPage {
@@ -308,6 +376,8 @@ export class CajaPage {
   protected readonly cerradaHoy = signal(false);
   protected readonly cuentaSeleccionada = signal<CuentaPorCobrar | null>(null);
   protected readonly cobroAbierto = signal(false);
+  protected readonly cierreAbierto = signal(false);
+  protected readonly ultimoCierre = signal<CierreCajaRealizado | null>(null);
 
   protected readonly sinCaja = computed(
     () => !this.caja.hasValue() && esSinCajaAbierta(this.caja.error()),
@@ -376,6 +446,15 @@ export class CajaPage {
     this.recargarTodo();
   }
 
+  protected abrirCierre(): void {
+    this.cierreAbierto.set(true);
+  }
+
+  protected alCerrar(cierre: CierreCajaRealizado): void {
+    this.ultimoCierre.set(cierre);
+    this.caja.reload();
+  }
+
   protected async abrirCaja(): Promise<void> {
     const montoInicial = this.montoValido();
     if (montoInicial === null || this.abriendo()) {
@@ -388,6 +467,7 @@ export class CajaPage {
       this.toast.exito('Caja abierta');
       this.entrada.set('');
       this.cerradaHoy.set(false);
+      this.ultimoCierre.set(null);
     } catch (error) {
       vibrar(VIBRACION.error);
       if (esCajaCerradaHoy(error)) {

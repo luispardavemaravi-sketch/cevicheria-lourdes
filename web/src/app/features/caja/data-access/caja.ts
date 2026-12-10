@@ -10,6 +10,8 @@ export const RUTA_APERTURA_CAJA = `${API}/cajas/apertura`;
 export const RUTA_CUENTAS_ABIERTAS = `${API}/cuentas?estado=ABIERTA&size=100`;
 /** HU-19: registrar pago en EFECTIVO o YAPE (con Idempotency-Key automatico). */
 export const rutaPagos = (cuentaId: number) => `${API}/cuentas/${cuentaId}/pagos`;
+/** HU-21: cerrar la caja abierta del dia operativo con el efectivo contado (ADMIN). */
+export const rutaCierreCaja = (cajaId: number) => `${API}/cajas/${cajaId}/cierre`;
 
 const MAX_ENTEROS = 8;
 
@@ -35,6 +37,37 @@ export interface CobroRealizado {
   readonly recibido: number | null;
   readonly vuelto: number | null;
   readonly nroOperacion: string | null;
+}
+
+export interface CierreCajaRealizado {
+  readonly id: number;
+  readonly fecha: string;
+  readonly estado: string;
+  readonly montoInicial: number;
+  readonly efectivo: number;
+  readonly yape: number;
+  readonly totalVentas: number;
+  readonly efectivoEsperado: number;
+  readonly efectivoContado: number;
+  readonly diferencia: number;
+  readonly observacion: string | null;
+  readonly abiertaPor: number;
+  readonly cerradaPor: number;
+  readonly cerradaEn: string;
+}
+
+export interface CuentaBloqueoCierre {
+  readonly id: number;
+  readonly tipo: 'MESA' | 'PARA_LLEVAR';
+  readonly mesa: number | null;
+  readonly cliente: string | null;
+  readonly total: number;
+  readonly creadaEn: string;
+}
+
+export interface ErrorCuentasAbiertas {
+  readonly totalCuentas: number;
+  readonly cuentas: readonly CuentaBloqueoCierre[];
 }
 
 export interface CajaActual {
@@ -137,6 +170,19 @@ export function formatearHoraApertura(iso: string): string {
   return Number.isNaN(ms) ? '—' : HORA_LIMA.format(new Date(ms));
 }
 
+const FECHA_HORA_LIMA = new Intl.DateTimeFormat('es-PE', {
+  timeZone: 'America/Lima',
+  day: '2-digit',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+export function formatearFechaHoraCorta(iso: string): string {
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? '—' : FECHA_HORA_LIMA.format(new Date(ms));
+}
+
 function leerCuentaPorCobrar(v: unknown): CuentaPorCobrar | null {
   if (
     !esObjeto(v) ||
@@ -200,4 +246,76 @@ export function etiquetaCuenta(c: {
     return `Mesa ${c.mesa}`;
   }
   return c.cliente ? `Para llevar · ${c.cliente}` : 'Para llevar';
+}
+
+/** `parse` de POST /cajas/{id}/cierre (HU-21). */
+export function leerCierreCaja(json: unknown): CierreCajaRealizado {
+  if (
+    !esObjeto(json) ||
+    !esNumero(json['id']) ||
+    typeof json['fecha'] !== 'string' ||
+    typeof json['estado'] !== 'string' ||
+    !esNumero(json['montoInicial']) ||
+    !esNumero(json['totalVentas']) ||
+    !esNumero(json['efectivoEsperado']) ||
+    !esNumero(json['efectivoContado']) ||
+    !esNumero(json['diferencia']) ||
+    !esNumero(json['abiertaPor']) ||
+    !esNumero(json['cerradaPor']) ||
+    typeof json['cerradaEn'] !== 'string'
+  ) {
+    throw new Error('POST /cajas/cierre no devolvio la estructura esperada');
+  }
+  const porMetodo = esObjeto(json['ventasPorMetodo']) ? json['ventasPorMetodo'] : {};
+  return {
+    id: json['id'],
+    fecha: json['fecha'],
+    estado: json['estado'],
+    montoInicial: json['montoInicial'],
+    efectivo: esNumero(porMetodo['EFECTIVO']) ? porMetodo['EFECTIVO'] : 0,
+    yape: esNumero(porMetodo['YAPE']) ? porMetodo['YAPE'] : 0,
+    totalVentas: json['totalVentas'],
+    efectivoEsperado: json['efectivoEsperado'],
+    efectivoContado: json['efectivoContado'],
+    diferencia: json['diferencia'],
+    observacion: typeof json['observacion'] === 'string' && json['observacion'] ? json['observacion'] : null,
+    abiertaPor: json['abiertaPor'],
+    cerradaPor: json['cerradaPor'],
+    cerradaEn: json['cerradaEn'],
+  };
+}
+
+function leerCuentaBloqueo(v: unknown): CuentaBloqueoCierre | null {
+  if (
+    !esObjeto(v) ||
+    !esNumero(v['id']) ||
+    (v['tipo'] !== 'MESA' && v['tipo'] !== 'PARA_LLEVAR') ||
+    !esNumero(v['total']) ||
+    typeof v['creadaEn'] !== 'string'
+  ) {
+    return null;
+  }
+  return {
+    id: v['id'],
+    tipo: v['tipo'],
+    mesa: esNumero(v['mesa']) ? v['mesa'] : null,
+    cliente: typeof v['cliente'] === 'string' && v['cliente'] ? v['cliente'] : null,
+    total: v['total'],
+    creadaEn: v['creadaEn'],
+  };
+}
+
+/** Extrae el detalle de cuentas sin cobrar del 409 CUENTAS_ABIERTAS (RN-11, HU-21). */
+export function leerCuentasAbiertasDeError(error: unknown): ErrorCuentasAbiertas | null {
+  const problema = leerProblema(error);
+  if (problema?.code !== 'CUENTAS_ABIERTAS') {
+    return null;
+  }
+  const listaCruda = problema.cuerpo['cuentas'];
+  const cuentas = Array.isArray(listaCruda)
+    ? listaCruda.map(leerCuentaBloqueo).filter((c): c is CuentaBloqueoCierre => c !== null)
+    : [];
+  const totalCrudo = problema.cuerpo['totalCuentas'];
+  const totalCuentas = esNumero(totalCrudo) ? totalCrudo : cuentas.length;
+  return { totalCuentas, cuentas };
 }

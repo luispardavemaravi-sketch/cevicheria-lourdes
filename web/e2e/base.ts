@@ -56,6 +56,18 @@ const SIMULADAS: Record<string, () => unknown> = {
     totalElementos: 0,
     totalPaginas: 0,
   }),
+  // Estado de caja abierta (B-03 / F-15): abierta por defecto en sesiones falsas (p. ej. tema.spec.ts).
+  'GET /api/v1/cajas/actual': () => ({
+    id: 1,
+    fecha: '2026-12-10',
+    montoInicial: 50,
+    estado: 'ABIERTA',
+    ventasPorMetodo: { EFECTIVO: 0, YAPE: 0 },
+    totalVentas: 0,
+    efectivoEsperado: 50,
+    abiertaPor: 1,
+    abiertaEn: '2026-12-10T12:00:00Z',
+  }),
   // Porciones de cocina (F-14): resumen vacio por defecto en sesiones falsas.
   'GET /api/v1/cocina/porciones': () => ({
     fecha: '2026-12-10',

@@ -37,6 +37,16 @@ const DIGITOS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
         >
           {{ etiqueta }}
         </button>
+      } @else if (conPunto()) {
+        <button
+          type="button"
+          [class]="claseTecla"
+          aria-label="Punto decimal"
+          [disabled]="deshabilitado()"
+          (click)="pulsar('.')"
+        >
+          .
+        </button>
       } @else {
         <button
           type="button"
@@ -63,8 +73,10 @@ const DIGITOS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
   `,
 })
 export class TecladoNumerico {
-  /** Texto del boton de abajo a la izquierda ("Entrar", "Listo"); sin texto, ahi va "Limpiar" (simetrico). */
+  /** Texto del boton de abajo a la izquierda ("Entrar", "Listo"); sin texto, ahi va "Limpiar" (o "."). */
   readonly etiquetaAccion = input<string>();
+  /** Si true y no hay `etiquetaAccion`, pone el punto decimal en la esquina inferior izquierda (para montos). */
+  readonly conPunto = input(false);
   readonly accionDeshabilitada = input(false);
   readonly deshabilitado = input(false);
 

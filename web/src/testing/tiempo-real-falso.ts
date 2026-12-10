@@ -6,6 +6,7 @@ type Oyente = (m: unknown) => void;
  */
 export class TiempoRealFalso {
   readonly oyentes = new Map<string, Oyente>();
+  private readonly oyentesResincronizar = new Set<() => void>();
   resincronizar: (() => void) | null = null;
 
   escuchar(topico: string, oyente: Oyente): () => void {
@@ -14,8 +15,16 @@ export class TiempoRealFalso {
   }
 
   alResincronizar(oyente: () => void): () => void {
-    this.resincronizar = oyente;
-    return () => (this.resincronizar = null);
+    this.oyentesResincronizar.add(oyente);
+    this.resincronizar = () => {
+      for (const fn of this.oyentesResincronizar) fn();
+    };
+    return () => {
+      this.oyentesResincronizar.delete(oyente);
+      if (this.oyentesResincronizar.size === 0) {
+        this.resincronizar = null;
+      }
+    };
   }
 
   emitir(topico: string, mensaje: unknown): void {

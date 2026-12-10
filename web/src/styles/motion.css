@@ -14,12 +14,13 @@
   }
 }
 
+/* Solo escala: bajar la opacidad tambien bajaria el contraste del texto por debajo de AA. */
 @keyframes parpadeo {
   0% {
-    opacity: 1;
+    transform: scale(1);
   }
   100% {
-    opacity: 0.45;
+    transform: scale(1.06);
   }
 }
 
@@ -225,6 +226,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --animate-parpadeo: none;
+  }
   .onda {
     display: none;
   }

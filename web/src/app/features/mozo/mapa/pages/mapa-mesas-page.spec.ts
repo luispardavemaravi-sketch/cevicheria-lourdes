@@ -56,6 +56,8 @@ describe('MapaMesasPage (F-07)', () => {
   });
 
   afterEach(() => {
+    // F-12: la cuadricula de avisos tambien pide insumos y avisos; aqui no se prueban.
+    http.match((r) => /\/api\/v1\/(insumos|avisos)/.test(r.url)).forEach((r) => r.flush(SIN_LISTOS));
     http.verify();
     vi.useRealTimers();
   });

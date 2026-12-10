@@ -119,7 +119,7 @@ describe('TiempoRealService', () => {
 
   it.each([
     ['COCINA', ['/topic/cocina', '/topic/avisos']],
-    ['MOZO', ['/topic/mesas', '/topic/pedidos-listos']],
+    ['MOZO', ['/topic/mesas', '/topic/pedidos-listos', '/topic/avisos']],
     ['ADMIN', ['/topic/cocina', '/topic/avisos', '/topic/mesas', '/topic/pedidos-listos']],
   ] as const)('%s se suscribe solo a lo que el backend le permite', (rol, topicos) => {
     preparar(rol);

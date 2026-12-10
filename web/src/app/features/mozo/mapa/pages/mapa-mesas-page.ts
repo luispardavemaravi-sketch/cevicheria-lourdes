@@ -17,6 +17,7 @@ import { Boton } from '../../../../shared/ui/boton/boton';
 import { EstadoVacio } from '../../../../shared/ui/estado-vacio/estado-vacio';
 import { ToastService } from '../../../../shared/ui/toast/toast.service';
 import { VIBRACION, vibrar } from '../../../../shared/util/haptica';
+import { CuadriculaAvisos } from '../../../avisos/pages/cuadricula-avisos';
 import {
   CUERPO_MARCAR_ENTREGADO,
   RUTA_PEDIDOS_LISTOS,
@@ -43,6 +44,7 @@ const CASILLAS = Array.from({ length: 14 }, (_, i) => i + 1);
   imports: [
     TarjetaMesa,
     TarjetaPedidoListo,
+    CuadriculaAvisos,
     EstadoVacio,
     Boton,
     LucideBellRing,
@@ -155,6 +157,9 @@ const CASILLAS = Array.from({ length: 14 }, (_, i) => i + 1);
         </div>
       </div>
     }
+
+    <!-- HU-28: avisar a cocina que falta un insumo. -->
+    <app-cuadricula-avisos class="mt-4" />
   `,
 })
 export class MapaMesasPage {

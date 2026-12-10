@@ -10,7 +10,7 @@ Pagos: efectivo y Yape (sin integración por API). Moneda: soles (PEN).
 
 ## Stack (no se cambia)
 
-Java 21 · Spring Boot 3.5.x · Spring Web, Validation, Security, Data JPA, WebSocket (STOMP) · PostgreSQL 17 · Flyway · MapStruct · springdoc-openapi · JUnit 5, Mockito, AssertJ, Testcontainers, ArchUnit · Maven wrapper (`./mvnw`) · Docker.
+Java 25 LTS · Spring Boot 3.5.x · Spring Web, Validation, Security, Data JPA, WebSocket (STOMP) · PostgreSQL 17 · Flyway · MapStruct · springdoc-openapi · JUnit 5, Mockito, AssertJ, Testcontainers, ArchUnit · Maven wrapper (`./mvnw`) · Docker.
 Para JWT usa `spring-boot-starter-oauth2-resource-server` (Nimbus, HS256, secreto en `JWT_SECRET`, ≥ 32 bytes). No agregues otras librerías sin justificarlo en el PR.
 
 ## Comandos
@@ -267,7 +267,7 @@ Tema oscuro (`.tema-cocina`, en `<html>` vía `TemaService`) redefine superficie
 
 - Arranca solo con el gesto "Iniciar turno" (`IniciarTurno`, en el layout de cada panel), nunca en el login. Al recargar se vuelve a pedir.
 - URL del mismo origen con la ruta `tiempoRealRuta` de `/config.json` (`TIEMPO_REAL_RUTA`, por defecto `/ws`); JWT en el `CONNECT`.
-- Tópicos = los que el backend permite al rol: COCINA `/topic/cocina`, `/topic/avisos`; MOZO `/topic/mesas`, `/topic/pedidos-listos` (`/topic/avisos` llega con B-04); ADMIN los cuatro. Suscribirse a uno no permitido hace que el servidor cierre el socket.
+- Tópicos = los que el backend permite al rol: COCINA `/topic/cocina`, `/topic/avisos`; MOZO `/topic/mesas`, `/topic/pedidos-listos`, `/topic/avisos`; ADMIN los cuatro. Suscribirse a uno no permitido hace que el servidor cierre el socket.
 - Reconexión propia (la de stompjs va apagada): backoff exponencial 1 s → 30 s con jitter ±20 %, vuelve a 1 s al conectar; al volver la red (`online`) reintenta en seguida.
 - Estado `conectado` / `reconectando` / `desconectado` (+ `inactivo` sin turno) en el indicador de la cabecera. `SERVICIO_NO_DISPONIBLE` → "Sin conexión" y sigue reintentando, sin cerrar sesión; `CREDENCIALES_INVALIDAS` → `FinSesion` (el mismo flujo que un 401 de REST).
 - **REST es la fuente de verdad.** Cada `CONNECT` aceptado (el primero y cada reconexión) dispara `alResincronizar` / sube `resincronizaciones()`: cada pantalla recarga por REST antes de aplicar eventos. Un evento solo dice "algo cambió"; nunca se arma estado solo con eventos.

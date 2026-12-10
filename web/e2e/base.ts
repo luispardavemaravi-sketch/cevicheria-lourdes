@@ -33,6 +33,21 @@ const SIMULADAS: Record<string, () => unknown> = {
     totalElementos: 0,
     totalPaginas: 0,
   }),
+  // Cuadricula de avisos (F-12): sin insumos ni avisos por defecto en sesiones falsas.
+  'GET /api/v1/insumos': () => ({
+    contenido: [],
+    pagina: 0,
+    tamano: 100,
+    totalElementos: 0,
+    totalPaginas: 0,
+  }),
+  'GET /api/v1/avisos': () => ({
+    contenido: [],
+    pagina: 0,
+    tamano: 100,
+    totalElementos: 0,
+    totalPaginas: 0,
+  }),
   // Carta vacia (F-08): abrir el pedido de una mesa no debe caer al servidor con el token falso.
   'GET /api/v1/productos': () => ({
     contenido: [],

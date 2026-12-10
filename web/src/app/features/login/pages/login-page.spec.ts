@@ -79,6 +79,11 @@ describe('LoginPage', () => {
           r.flush({ contenido: [], pagina: 0, tamano: 100, totalElementos: 0, totalPaginas: 0 }),
         );
       backend
+        .match((r) => /\/api\/v1\/(insumos|avisos)/.test(r.url))
+        .forEach((r) =>
+          r.flush({ contenido: [], pagina: 0, tamano: 100, totalElementos: 0, totalPaginas: 0 }),
+        );
+      backend
         .match('/api/v1/cocina/cola?size=100')
         .forEach((r) =>
           r.flush({ contenido: [], pagina: 0, tamano: 100, totalElementos: 0, totalPaginas: 0 }),

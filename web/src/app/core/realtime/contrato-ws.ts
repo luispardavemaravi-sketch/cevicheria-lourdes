@@ -19,11 +19,11 @@ export type Topico = (typeof TOPICOS)[number];
 /**
  * Lo que el backend deja suscribir a cada rol (StompSeguridadInterceptor.PERMISOS + RoleHierarchy ADMIN > MOZO,
  * ADMIN > COCINA). Suscribirse a un topico no permitido hace que el servidor responda ERROR y cierre el socket,
- * asi que MOZO no escucha /topic/avisos hasta que B-04 lo habilite en el backend.
+ * y con B-04 el backend ya admite MOZO en /topic/avisos.
  */
 export const TOPICOS_POR_ROL: Record<Rol, readonly Topico[]> = {
   COCINA: ['/topic/cocina', '/topic/avisos'],
-  MOZO: ['/topic/mesas', '/topic/pedidos-listos'],
+  MOZO: ['/topic/mesas', '/topic/pedidos-listos', '/topic/avisos'],
   ADMIN: ['/topic/cocina', '/topic/avisos', '/topic/mesas', '/topic/pedidos-listos'],
 };
 

@@ -83,7 +83,11 @@ export const routes: Routes = [
     },
   ]),
   panel('caja', 'ADMIN', [
-    provisional('', 'Caja', 'Aquí abrirás la caja del día y cobrarás las cuentas.'),
+    {
+      path: '',
+      title: 'Caja · Cevichería Lourdes',
+      loadComponent: () => import('./features/caja/pages/caja-page').then((m) => m.CajaPage),
+    },
   ]),
   panel('admin', 'ADMIN', [
     provisional('', 'Administración', 'Aquí gestionarás usuarios, carta e insumos.'),

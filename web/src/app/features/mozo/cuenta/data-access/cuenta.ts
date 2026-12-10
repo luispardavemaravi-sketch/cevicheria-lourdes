@@ -3,6 +3,9 @@ import { API } from '../../../../core/http/api';
 export const rutaCuenta = (id: number) => `${API}/cuentas/${id}`;
 export const rutaPedidosDeCuenta = (id: number) => `${API}/cuentas/${id}/pedidos`;
 export const rutaTaper = (id: number) => `${API}/cuentas/${id}/taper`;
+export const rutaAnularCuenta = (id: number) => `${API}/cuentas/${id}/anulacion`;
+export const rutaAnularItem = (pedidoId: number, itemId: number) =>
+  `${API}/pedidos/${pedidoId}/items/${itemId}`;
 
 export type EstadoCuenta = 'ABIERTA' | 'PAGADA' | 'ANULADA';
 export type EstadoPedido = 'PENDIENTE' | 'LISTO' | 'ENTREGADO' | 'ANULADO';
@@ -35,6 +38,34 @@ export interface Cuenta {
   readonly total: number;
   readonly abiertaEn: string;
   readonly pedidos: readonly PedidoCuenta[];
+}
+
+/** CuentaAnuladaResponse de POST /cuentas/{id}/anulacion (HU-31, RN-20). */
+export interface CuentaAnulada {
+  readonly cuentaId: number;
+  readonly tipo: 'MESA' | 'PARA_LLEVAR';
+  readonly mesa: number | null;
+  readonly cliente: string | null;
+  readonly estado: string;
+  readonly total: number;
+  readonly motivo: string;
+  readonly anuladaPor: number;
+  readonly anuladaEn: string;
+  readonly pedidosRetiradosDeCocina: number;
+}
+
+/** ItemAnuladoResponse de DELETE /pedidos/{id}/items/{itemId} (HU-12, RN-10). */
+export interface ItemAnulado {
+  readonly pedidoId: number;
+  readonly itemId: number;
+  readonly estadoPedido: string;
+  readonly importeAnulado: number;
+  readonly cuentaId: number;
+  readonly totalCuenta: number;
+  readonly motivo: string;
+  readonly anuladoPor: number;
+  readonly anuladoEn: string;
+  readonly retiradoDeCocina: boolean;
 }
 
 type Objeto = Record<string, unknown>;
@@ -102,10 +133,70 @@ export function leerCuenta(json: unknown): Cuenta {
     id: json['id'],
     tipo: json['tipo'],
     mesa: typeof json['mesa'] === 'number' ? json['mesa'] : null,
-    cliente: typeof json['cliente'] === 'string' ? json['cliente'] : null,
+    cliente: typeof json['cliente'] === 'string' && json['cliente'] ? json['cliente'] : null,
     estado: json['estado'] as EstadoCuenta,
     total: json['total'],
     abiertaEn: json['abiertaEn'],
     pedidos: pedidos.map(leerPedido).filter((p): p is PedidoCuenta => p !== null),
+  };
+}
+
+/** `parse` de POST /cuentas/{id}/anulacion (HU-31). */
+export function leerCuentaAnulada(json: unknown): CuentaAnulada {
+  if (
+    !esObjeto(json) ||
+    typeof json['cuentaId'] !== 'number' ||
+    (json['tipo'] !== 'MESA' && json['tipo'] !== 'PARA_LLEVAR') ||
+    typeof json['estado'] !== 'string' ||
+    typeof json['total'] !== 'number' ||
+    typeof json['motivo'] !== 'string' ||
+    typeof json['anuladaPor'] !== 'number' ||
+    typeof json['anuladaEn'] !== 'string' ||
+    typeof json['pedidosRetiradosDeCocina'] !== 'number'
+  ) {
+    throw new Error('POST /cuentas/anulacion no devolvio la estructura esperada');
+  }
+  return {
+    cuentaId: json['cuentaId'],
+    tipo: json['tipo'],
+    mesa: typeof json['mesa'] === 'number' ? json['mesa'] : null,
+    cliente: typeof json['cliente'] === 'string' && json['cliente'] ? json['cliente'] : null,
+    estado: json['estado'],
+    total: json['total'],
+    motivo: json['motivo'],
+    anuladaPor: json['anuladaPor'],
+    anuladaEn: json['anuladaEn'],
+    pedidosRetiradosDeCocina: json['pedidosRetiradosDeCocina'],
+  };
+}
+
+/** `parse` de DELETE /pedidos/{id}/items/{itemId} (HU-12). */
+export function leerItemAnulado(json: unknown): ItemAnulado {
+  if (
+    !esObjeto(json) ||
+    typeof json['pedidoId'] !== 'number' ||
+    typeof json['itemId'] !== 'number' ||
+    typeof json['estadoPedido'] !== 'string' ||
+    typeof json['importeAnulado'] !== 'number' ||
+    typeof json['cuentaId'] !== 'number' ||
+    typeof json['totalCuenta'] !== 'number' ||
+    typeof json['motivo'] !== 'string' ||
+    typeof json['anuladoPor'] !== 'number' ||
+    typeof json['anuladoEn'] !== 'string' ||
+    typeof json['retiradoDeCocina'] !== 'boolean'
+  ) {
+    throw new Error('DELETE /pedidos/items no devolvio la estructura esperada');
+  }
+  return {
+    pedidoId: json['pedidoId'],
+    itemId: json['itemId'],
+    estadoPedido: json['estadoPedido'],
+    importeAnulado: json['importeAnulado'],
+    cuentaId: json['cuentaId'],
+    totalCuenta: json['totalCuenta'],
+    motivo: json['motivo'],
+    anuladoPor: json['anuladoPor'],
+    anuladoEn: json['anuladoEn'],
+    retiradoDeCocina: json['retiradoDeCocina'],
   };
 }

@@ -17,8 +17,10 @@ import {
   LucidePackage,
   LucidePlus,
   LucideRefreshCw,
+  LucideTrash2,
 } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
+import { AuthStore } from '../../../../core/auth/auth.store';
 import { mensajeDeError } from '../../../../core/errores/mensajes';
 import { AccionIdempotente, conAccion } from '../../../../core/http/idempotencia.interceptor';
 import { TiempoRealService } from '../../../../core/realtime/tiempo-real.service';
@@ -42,6 +44,10 @@ import {
   type EstadoPedido,
   type ItemCuenta,
 } from '../data-access/cuenta';
+import {
+  DialogoAnulacion,
+  type ObjetivoAnulacion,
+} from '../ui/dialogo-anulacion/dialogo-anulacion';
 
 const ESTADO_PEDIDO: Record<EstadoPedido, { texto: string; tono: TonoEstado }> = {
   PENDIENTE: { texto: 'En cocina', tono: 'preparando' },
@@ -65,25 +71,35 @@ const ESTADO_PEDIDO: Record<EstadoPedido, { texto: string; tono: TonoEstado }> =
     BadgeEstado,
     Boton,
     Dialogo,
+    DialogoAnulacion,
     LucideArrowLeft,
     LucideCheck,
     LucideMinus,
     LucidePackage,
     LucidePlus,
     LucideRefreshCw,
+    LucideTrash2,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-1 flex-col gap-5 pb-44 sm:pb-28' },
   template: `
-    <div class="flex items-center gap-3">
-      <a
-        routerLink="/mozo"
-        class="press inline-flex min-h-toque min-w-toque items-center justify-center rounded-xl text-enlace ring-1 ring-borde hover:bg-superficie-alta"
-      >
-        <svg lucideArrowLeft class="size-5" aria-hidden="true"></svg>
-        <span class="sr-only">Volver a las mesas</span>
-      </a>
-      <h1 class="font-display text-2xl font-bold tracking-tight text-texto">{{ titulo() }}</h1>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <a
+          routerLink="/mozo"
+          class="press inline-flex min-h-toque min-w-toque items-center justify-center rounded-xl text-enlace ring-1 ring-borde hover:bg-superficie-alta"
+        >
+          <svg lucideArrowLeft class="size-5" aria-hidden="true"></svg>
+          <span class="sr-only">Volver a las mesas</span>
+        </a>
+        <h1 class="font-display text-2xl font-bold tracking-tight text-texto">{{ titulo() }}</h1>
+      </div>
+      @if (esAdmin() && cuentaAbierta()) {
+        <button appBoton type="button" variante="peligro" (click)="abrirAnularCuenta()">
+          <svg lucideTrash2 class="size-5 shrink-0" aria-hidden="true"></svg>
+          Anular cuenta
+        </button>
+      }
     </div>
 
     @if (cuenta.error(); as error) {
@@ -147,7 +163,19 @@ const ESTADO_PEDIDO: Record<EstadoPedido, { texto: string; tono: TonoEstado }> =
                       <p class="text-sm text-texto-suave">{{ d }}</p>
                     }
                   </div>
-                  <span class="shrink-0 text-texto cifras">{{ soles(it.importe) }}</span>
+                  <div class="flex shrink-0 items-center gap-2">
+                    <span class="text-texto cifras">{{ soles(it.importe) }}</span>
+                    @if (esAdmin() && cuentaAbierta()) {
+                      <button
+                        type="button"
+                        class="press grid min-h-toque min-w-toque place-items-center rounded-xl text-tinta-peligro ring-1 ring-trazo-peligro hover:bg-tinte-peligro"
+                        [attr.aria-label]="'Anular ' + it.descripcion + ' (Pedido ' + (i + 1) + ')'"
+                        (click)="abrirAnularItem(p.id, it)"
+                      >
+                        <svg lucideTrash2 class="size-5" aria-hidden="true"></svg>
+                      </button>
+                    }
+                  </div>
                 </li>
               }
             </ul>
@@ -244,6 +272,12 @@ const ESTADO_PEDIDO: Record<EstadoPedido, { texto: string; tono: TonoEstado }> =
         </button>
       </ng-container>
     </app-dialogo>
+
+    <app-dialogo-anulacion
+      [objetivo]="anulacionObjetivo()"
+      [(abierto)]="anulacionAbierta"
+      (anulado)="alAnular()"
+    />
   `,
 })
 export class CuentaMesaPage {
@@ -251,6 +285,7 @@ export class CuentaMesaPage {
   readonly cuentaId = input.required({ transform: numberAttribute });
 
   private readonly http = inject(HttpClient);
+  private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   private readonly hora = inject(HoraServidor);
@@ -265,7 +300,13 @@ export class CuentaMesaPage {
   protected readonly tapers = signal(1);
   protected readonly agregandoTaper = signal(false);
   protected readonly entregando = signal<number | null>(null);
+  protected readonly anulacionObjetivo = signal<ObjetivoAnulacion | null>(null);
+  protected readonly anulacionAbierta = signal(false);
 
+  protected readonly esAdmin = computed(() => this.auth.sesion()?.rol === 'ADMIN');
+  protected readonly cuentaAbierta = computed(
+    () => this.cuenta.hasValue() && this.cuenta.value().estado === 'ABIERTA',
+  );
   protected readonly mesa = computed(() =>
     this.cuenta.hasValue() ? this.cuenta.value().mesa : null,
   );
@@ -377,5 +418,34 @@ export class CuentaMesaPage {
     } finally {
       this.entregando.set(null);
     }
+  }
+
+  protected abrirAnularCuenta(): void {
+    if (!this.cuenta.hasValue()) {
+      return;
+    }
+    const c = this.cuenta.value();
+    this.anulacionObjetivo.set({
+      tipo: 'CUENTA',
+      cuentaId: c.id,
+      etiqueta: this.titulo(),
+      total: c.total,
+    });
+    this.anulacionAbierta.set(true);
+  }
+
+  protected abrirAnularItem(pedidoId: number, it: ItemCuenta): void {
+    this.anulacionObjetivo.set({
+      tipo: 'ITEM',
+      pedidoId,
+      itemId: it.id,
+      descripcion: `${it.cantidad}× ${it.descripcion}`,
+      importe: it.importe,
+    });
+    this.anulacionAbierta.set(true);
+  }
+
+  protected alAnular(): void {
+    this.cuenta.reload();
   }
 }

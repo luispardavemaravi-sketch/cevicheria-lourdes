@@ -7,9 +7,11 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import {
   LucideRefreshCw,
   LucideShoppingBag,
+  LucideTrash2,
   LucideUtensils,
   LucideWallet,
 } from '@lucide/angular';
@@ -42,6 +44,10 @@ import {
   type CierreCajaRealizado,
   type CuentaPorCobrar,
 } from '../data-access/caja';
+import {
+  DialogoAnulacion,
+  type ObjetivoAnulacion,
+} from '../../mozo/cuenta/ui/dialogo-anulacion/dialogo-anulacion';
 import { DialogoCierre } from '../ui/dialogo-cierre/dialogo-cierre';
 import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
 
@@ -55,15 +61,18 @@ import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
 @Component({
   selector: 'app-caja-page',
   imports: [
+    RouterLink,
     BadgeEstado,
     Boton,
     EstadoVacio,
     CuadriculaAvisos,
+    DialogoAnulacion,
     DialogoCierre,
     DialogoCobro,
     TecladoNumerico,
     LucideRefreshCw,
     LucideShoppingBag,
+    LucideTrash2,
     LucideUtensils,
     LucideWallet,
   ],
@@ -157,7 +166,7 @@ import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
             <ul class="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="lista-cuentas-cobrar">
               @for (c of lista; track c.id) {
                 <li
-                  class="flex items-center justify-between gap-3 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde"
+                  class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde"
                 >
                   <div class="flex min-w-0 flex-col gap-1">
                     <span class="inline-flex items-center gap-2 text-lg font-bold text-texto">
@@ -173,10 +182,28 @@ import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
                     </span>
                   </div>
 
-                  <div class="flex shrink-0 items-center gap-3">
-                    <span class="font-display text-xl font-bold text-texto cifras">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="mr-1 font-display text-xl font-bold text-texto cifras">
                       {{ soles(c.total) }}
                     </span>
+                    <a
+                      appBoton
+                      variante="secundario"
+                      [routerLink]="['/mozo/cuenta', c.id]"
+                      [attr.aria-label]="'Detalle · ' + etiqueta(c)"
+                    >
+                      Detalle
+                    </a>
+                    <button
+                      appBoton
+                      type="button"
+                      variante="peligro"
+                      [attr.aria-label]="'Anular · ' + etiqueta(c)"
+                      (click)="abrirAnular(c)"
+                    >
+                      <svg lucideTrash2 class="size-5 shrink-0" aria-hidden="true"></svg>
+                      <span class="sr-only sm:not-sr-only">Anular</span>
+                    </button>
                     <button
                       appBoton
                       type="button"
@@ -357,6 +384,12 @@ import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
       (cerrado)="alCerrar($event)"
       (irACobrar)="recargarTodo()"
     />
+
+    <app-dialogo-anulacion
+      [objetivo]="anulacionObjetivo()"
+      [(abierto)]="anulacionAbierta"
+      (anulado)="alAnularCuenta()"
+    />
   `,
 })
 export class CajaPage {
@@ -378,6 +411,8 @@ export class CajaPage {
   protected readonly cobroAbierto = signal(false);
   protected readonly cierreAbierto = signal(false);
   protected readonly ultimoCierre = signal<CierreCajaRealizado | null>(null);
+  protected readonly anulacionObjetivo = signal<ObjetivoAnulacion | null>(null);
+  protected readonly anulacionAbierta = signal(false);
 
   protected readonly sinCaja = computed(
     () => !this.caja.hasValue() && esSinCajaAbierta(this.caja.error()),
@@ -453,6 +488,20 @@ export class CajaPage {
   protected alCerrar(cierre: CierreCajaRealizado): void {
     this.ultimoCierre.set(cierre);
     this.caja.reload();
+  }
+
+  protected abrirAnular(c: CuentaPorCobrar): void {
+    this.anulacionObjetivo.set({
+      tipo: 'CUENTA',
+      cuentaId: c.id,
+      etiqueta: etiquetaCuenta(c),
+      total: c.total,
+    });
+    this.anulacionAbierta.set(true);
+  }
+
+  protected alAnularCuenta(): void {
+    this.recargarTodo();
   }
 
   protected async abrirCaja(): Promise<void> {

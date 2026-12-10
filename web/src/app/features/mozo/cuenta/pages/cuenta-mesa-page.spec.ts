@@ -260,4 +260,83 @@ describe('CuentaMesaPage (F-09)', () => {
 
     expect(boton('Marcar entregado')).toBeUndefined();
   });
+
+  it('MOZO no ve botones de anulacion ni de cuenta ni de items (RN-10, RN-20)', async () => {
+    await cargar();
+
+    expect(boton('Anular cuenta')).toBeUndefined();
+    expect(vista.querySelector('button[aria-label^="Anular "]')).toBeNull();
+  });
+
+  it('ADMIN puede anular un item (DELETE /pedidos/{id}/items/{itemId}) y anular la cuenta (F-18)', async () => {
+    TestBed.inject(AuthStore).iniciar(sesionDe('ADMIN'));
+    await render();
+    await cargar();
+
+    const btnAnularItem = vista.querySelector<HTMLButtonElement>(
+      'button[aria-label="Anular Ceviche de pescado (Pedido 1)"]',
+    )!;
+    expect(btnAnularItem).not.toBeNull();
+    btnAnularItem.click();
+    await render();
+
+    const motivoInput = vista.querySelector<HTMLTextAreaElement>('#anulacion-motivo')!;
+    motivoInput.value = 'El cliente canceló el plato';
+    motivoInput.dispatchEvent(new Event('input'));
+    await render();
+
+    boton('Confirmar anulación')!.click();
+    await render();
+
+    const reqItem = http.expectOne('/api/v1/pedidos/90/items/100');
+    expect(reqItem.request.method).toBe('DELETE');
+    expect(reqItem.request.body).toEqual({ motivo: 'El cliente canceló el plato' });
+    reqItem.flush({
+      pedidoId: 90,
+      itemId: 100,
+      estadoPedido: 'ANULADO',
+      importeAnulado: 50,
+      cuentaId: 40,
+      totalCuenta: 3,
+      motivo: 'El cliente canceló el plato',
+      anuladoPor: 1,
+      anuladoEn: '2026-12-10T18:02:00Z',
+      retiradoDeCocina: true,
+    });
+    await render();
+
+    await cargar(cuenta({ total: 3, pedidos: [(cuenta() as { pedidos: object[] }).pedidos[1]!] }));
+    expect(vista.querySelector('[data-testid="total-cuenta"]')?.textContent).toContain('3.00');
+
+    // Ahora ADMIN anula toda la cuenta abierta
+    boton('Anular cuenta')!.click();
+    await render();
+    const motivoCuenta = vista.querySelector<HTMLTextAreaElement>('#anulacion-motivo')!;
+    motivoCuenta.value = 'Mesa se retiró sin consumir';
+    motivoCuenta.dispatchEvent(new Event('input'));
+    await render();
+
+    boton('Confirmar anulación')!.click();
+    await render();
+
+    const reqCuenta = http.expectOne('/api/v1/cuentas/40/anulacion');
+    expect(reqCuenta.request.method).toBe('POST');
+    expect(reqCuenta.request.body).toEqual({ motivo: 'Mesa se retiró sin consumir' });
+    reqCuenta.flush({
+      cuentaId: 40,
+      tipo: 'MESA',
+      mesa: 6,
+      estado: 'ANULADA',
+      total: 3,
+      motivo: 'Mesa se retiró sin consumir',
+      anuladaPor: 1,
+      anuladaEn: '2026-12-10T18:05:00Z',
+      pedidosRetiradosDeCocina: 0,
+    });
+    await render();
+
+    await cargar(cuenta({ estado: 'ANULADA', total: 3 }));
+    expect(texto()).toContain('Esta cuenta fue anulada');
+    expect(boton('Anular cuenta')).toBeUndefined();
+  });
 });

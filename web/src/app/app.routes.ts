@@ -81,6 +81,12 @@ export const routes: Routes = [
       loadComponent: () =>
         import('./features/cocina/cola/pages/cola-cocina-page').then((m) => m.ColaCocinaPage),
     },
+    {
+      path: 'porciones',
+      title: 'Porciones del día · Cevichería Lourdes',
+      loadComponent: () =>
+        import('./features/cocina/porciones/pages/porciones-page').then((m) => m.PorcionesPage),
+    },
   ]),
   panel('caja', 'ADMIN', [
     {

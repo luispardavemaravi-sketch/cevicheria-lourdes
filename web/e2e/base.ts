@@ -56,6 +56,20 @@ const SIMULADAS: Record<string, () => unknown> = {
     totalElementos: 0,
     totalPaginas: 0,
   }),
+  // Porciones de cocina (F-14): resumen vacio por defecto en sesiones falsas.
+  'GET /api/v1/cocina/porciones': () => ({
+    fecha: '2026-12-10',
+    totalVendidas: 0,
+    totalPreparadas: 0,
+    totalPendientes: 0,
+    platos: {
+      contenido: [],
+      pagina: 0,
+      tamano: 100,
+      totalElementos: 0,
+      totalPaginas: 0,
+    },
+  }),
 };
 
 async function simular(ruta: Route): Promise<void> {

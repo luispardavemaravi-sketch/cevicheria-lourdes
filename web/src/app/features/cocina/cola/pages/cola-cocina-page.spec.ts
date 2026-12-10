@@ -1,6 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { sesionDe } from '../../../../../testing/sesiones';
 import { TiempoRealFalso } from '../../../../../testing/tiempo-real-falso';
 import { AuthStore } from '../../../../core/auth/auth.store';
@@ -8,6 +9,7 @@ import { INTERCEPTORES } from '../../../../core/http/interceptores';
 import { TiempoRealService } from '../../../../core/realtime/tiempo-real.service';
 import { ToastService } from '../../../../shared/ui/toast/toast.service';
 import { SonidoService } from '../../../../shared/util/sonido';
+import { RUTA_AVISOS, RUTA_INSUMOS } from '../../../avisos/data-access/avisos';
 import { RUTA_COLA_COCINA } from '../data-access/cola-cocina';
 import { ColaCocinaPage } from './cola-cocina-page';
 
@@ -116,6 +118,7 @@ describe('ColaCocinaPage (F-13)', () => {
     sonido = { sonar: vi.fn(), activar: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         provideHttpClient(withInterceptors(INTERCEPTORES)),
         provideHttpClientTesting(),
         { provide: TiempoRealService, useValue: tiempoReal },
@@ -130,6 +133,8 @@ describe('ColaCocinaPage (F-13)', () => {
   });
 
   afterEach(() => {
+    for (const req of http.match(RUTA_INSUMOS)) req.flush(pagina([]));
+    for (const req of http.match(RUTA_AVISOS)) req.flush(pagina([]));
     http.verify();
     vi.useRealTimers();
   });
@@ -296,5 +301,21 @@ describe('ColaCocinaPage (F-13)', () => {
     tiempoReal.resincronizar?.();
     await render();
     await cargar(COMANDAS.slice(0, 2));
+  });
+
+  it('incluye la cuadricula de avisos en modo atender y enlace a /cocina/porciones', async () => {
+    await cargar();
+    for (const req of http.match(RUTA_INSUMOS)) {
+      req.flush(pagina([{ id: 1, nombre: 'Ceviche', orden: 1, activo: true }]));
+    }
+    for (const req of http.match(RUTA_AVISOS)) {
+      req.flush(pagina([]));
+    }
+    await render();
+
+    expect(vista.querySelector('[data-testid="enlace-porciones"]')?.getAttribute('href')).toBe(
+      '/cocina/porciones',
+    );
+    expect(vista.textContent).toContain('Avisos de insumo');
   });
 });

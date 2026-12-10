@@ -1,6 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { simularDialogoNativo } from '../../../../testing/dialogo-jsdom';
 import { sesionDe } from '../../../../testing/sesiones';
 import { TiempoRealFalso } from '../../../../testing/tiempo-real-falso';
@@ -9,6 +10,7 @@ import { INTERCEPTORES } from '../../../core/http/interceptores';
 import { TiempoRealService } from '../../../core/realtime/tiempo-real.service';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { RUTA_AVISOS, RUTA_INSUMOS } from '../../avisos/data-access/avisos';
+import { rutaAnularCuenta } from '../../mozo/cuenta/data-access/cuenta';
 import {
   RUTA_APERTURA_CAJA,
   RUTA_CAJA_ACTUAL,
@@ -96,6 +98,7 @@ describe('CajaPage (F-15)', () => {
       providers: [
         provideHttpClient(withInterceptors(INTERCEPTORES)),
         provideHttpClientTesting(),
+        provideRouter([]),
         { provide: TiempoRealService, useValue: tiempoReal },
       ],
     });
@@ -291,5 +294,47 @@ describe('CajaPage (F-15)', () => {
     const resumen = vista.querySelector('[data-testid="resumen-caja-cerrada"]')?.textContent ?? '';
     expect(resumen).toContain('Cerrada');
     expect(resumen).toContain('RN-11');
+  });
+
+  it('anula cuenta abierta desde Cuentas por cobrar en CajaPage y recarga la lista (F-18)', async () => {
+    http.expectOne(RUTA_CAJA_ACTUAL).flush(CAJA_ABIERTA);
+    await render();
+    http.expectOne(RUTA_CUENTAS_ABIERTAS).flush({ contenido: CUENTAS, pagina: 0, tamano: 100 });
+    await render();
+
+    boton('Anular · Mesa 5').click();
+    await render();
+
+    const motivo = vista.querySelector<HTMLTextAreaElement>('#anulacion-motivo')!;
+    motivo.value = 'Se retiró sin pagar';
+    motivo.dispatchEvent(new Event('input'));
+    await render();
+
+    boton('Confirmar anulación').click();
+    await render();
+
+    const req = http.expectOne(rutaAnularCuenta(21));
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ motivo: 'Se retiró sin pagar' });
+    req.flush({
+      cuentaId: 21,
+      tipo: 'MESA',
+      mesa: 5,
+      estado: 'ANULADA',
+      total: 42.5,
+      motivo: 'Se retiró sin pagar',
+      anuladaPor: 1,
+      anuladaEn: '2026-12-10T18:00:00Z',
+      pedidosRetiradosDeCocina: 0,
+    });
+    await render();
+
+    http.expectOne(RUTA_CAJA_ACTUAL).flush(CAJA_ABIERTA);
+    http.expectOne(RUTA_CUENTAS_ABIERTAS).flush({ contenido: [CUENTAS[1]!], pagina: 0, tamano: 100 });
+    await render();
+
+    expect(vista.querySelector('[data-testid="lista-cuentas-cobrar"]')?.textContent).not.toContain(
+      'Mesa 5',
+    );
   });
 });

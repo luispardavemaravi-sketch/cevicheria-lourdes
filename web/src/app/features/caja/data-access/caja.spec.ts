@@ -6,7 +6,9 @@ import {
   esSinCajaAbierta,
   etiquetaCuenta,
   leerCajaActual,
+  leerCierreCaja,
   leerCobroRealizado,
+  leerCuentasAbiertasDeError,
   leerCuentasPorCobrar,
   montoNumerico,
 } from './caja';
@@ -100,5 +102,57 @@ describe('caja data-access (F-15)', () => {
     });
     expect(cobroYape.nroOperacion).toBe('123456');
     expect(() => leerCobroRealizado({ pagoId: 1 })).toThrow();
+  });
+
+  it('lee POST /cajas/{id}/cierre y extrae cuentas abiertas del 409 CUENTAS_ABIERTAS (F-17)', () => {
+    const cierre = leerCierreCaja({
+      id: 8,
+      fecha: '2026-12-10',
+      estado: 'CERRADA',
+      montoInicial: 50,
+      ventasPorMetodo: { EFECTIVO: 120, YAPE: 45 },
+      totalVentas: 165,
+      efectivoEsperado: 170,
+      efectivoContado: 165,
+      diferencia: -5,
+      observacion: 'Faltaron monedas',
+      abiertaPor: 1,
+      cerradaPor: 1,
+      cerradaEn: '2026-12-10T22:00:00Z',
+    });
+    expect(cierre.diferencia).toBe(-5);
+    expect(cierre.yape).toBe(45);
+    expect(() => leerCierreCaja({ id: 1 })).toThrow();
+
+    const err = new HttpErrorResponse({
+      status: 409,
+      error: {
+        code: 'CUENTAS_ABIERTAS',
+        totalCuentas: 2,
+        cuentas: [
+          {
+            id: 21,
+            tipo: 'MESA',
+            mesa: 5,
+            cliente: null,
+            total: 42.5,
+            creadaEn: '2026-12-10T13:00:00Z',
+          },
+          {
+            id: 22,
+            tipo: 'PARA_LLEVAR',
+            mesa: null,
+            cliente: 'Rosa',
+            total: 25,
+            creadaEn: '2026-12-10T13:10:00Z',
+          },
+        ],
+      },
+    });
+    const bloqueo = leerCuentasAbiertasDeError(err);
+    expect(bloqueo?.totalCuentas).toBe(2);
+    expect(bloqueo?.cuentas).toHaveLength(2);
+    expect(etiquetaCuenta(bloqueo!.cuentas[1]!)).toBe('Para llevar · Rosa');
+    expect(leerCuentasAbiertasDeError(new HttpErrorResponse({ status: 409, error: { code: 'OTRO' } }))).toBeNull();
   });
 });

@@ -13,6 +13,7 @@ import {
   RUTA_APERTURA_CAJA,
   RUTA_CAJA_ACTUAL,
   RUTA_CUENTAS_ABIERTAS,
+  rutaCierreCaja,
   rutaPagos,
 } from '../data-access/caja';
 import { CajaPage } from './caja-page';
@@ -250,5 +251,45 @@ describe('CajaPage (F-15)', () => {
     tiempoReal.emitir('/topic/mesas', { tipo: 'MESA_ESTADO_CAMBIADO', mesa: 3, estado: 'OCUPADA' });
     await render();
     http.expectOne(RUTA_CUENTAS_ABIERTAS).flush({ contenido: [CUENTAS[1]!], pagina: 0, tamano: 100 });
+  });
+
+  it('cierra la caja desde CajaPage y muestra resumen de cierre bloqueando reapertura hoy (F-17)', async () => {
+    http.expectOne(RUTA_CAJA_ACTUAL).flush(CAJA_ABIERTA);
+    await render();
+    http.expectOne(RUTA_CUENTAS_ABIERTAS).flush({ contenido: [], pagina: 0, tamano: 100 });
+    await render();
+
+    boton('Cerrar caja').click();
+    await render();
+    boton('Esperado').click();
+    await render();
+    boton('Confirmar cierre').click();
+    await render();
+
+    http.expectOne(rutaCierreCaja(8)).flush({
+      id: 8,
+      fecha: '2026-12-10',
+      estado: 'CERRADA',
+      montoInicial: 50,
+      ventasPorMetodo: { EFECTIVO: 30, YAPE: 20 },
+      totalVentas: 50,
+      efectivoEsperado: 80,
+      efectivoContado: 80,
+      diferencia: 0,
+      observacion: null,
+      abiertaPor: 1,
+      cerradaPor: 1,
+      cerradaEn: '2026-12-10T22:00:00Z',
+    });
+    await render();
+
+    http
+      .expectOne(RUTA_CAJA_ACTUAL)
+      .flush({ code: 'CAJA_NO_ABIERTA' }, { status: 404, statusText: 'Not Found' });
+    await render();
+
+    const resumen = vista.querySelector('[data-testid="resumen-caja-cerrada"]')?.textContent ?? '';
+    expect(resumen).toContain('Cerrada');
+    expect(resumen).toContain('RN-11');
   });
 });

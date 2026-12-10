@@ -25,6 +25,10 @@ jobs:
           java-version: '21'
           cache: maven
 
+      # Si Maven Central devuelve 429 al descargar el wrapper, usa el mirror oficial en todo el job (mismo hash MVNW_REPOURL).
+      - name: Preparar wrapper de Maven
+        run: ./mvnw -B --version || { echo "MVNW_REPOURL=https://maven-central.storage-download.googleapis.com/maven2" >> "$GITHUB_ENV"; MVNW_REPOURL=https://maven-central.storage-download.googleapis.com/maven2 ./mvnw -B --version; }
+
       # verify = compila + pruebas unitarias (surefire) + integracion con Testcontainers (failsafe) + JaCoCo
       - name: Compilar y ejecutar pruebas
         run: ./mvnw -B -ntp verify

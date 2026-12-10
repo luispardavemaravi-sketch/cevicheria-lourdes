@@ -6,17 +6,7 @@ import { RUTAS_DESARROLLO } from './rutas-desarrollo';
 
 /**
  * Panel de un rol: layout comun (cabecera, menu de ADMIN) y su contenido. ADMIN entra a todos (RN-16).
- * El contenido es provisional hasta la F-HU de cada area (F-13 cocina, F-15 caja, F-21 admin); mozo tiene su mapa (F-07).
  */
-function provisional(path: string, titulo: string, descripcion: string): Route {
-  return {
-    path,
-    title: `${titulo} · Cevichería Lourdes`,
-    loadComponent: () => import('./core/layout/panel-provisional').then((m) => m.PanelProvisional),
-    data: { titulo, descripcion },
-  };
-}
-
 function panel(area: Area, rol: Rol, children: Routes): Route {
   return {
     path: area,
@@ -96,7 +86,12 @@ export const routes: Routes = [
     },
   ]),
   panel('admin', 'ADMIN', [
-    provisional('', 'Administración', 'Aquí gestionarás usuarios, carta e insumos.'),
+    {
+      path: '',
+      title: 'Usuarios · Cevichería Lourdes',
+      loadComponent: () =>
+        import('./features/admin/usuarios/pages/usuarios-page').then((m) => m.UsuariosPage),
+    },
   ]),
   ...RUTAS_DESARROLLO,
   { path: '**', redirectTo: () => destinoInicial() },

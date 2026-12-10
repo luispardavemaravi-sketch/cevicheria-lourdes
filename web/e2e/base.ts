@@ -68,6 +68,14 @@ const SIMULADAS: Record<string, () => unknown> = {
     abiertaPor: 1,
     abiertaEn: '2026-12-10T12:00:00Z',
   }),
+  // Gestion de usuarios (F-21): lista vacia por defecto en sesiones falsas (p. ej. tema.spec.ts).
+  'GET /api/v1/usuarios': () => ({
+    contenido: [],
+    pagina: 0,
+    tamano: 100,
+    totalElementos: 0,
+    totalPaginas: 0,
+  }),
   // Porciones de cocina (F-14): resumen vacio por defecto en sesiones falsas.
   'GET /api/v1/cocina/porciones': () => ({
     fecha: '2026-12-10',

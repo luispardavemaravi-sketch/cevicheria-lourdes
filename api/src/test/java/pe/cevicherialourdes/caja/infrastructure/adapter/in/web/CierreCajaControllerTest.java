@@ -33,6 +33,7 @@ import pe.cevicherialourdes.caja.domain.model.VentasPorMetodo;
 import pe.cevicherialourdes.caja.domain.port.in.AbrirCajaUseCase;
 import pe.cevicherialourdes.caja.domain.port.in.CerrarCajaUseCase;
 import pe.cevicherialourdes.caja.domain.port.in.CerrarCajaUseCase.CajaCerrada;
+import pe.cevicherialourdes.caja.domain.port.in.ConsultarCajaActualUseCase;
 import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
 import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
 import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
@@ -50,6 +51,7 @@ class CierreCajaControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean AbrirCajaUseCase abrir;
     @MockitoBean CerrarCajaUseCase cerrar;
+    @MockitoBean ConsultarCajaActualUseCase consultarActual;
 
     private ResultActions enviar(String url, RequestPostProcessor usuario, String cuerpo) throws Exception {
         var peticion = post(url).contentType(MediaType.APPLICATION_JSON).content(cuerpo);

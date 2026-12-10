@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -19,6 +20,7 @@ import jakarta.validation.Valid;
 
 import pe.cevicherialourdes.caja.domain.port.in.AbrirCajaUseCase;
 import pe.cevicherialourdes.caja.domain.port.in.CerrarCajaUseCase;
+import pe.cevicherialourdes.caja.domain.port.in.ConsultarCajaActualUseCase;
 import pe.cevicherialourdes.shared.domain.model.Dinero;
 
 @RestController
@@ -28,10 +30,27 @@ public class CajaController {
 
     private final AbrirCajaUseCase abrir;
     private final CerrarCajaUseCase cerrar;
+    private final ConsultarCajaActualUseCase consultarActual;
 
-    public CajaController(AbrirCajaUseCase abrir, CerrarCajaUseCase cerrar) {
+    public CajaController(AbrirCajaUseCase abrir, CerrarCajaUseCase cerrar,
+                          ConsultarCajaActualUseCase consultarActual) {
         this.abrir = abrir;
         this.cerrar = cerrar;
+        this.consultarActual = consultarActual;
+    }
+
+    @GetMapping("/actual")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Consultar la caja abierta del dia [B-03]",
+            description = "Rol: ADMIN. Devuelve el detalle de la caja abierta del dia operativo de Lima (RN-14), "
+                    + "sus ventas acumuladas por metodo y el efectivo esperado. Si no hay caja abierta hoy (ni "
+                    + "cuando ya se cerro), responde 404 CAJA_NO_ABIERTA.")
+    @ApiResponse(responseCode = "200", description = "Caja abierta actual")
+    @ApiResponse(responseCode = "401", description = "NO_AUTENTICADO")
+    @ApiResponse(responseCode = "403", description = "ACCESO_DENEGADO (solo ADMIN)")
+    @ApiResponse(responseCode = "404", description = "CAJA_NO_ABIERTA")
+    public CajaActualResponse actual() {
+        return CajaActualResponse.de(consultarActual.actual());
     }
 
     @PostMapping("/apertura")

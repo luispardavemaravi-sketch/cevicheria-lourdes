@@ -88,9 +88,22 @@ export const routes: Routes = [
   panel('admin', 'ADMIN', [
     {
       path: '',
-      title: 'Usuarios · Cevichería Lourdes',
       loadComponent: () =>
-        import('./features/admin/usuarios/pages/usuarios-page').then((m) => m.UsuariosPage),
+        import('./features/admin/layout/admin-shell').then((m) => m.AdminShell),
+      children: [
+        {
+          path: '',
+          title: 'Usuarios · Cevichería Lourdes',
+          loadComponent: () =>
+            import('./features/admin/usuarios/pages/usuarios-page').then((m) => m.UsuariosPage),
+        },
+        {
+          path: 'carta',
+          title: 'Carta · Cevichería Lourdes',
+          loadComponent: () =>
+            import('./features/admin/carta/pages/carta-page').then((m) => m.CartaPage),
+        },
+      ],
     },
   ]),
   ...RUTAS_DESARROLLO,

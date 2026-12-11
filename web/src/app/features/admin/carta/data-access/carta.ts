@@ -185,6 +185,32 @@ export function leerProductosCarta(json: unknown): ProductoCarta[] {
   return json['contenido'].map(leerProductoCarta);
 }
 
+export function normalizarBusquedaCarta(texto: string): string {
+  return texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Filtra instantaneamente un producto por nombre, presentacion o acompanamiento (sin distinguir
+ * mayusculas ni tildes).
+ */
+export function coincideBusquedaCarta(producto: ProductoCarta, consulta: string): boolean {
+  const termino = normalizarBusquedaCarta(consulta);
+  if (!termino) {
+    return true;
+  }
+  if (normalizarBusquedaCarta(producto.nombre).includes(termino)) {
+    return true;
+  }
+  if (producto.presentaciones.some((p) => normalizarBusquedaCarta(p.nombre).includes(termino))) {
+    return true;
+  }
+  return producto.acompanamientos.some((a) => normalizarBusquedaCarta(a.nombre).includes(termino));
+}
+
 /**
  * Construye el cuerpo `PUT /productos/{id}` para dar de baja (`activo = false`) o reactivar (`activo = true`)
  * conservando intactos categoria, precio, requiereCocina, presentaciones y acompanamientos del producto.

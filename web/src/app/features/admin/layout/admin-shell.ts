@@ -1,17 +1,18 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { LucideShield, LucideUtensils } from '@lucide/angular';
+import { LucideBellRing, LucideShield, LucideUtensils } from '@lucide/angular';
 
 export interface SeccionAdmin {
   readonly ruta: string;
   readonly texto: string;
   readonly exacto: boolean;
-  readonly icono: 'usuarios' | 'carta';
+  readonly icono: 'usuarios' | 'carta' | 'insumos';
 }
 
 export const SECCIONES_ADMIN: readonly SeccionAdmin[] = [
   { ruta: '/admin', texto: 'Usuarios', exacto: true, icono: 'usuarios' },
   { ruta: '/admin/carta', texto: 'Carta', exacto: false, icono: 'carta' },
+  { ruta: '/admin/insumos', texto: 'Insumos', exacto: false, icono: 'insumos' },
 ];
 
 /**
@@ -20,7 +21,7 @@ export const SECCIONES_ADMIN: readonly SeccionAdmin[] = [
  */
 @Component({
   selector: 'app-admin-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, LucideShield, LucideUtensils],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, LucideBellRing, LucideShield, LucideUtensils],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-1 flex-col gap-5' },
   template: `
@@ -44,6 +45,9 @@ export const SECCIONES_ADMIN: readonly SeccionAdmin[] = [
               @switch (seccion.icono) {
                 @case ('carta') {
                   <svg lucideUtensils class="size-5 shrink-0" aria-hidden="true"></svg>
+                }
+                @case ('insumos') {
+                  <svg lucideBellRing class="size-5 shrink-0" aria-hidden="true"></svg>
                 }
                 @default {
                   <svg lucideShield class="size-5 shrink-0" aria-hidden="true"></svg>

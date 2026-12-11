@@ -21,6 +21,7 @@ describe('AdminShell', () => {
     expect(enlaces).toEqual([
       { texto: 'Usuarios', href: '/admin' },
       { texto: 'Carta', href: '/admin/carta' },
+      { texto: 'Insumos', href: '/admin/insumos' },
     ]);
   });
 });

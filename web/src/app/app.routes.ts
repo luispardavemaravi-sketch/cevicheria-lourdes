@@ -103,6 +103,12 @@ export const routes: Routes = [
           loadComponent: () =>
             import('./features/admin/carta/pages/carta-page').then((m) => m.CartaPage),
         },
+        {
+          path: 'insumos',
+          title: 'Insumos · Cevichería Lourdes',
+          loadComponent: () =>
+            import('./features/admin/insumos/pages/insumos-page').then((m) => m.InsumosPage),
+        },
       ],
     },
   ]),

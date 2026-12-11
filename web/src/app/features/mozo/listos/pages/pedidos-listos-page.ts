@@ -11,6 +11,7 @@ import { RouterLink } from '@angular/router';
 import { LucideArrowLeft, LucideRefreshCw } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { mensajeDeError } from '../../../../core/errores/mensajes';
+import { recargaEnCola } from '../../../../core/http/recarga';
 import { TiempoRealService } from '../../../../core/realtime/tiempo-real.service';
 import { HoraServidor, minutosDesde } from '../../../../core/tiempo/hora-servidor';
 import { Boton } from '../../../../shared/ui/boton/boton';
@@ -130,9 +131,7 @@ export class PedidosListosPage {
   );
 
   constructor() {
-    const recargar = (): void => {
-      this.listos.reload();
-    };
+    const recargar = recargaEnCola(this.listos);
     const dejarEvento = this.tiempoReal.escuchar('/topic/pedidos-listos', (m) => {
       if (m.tipo === 'PEDIDO_LISTO') {
         vibrar(VIBRACION.confirmacion);

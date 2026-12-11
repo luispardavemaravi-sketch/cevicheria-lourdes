@@ -12,6 +12,8 @@ import { defineConfig, devices } from '@playwright/test';
 const PUERTO_E2E = 4300;
 /** Detiene la API del stack (docker stop): corre en su propio proyecto, despues de todos los demas. */
 const CORTE = /tiempo-real-corte\.spec\.ts/;
+/** Flujo completo del dia hasta cerrar la caja (RN-11): corre solo al final de DISPOSITIVOS y antes del corte. */
+const GO_LIVE = /go-live-dia\.spec\.ts/;
 const DISPOSITIVOS = ['mozo-celular', 'caja-tablet', 'cocina-pantalla'];
 const baseURL = process.env['E2E_BASE_URL'] ?? `http://localhost:${PUERTO_E2E}`;
 const enCI = !!process.env['CI'];
@@ -31,7 +33,7 @@ export default defineConfig({
   projects: [
     {
       name: 'mozo-celular',
-      testIgnore: CORTE,
+      testIgnore: [CORTE, GO_LIVE],
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 390, height: 844 },
@@ -41,19 +43,26 @@ export default defineConfig({
     },
     {
       name: 'caja-tablet',
-      testIgnore: CORTE,
+      testIgnore: [CORTE, GO_LIVE],
       use: { ...devices['Desktop Chrome'], viewport: { width: 1024, height: 768 }, hasTouch: true },
     },
     {
       name: 'cocina-pantalla',
-      testIgnore: CORTE,
+      testIgnore: [CORTE, GO_LIVE],
       use: { ...devices['Desktop Chrome'], viewport: { width: 1920, height: 1080 } },
+    },
+    {
+      // Cierra la caja del dia (RN-11): no debe ejecutarse en paralelo con pruebas que cobran o abren caja.
+      name: 'go-live-dia',
+      testMatch: GO_LIVE,
+      dependencies: DISPOSITIVOS,
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1024, height: 768 }, hasTouch: true },
     },
     {
       // Con la API detenida cualquier otra prueba fallaria: va al final y sola.
       name: 'tiempo-real-corte',
       testMatch: CORTE,
-      dependencies: DISPOSITIVOS,
+      dependencies: ['go-live-dia'],
       use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 } },
     },
   ],

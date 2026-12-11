@@ -17,6 +17,7 @@ import {
 } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { mensajeDeError } from '../../../core/errores/mensajes';
+import { recargaEnCola } from '../../../core/http/recarga';
 import { TiempoRealService } from '../../../core/realtime/tiempo-real.service';
 import { HoraServidor, minutosDesde } from '../../../core/tiempo/hora-servidor';
 import { BadgeEstado } from '../../../shared/ui/badge-estado/badge-estado';
@@ -438,9 +439,10 @@ export class CajaPage {
   });
 
   constructor() {
+    const recargarCuentas = recargaEnCola(this.cuentas);
     const refrescarCuentas = (): void => {
       if (this.caja.hasValue()) {
-        this.cuentas.reload();
+        recargarCuentas();
       }
     };
     const dejarMesas = this.tiempoReal.escuchar('/topic/mesas', refrescarCuentas);

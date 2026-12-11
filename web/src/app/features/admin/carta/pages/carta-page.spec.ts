@@ -116,6 +116,30 @@ describe('CartaPage (F-19)', () => {
     expect(vista.querySelector('[data-testid="lista-carta"]')?.textContent).toContain(
       'Sopa parihuela',
     );
+
+    // Volver a Activos y probar buscador instantaneo sin tildes y limpieza
+    boton('Activos').click();
+    await render();
+    const buscador = vista.querySelector('[data-testid="buscador-carta"]') as HTMLInputElement;
+    buscador.value = 'clasico';
+    buscador.dispatchEvent(new Event('input'));
+    await render();
+    expect(vista.querySelector('[data-testid="lista-carta"]')?.textContent).toContain(
+      'Ceviche clásico',
+    );
+    expect(vista.querySelector('[data-testid="lista-carta"]')?.textContent).not.toContain(
+      'Chicha morada',
+    );
+
+    buscador.value = 'inexistente';
+    buscador.dispatchEvent(new Event('input'));
+    await render();
+    expect(vista.textContent).toContain('Sin coincidencias en la carta');
+    boton('Limpiar filtros').click();
+    await render();
+    expect(vista.querySelector('[data-testid="lista-carta"]')?.textContent).toContain(
+      'Chicha morada',
+    );
   });
 
   it('marca agotado (PATCH /disponibilidad), da de baja (PUT) y recarga ante eventos WS de cocina', async () => {

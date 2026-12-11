@@ -255,11 +255,22 @@ test.describe('F-19 gestion de carta con API simulada', () => {
     await page.getByRole('button', { name: 'Crear producto' }).click();
     await expect(page.getByTestId('lista-carta')).toContainText('Limonada');
 
-    // 4. Agotar y volver a habilitar Jalea mixta (HU-06)
+    // 4. Agotar, filtrar por Agotados y volver a habilitar Jalea mixta (HU-06)
     await page.getByRole('button', { name: 'Marcar agotado Jalea mixta' }).click();
     await expect(page.getByTestId('resumen-carta')).toContainText('1 agotado');
+    await page.getByTestId('filtros-carta').getByRole('button', { name: /Agotados/ }).click();
+    await expect(page.getByTestId('lista-carta')).toContainText('Jalea mixta');
+    await expect(page.getByTestId('lista-carta')).not.toContainText('Ceviche de pescado');
     await page.getByRole('button', { name: 'Marcar disponible Jalea mixta' }).click();
     await expect(page.getByTestId('resumen-carta')).toContainText('0 agotados');
+    await page.getByTestId('filtros-carta').getByRole('button', { name: /Activos/ }).click();
+
+    // 4b. Buscador instantaneo por nombre o presentacion (sin tildes) y limpiar busqueda
+    await page.getByTestId('buscador-carta').fill('taper');
+    await expect(page.getByTestId('lista-carta')).toContainText('Táper para mesa');
+    await expect(page.getByTestId('lista-carta')).not.toContainText('Ceviche de pescado');
+    await page.getByRole('button', { name: 'Limpiar búsqueda' }).click();
+    await expect(page.getByTestId('lista-carta')).toContainText('Ceviche de pescado');
 
     // 5. Editar precio de Ceviche de pescado (PUT)
     await page.getByRole('button', { name: 'Editar Ceviche de pescado' }).click();

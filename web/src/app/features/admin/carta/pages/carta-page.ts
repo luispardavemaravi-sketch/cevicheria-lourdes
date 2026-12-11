@@ -14,8 +14,10 @@ import {
   LucidePackage,
   LucidePlus,
   LucideRefreshCw,
+  LucideSearch,
   LucideSlidersHorizontal,
   LucideTriangleAlert,
+  LucideX,
 } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { mensajeDeError } from '../../../../core/errores/mensajes';
@@ -29,6 +31,7 @@ import { formatearSoles } from '../../../../shared/util/formato-dinero';
 import { VIBRACION, vibrar } from '../../../../shared/util/haptica';
 import {
   RUTA_PRODUCTOS_ADMIN,
+  coincideBusquedaCarta,
   cuerpoCambiarActivo,
   etiquetaCategoria,
   leerProductoCarta,
@@ -40,7 +43,7 @@ import {
 } from '../data-access/carta';
 import { DialogoProducto } from '../ui/dialogo-producto/dialogo-producto';
 
-type FiltroCarta = 'TODOS' | CategoriaProducto | 'INACTIVOS';
+type FiltroCarta = 'TODOS' | CategoriaProducto | 'AGOTADOS' | 'INACTIVOS';
 
 /**
  * F-19: gestion de carta para ADMIN (`GET /productos?incluirInactivos=true`, `POST /productos`,
@@ -59,8 +62,10 @@ type FiltroCarta = 'TODOS' | CategoriaProducto | 'INACTIVOS';
     LucidePackage,
     LucidePlus,
     LucideRefreshCw,
+    LucideSearch,
     LucideSlidersHorizontal,
     LucideTriangleAlert,
+    LucideX,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-1 flex-col gap-5' },
@@ -88,28 +93,59 @@ type FiltroCarta = 'TODOS' | CategoriaProducto | 'INACTIVOS';
 
     @if (lista(); as items) {
       @if (items.length > 0) {
-        <div
-          role="group"
-          aria-label="Filtrar productos"
-          class="flex flex-wrap gap-2"
-          data-testid="filtros-carta"
-        >
-          @for (op of filtros; track op.valor) {
-            <button
-              type="button"
-              class="press inline-flex min-h-toque items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold ring-1"
-              [class]="
-                filtro() === op.valor
-                  ? 'bg-accion text-sobre-accion ring-accion shadow-tarjeta'
-                  : 'bg-superficie text-texto ring-borde-fuerte hover:bg-superficie-alta'
-              "
-              [attr.aria-pressed]="filtro() === op.valor"
-              (click)="filtro.set(op.valor)"
-            >
-              <span>{{ op.etiqueta }}</span>
-              <span class="cifras">({{ conteoDe(items, op.valor) }})</span>
-            </button>
-          }
+        <div class="flex flex-col gap-3">
+          <div class="relative flex items-center">
+            <svg
+              lucideSearch
+              class="pointer-events-none absolute left-3.5 size-5 text-texto-suave"
+              aria-hidden="true"
+            ></svg>
+            <label for="buscar-carta" class="sr-only">Buscar en la carta</label>
+            <input
+              id="buscar-carta"
+              type="search"
+              autocomplete="off"
+              placeholder="Buscar por nombre, presentación o acompañamiento…"
+              class="min-h-toque w-full rounded-xl bg-superficie pr-12 pl-11 text-base text-texto shadow-tarjeta ring-1 ring-borde-fuerte focus:ring-2 focus:ring-foco"
+              data-testid="buscador-carta"
+              [value]="busqueda()"
+              (input)="actualizarBusqueda($event)"
+            />
+            @if (busqueda().length > 0) {
+              <button
+                type="button"
+                class="press absolute right-1 grid min-h-toque min-w-toque place-items-center rounded-xl text-texto-suave hover:bg-superficie-alta hover:text-texto"
+                aria-label="Limpiar búsqueda"
+                (click)="busqueda.set('')"
+              >
+                <svg lucideX class="size-5" aria-hidden="true"></svg>
+              </button>
+            }
+          </div>
+
+          <div
+            role="group"
+            aria-label="Filtrar productos por categoría o estado"
+            class="flex flex-wrap gap-2"
+            data-testid="filtros-carta"
+          >
+            @for (op of filtros; track op.valor) {
+              <button
+                type="button"
+                class="press inline-flex min-h-toque items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold ring-1"
+                [class]="
+                  filtro() === op.valor
+                    ? 'bg-accion text-sobre-accion ring-accion shadow-tarjeta'
+                    : 'bg-superficie text-texto ring-borde-fuerte hover:bg-superficie-alta'
+                "
+                [attr.aria-pressed]="filtro() === op.valor"
+                (click)="filtro.set(op.valor)"
+              >
+                <span>{{ op.etiqueta }}</span>
+                <span class="cifras">({{ conteoDe(items, op.valor) }})</span>
+              </button>
+            }
+          </div>
         </div>
       }
     }
@@ -144,9 +180,15 @@ type FiltroCarta = 'TODOS' | CategoriaProducto | 'INACTIVOS';
         />
       } @else if (filtrados().length === 0) {
         <app-estado-vacio
-          titulo="Sin productos en este filtro"
-          descripcion="Cambia de categoría o agrega un nuevo producto."
-        />
+          titulo="Sin coincidencias en la carta"
+          descripcion="Prueba con otro término de búsqueda o cambia el filtro seleccionado."
+        >
+          @if (busqueda().trim().length > 0 || filtro() !== 'TODOS') {
+            <button appBoton type="button" variante="secundario" (click)="limpiarFiltros()">
+              Limpiar filtros
+            </button>
+          }
+        </app-estado-vacio>
       } @else {
         <ul class="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="lista-carta">
           @for (p of filtrados(); track p.id) {
@@ -309,10 +351,12 @@ export class CartaPage {
       { valor: 'PLATO', etiqueta: 'Platos' },
       { valor: 'BEBIDA', etiqueta: 'Bebidas' },
       { valor: 'TAPER', etiqueta: 'Táper' },
+      { valor: 'AGOTADOS', etiqueta: 'Agotados' },
       { valor: 'INACTIVOS', etiqueta: 'Inactivos' },
     ];
 
   protected readonly filtro = signal<FiltroCarta>('TODOS');
+  protected readonly busqueda = signal('');
   protected readonly dialogoAbierto = signal(false);
   protected readonly productoEditando = signal<ProductoCarta | null>(null);
   protected readonly procesandoId = signal<number | null>(null);
@@ -326,11 +370,17 @@ export class CartaPage {
   protected readonly filtrados = computed<ProductoCarta[]>(() => {
     const items = this.lista() ?? [];
     const actual = this.filtro();
+    const consulta = this.busqueda();
+    let porFiltro: ProductoCarta[];
     if (actual === 'INACTIVOS') {
-      return items.filter((p) => !p.activo);
+      porFiltro = items.filter((p) => !p.activo);
+    } else if (actual === 'AGOTADOS') {
+      porFiltro = items.filter((p) => p.activo && !p.disponible);
+    } else {
+      const activos = items.filter((p) => p.activo);
+      porFiltro = actual === 'TODOS' ? activos : activos.filter((p) => p.categoria === actual);
     }
-    const activos = items.filter((p) => p.activo);
-    return actual === 'TODOS' ? activos : activos.filter((p) => p.categoria === actual);
+    return porFiltro.filter((p) => coincideBusquedaCarta(p, consulta));
   });
 
   constructor() {
@@ -367,8 +417,20 @@ export class CartaPage {
     if (filtro === 'INACTIVOS') {
       return items.filter((p) => !p.activo).length;
     }
+    if (filtro === 'AGOTADOS') {
+      return items.filter((p) => p.activo && !p.disponible).length;
+    }
     const activos = items.filter((p) => p.activo);
     return filtro === 'TODOS' ? activos.length : activos.filter((p) => p.categoria === filtro).length;
+  }
+
+  protected actualizarBusqueda(evento: Event): void {
+    this.busqueda.set((evento.target as HTMLInputElement).value);
+  }
+
+  protected limpiarFiltros(): void {
+    this.busqueda.set('');
+    this.filtro.set('TODOS');
   }
 
   protected resumenTexto(items: readonly ProductoCarta[]): string {

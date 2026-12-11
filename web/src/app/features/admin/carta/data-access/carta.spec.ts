@@ -1,4 +1,5 @@
 import {
+  coincideBusquedaCarta,
   cuerpoCambiarActivo,
   etiquetaCategoria,
   leerPrecioEntrada,
@@ -105,5 +106,21 @@ describe('carta data-access (F-19)', () => {
       activo: true,
       presentaciones: [{ nombre: 'Vaso', precio: 6 }],
     });
+
+    const platoClasico = leerProductoCarta({
+      id: 3,
+      nombre: 'Ceviche clásico',
+      categoria: 'PLATO',
+      precio: 28,
+      requiereCocina: true,
+      disponible: true,
+      activo: true,
+      presentaciones: [],
+      acompanamientos: [{ id: 2, nombre: 'Chicharrón' }],
+    });
+    expect(coincideBusquedaCarta(platoClasico, 'clasico')).toBe(true);
+    expect(coincideBusquedaCarta(platoClasico, 'chicharron')).toBe(true);
+    expect(coincideBusquedaCarta(bebida, 'vaso')).toBe(true);
+    expect(coincideBusquedaCarta(platoClasico, 'limonada')).toBe(false);
   });
 });

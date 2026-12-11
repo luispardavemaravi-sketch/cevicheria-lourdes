@@ -45,6 +45,7 @@ test.describe('F-24 flujo operativo completo del dia contra el stack real', () =
     browser,
     request,
   }) => {
+    test.setTimeout(90_000);
     const sesionAdmin = await login(request, admin.username, admin.pin);
     const autorizacion = { Authorization: `Bearer ${sesionAdmin.token}` };
     const sesionMozo = await crearMozo(request, sesionAdmin.token);

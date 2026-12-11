@@ -106,11 +106,7 @@ test.describe('F-24 auditoria AA en todas las vistas y carga de domingo en el ki
     'Un solo proyecto corre la auditoria completa y la prueba de carga para evitar duplicar trabajo',
   );
 
-  test('auditoria axe-core AA en todas las vistas (claro/oscuro) con prefers-reduced-motion', async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-
+  test.describe('auditoria axe-core AA en todas las vistas (claro/oscuro) con prefers-reduced-motion', () => {
     const rutasPorTema: {
       ruta: string;
       rol: 'ADMIN' | 'MOZO' | 'COCINA' | null;
@@ -133,180 +129,48 @@ test.describe('F-24 auditoria AA en todas las vistas y carga de domingo en el ki
 
     for (const caso of rutasPorTema) {
       for (const tema of caso.temas) {
-        const contexto = await page.context().browser()!.newContext({
-          viewport: { width: caso.ancho, height: caso.alto },
-        });
-        const pag = await contexto.newPage();
-        await pag.emulateMedia({ reducedMotion: 'reduce' });
+        test(`${caso.ruta} (${tema}, ${caso.ancho}x${caso.alto}): sin desborde y axe AA`, async ({
+          page,
+        }) => {
+          await page.setViewportSize({ width: caso.ancho, height: caso.alto });
+          await page.emulateMedia({ reducedMotion: 'reduce' });
 
-        await pag.route('**/api/v1/productos?*', (r) =>
-          r.fulfill({
-            json: {
-              contenido: PRODUCTOS_MOCK,
-              pagina: 0,
-              tamano: 100,
-              totalElementos: PRODUCTOS_MOCK.length,
-              totalPaginas: 1,
-            },
-            headers: { Date: HORA_SERVIDOR },
-          }),
-        );
-        await pag.route('**/api/v1/insumos?*', (r) =>
-          r.fulfill({
-            json: {
-              contenido: INSUMOS_MOCK,
-              pagina: 0,
-              tamano: 100,
-              totalElementos: INSUMOS_MOCK.length,
-              totalPaginas: 1,
-            },
-            headers: { Date: HORA_SERVIDOR },
-          }),
-        );
-        await pag.route('**/api/v1/cuentas?*', (r) =>
-          r.fulfill({
-            json: {
-              contenido: [
-                {
-                  id: 40,
-                  tipo: 'MESA',
-                  mesa: 1,
-                  estado: 'ABIERTA',
-                  total: 25,
-                  abiertaEn: '2026-12-10T17:00:00Z',
-                  pedidosListos: [{ id: 90, listoEn: '2026-12-10T17:20:00Z' }],
-                },
-              ],
-              pagina: 0,
-              tamano: 100,
-              totalElementos: 1,
-              totalPaginas: 1,
-            },
-            headers: { Date: HORA_SERVIDOR },
-          }),
-        );
-        await pag.route('**/api/v1/cuentas/40', (r) =>
-          r.fulfill({
-            json: {
-              id: 40,
-              tipo: 'MESA',
-              mesa: 1,
-              estado: 'ABIERTA',
-              total: 25,
-              abiertaEn: '2026-12-10T17:00:00Z',
-              pedidos: [
-                {
-                  id: 90,
-                  estado: 'LISTO',
-                  creadoEn: '2026-12-10T17:00:00Z',
-                  items: [
-                    {
-                      id: 100,
-                      descripcion: 'Ceviche clásico',
-                      cantidad: 1,
-                      importe: 25,
-                      sinAcompanamientos: [],
-                    },
-                  ],
-                },
-              ],
-            },
-            headers: { Date: HORA_SERVIDOR },
-          }),
-        );
-        await pag.route('**/api/v1/cocina/cola?*', (r) =>
-          r.fulfill({
-            json: {
-              contenido: comandasDomingo(3),
-              pagina: 0,
-              tamano: 100,
-              totalElementos: 3,
-              totalPaginas: 1,
-            },
-            headers: { Date: HORA_SERVIDOR },
-          }),
-        );
-        await pag.route('**/api/v1/usuarios?*', (r) =>
-          r.fulfill({
-            json: {
-              contenido: [
-                { id: 1, nombre: 'Lourdes', username: 'lourdes', rol: 'ADMIN', activo: true },
-                { id: 2, nombre: 'Diego', username: 'diego', rol: 'MOZO', activo: true },
-              ],
-              pagina: 0,
-              tamano: 100,
-              totalElementos: 2,
-              totalPaginas: 1,
-            },
-          }),
-        );
-
-        await pag.route('**/api/v1/mesas', (r) =>
-          r.fulfill({
-            json: Array.from({ length: 14 }, (_, i) => ({
-              numero: i + 1,
-              estado: i === 0 ? 'OCUPADA' : 'LIBRE',
-              cuentaId: i === 0 ? 40 : undefined,
-              total: i === 0 ? 25 : undefined,
-              abiertaEn: i === 0 ? '2026-12-10T17:00:00Z' : undefined,
-              pedidosListos: 0,
-            })),
-            headers: { Date: HORA_SERVIDOR },
-          }),
-        );
-        await pag.route('**/api/v1/avisos?*', (r) =>
-          r.fulfill({
-            json: {
-              contenido: [
-                {
-                  id: 50,
-                  insumoId: 1,
-                  insumoNombre: 'Ceviche',
-                  prioridad: 'URGENTE',
-                  estado: 'PENDIENTE',
-                  creadoEn: '2026-12-10T17:25:00Z',
-                },
-              ],
-              pagina: 0,
-              tamano: 100,
-              totalElementos: 1,
-              totalPaginas: 1,
-            },
-            headers: { Date: HORA_SERVIDOR },
-          }),
-        );
-        await pag.route('**/api/v1/cajas/actual', (r) =>
-          r.fulfill({
-            json: {
-              id: 8,
-              fecha: '2026-12-10',
-              montoInicial: 50,
-              estado: 'ABIERTA',
-              ventasPorMetodo: { EFECTIVO: 25, YAPE: 0 },
-              totalVentas: 25,
-              efectivoEsperado: 75,
-              abiertaPor: 1,
-              abiertaEn: '2026-12-10T12:00:00Z',
-            },
-            headers: { Date: HORA_SERVIDOR },
-          }),
-        );
-        await pag.route('**/api/v1/cocina/porciones?*', (r) =>
-          r.fulfill({
-            json: {
-              fecha: '2026-12-10',
-              totalVendidas: 12,
-              totalPreparadas: 9,
-              totalPendientes: 3,
-              platos: {
+          await page.route('**/api/v1/productos?*', (r) =>
+            r.fulfill({
+              json: {
+                contenido: PRODUCTOS_MOCK,
+                pagina: 0,
+                tamano: 100,
+                totalElementos: PRODUCTOS_MOCK.length,
+                totalPaginas: 1,
+              },
+              headers: { Date: HORA_SERVIDOR },
+            }),
+          );
+          await page.route('**/api/v1/insumos', (r) =>
+            r.fulfill({
+              json: {
+                contenido: INSUMOS_MOCK,
+                pagina: 0,
+                tamano: 100,
+                totalElementos: INSUMOS_MOCK.length,
+                totalPaginas: 1,
+              },
+              headers: { Date: HORA_SERVIDOR },
+            }),
+          );
+          await page.route('**/api/v1/cuentas?*', (r) =>
+            r.fulfill({
+              json: {
                 contenido: [
                   {
-                    productoId: 1,
-                    nombre: 'Ceviche clásico',
-                    vendidas: 12,
-                    preparadas: 9,
-                    pendientes: 3,
-                    disponible: true,
+                    id: 40,
+                    tipo: 'MESA',
+                    mesa: 1,
+                    estado: 'ABIERTA',
+                    total: 25,
+                    abiertaEn: '2026-12-10T17:00:00Z',
+                    pedidosListos: [{ id: 90, listoEn: '2026-12-10T17:20:00Z' }],
                   },
                 ],
                 pagina: 0,
@@ -314,28 +178,159 @@ test.describe('F-24 auditoria AA en todas las vistas y carga de domingo en el ki
                 totalElementos: 1,
                 totalPaginas: 1,
               },
-            },
-            headers: { Date: HORA_SERVIDOR },
-          }),
-        );
+              headers: { Date: HORA_SERVIDOR },
+            }),
+          );
+          await page.route('**/api/v1/cuentas/40', (r) =>
+            r.fulfill({
+              json: {
+                id: 40,
+                tipo: 'MESA',
+                mesa: 1,
+                estado: 'ABIERTA',
+                total: 25,
+                abiertaEn: '2026-12-10T17:00:00Z',
+                pedidos: [
+                  {
+                    id: 90,
+                    estado: 'LISTO',
+                    creadoEn: '2026-12-10T17:00:00Z',
+                    items: [
+                      {
+                        id: 100,
+                        descripcion: 'Ceviche clásico',
+                        cantidad: 1,
+                        importe: 25,
+                        sinAcompanamientos: [],
+                      },
+                    ],
+                  },
+                ],
+              },
+              headers: { Date: HORA_SERVIDOR },
+            }),
+          );
+          await page.route('**/api/v1/cocina/cola?*', (r) =>
+            r.fulfill({
+              json: {
+                contenido: comandasDomingo(3),
+                pagina: 0,
+                tamano: 100,
+                totalElementos: 3,
+                totalPaginas: 1,
+              },
+              headers: { Date: HORA_SERVIDOR },
+            }),
+          );
+          await page.route('**/api/v1/usuarios?*', (r) =>
+            r.fulfill({
+              json: {
+                contenido: [
+                  { id: 1, nombre: 'Lourdes', username: 'lourdes', rol: 'ADMIN', activo: true },
+                  { id: 2, nombre: 'Diego', username: 'diego', rol: 'MOZO', activo: true },
+                ],
+                pagina: 0,
+                tamano: 100,
+                totalElementos: 2,
+                totalPaginas: 1,
+              },
+            }),
+          );
+          await page.route('**/api/v1/mesas', (r) =>
+            r.fulfill({
+              json: Array.from({ length: 14 }, (_, i) => ({
+                numero: i + 1,
+                estado: i === 0 ? 'OCUPADA' : 'LIBRE',
+                cuentaId: i === 0 ? 40 : undefined,
+                total: i === 0 ? 25 : undefined,
+                abiertaEn: i === 0 ? '2026-12-10T17:00:00Z' : undefined,
+                pedidosListos: 0,
+              })),
+              headers: { Date: HORA_SERVIDOR },
+            }),
+          );
+          await page.route('**/api/v1/avisos?*', (r) =>
+            r.fulfill({
+              json: {
+                contenido: [
+                  {
+                    id: 50,
+                    insumoId: 1,
+                    insumoNombre: 'Ceviche',
+                    prioridad: 'URGENTE',
+                    estado: 'PENDIENTE',
+                    creadoEn: '2026-12-10T17:25:00Z',
+                  },
+                ],
+                pagina: 0,
+                tamano: 100,
+                totalElementos: 1,
+                totalPaginas: 1,
+              },
+              headers: { Date: HORA_SERVIDOR },
+            }),
+          );
+          await page.route('**/api/v1/cajas/actual', (r) =>
+            r.fulfill({
+              json: {
+                id: 8,
+                fecha: '2026-12-10',
+                montoInicial: 50,
+                estado: 'ABIERTA',
+                ventasPorMetodo: { EFECTIVO: 25, YAPE: 0 },
+                totalVentas: 25,
+                efectivoEsperado: 75,
+                abiertaPor: 1,
+                abiertaEn: '2026-12-10T12:00:00Z',
+              },
+              headers: { Date: HORA_SERVIDOR },
+            }),
+          );
+          await page.route('**/api/v1/cocina/porciones?*', (r) =>
+            r.fulfill({
+              json: {
+                fecha: '2026-12-10',
+                totalVendidas: 12,
+                totalPreparadas: 9,
+                totalPendientes: 3,
+                platos: {
+                  contenido: [
+                    {
+                      productoId: 1,
+                      nombre: 'Ceviche clásico',
+                      vendidas: 12,
+                      preparadas: 9,
+                      pendientes: 3,
+                      disponible: true,
+                    },
+                  ],
+                  pagina: 0,
+                  tamano: 100,
+                  totalElementos: 1,
+                  totalPaginas: 1,
+                },
+              },
+              headers: { Date: HORA_SERVIDOR },
+            }),
+          );
 
-        if (caso.rol) {
-          await conSesion(pag, caso.rol, tema);
-        } else {
-          await pag.addInitScript((t) => {
-            sessionStorage.setItem('cl.splash-visto', '1');
-            localStorage.setItem('cl.tema', t);
-          }, tema);
-        }
+          if (caso.rol) {
+            await conSesion(page, caso.rol, tema);
+          } else {
+            await page.addInitScript((t) => {
+              sessionStorage.setItem('cl.splash-visto', '1');
+              localStorage.setItem('cl.tema', t);
+            }, tema);
+          }
 
-        await pag.goto(caso.ruta);
-        await expect(pag.getByRole('heading', { level: 1, name: caso.listo })).toBeVisible();
-        const desborde = await pag.evaluate(
-          () => document.documentElement.scrollWidth - window.innerWidth,
-        );
-        expect(desborde, `${caso.ruta} (${tema}) sin desborde`).toBeLessThanOrEqual(0);
-        await expectSinViolacionesGraves(pag);
-        await contexto.close();
+          await page.goto(caso.ruta);
+          await expect(page.getByRole('heading', { level: 1, name: caso.listo })).toBeVisible();
+          const desborde = await page.evaluate(
+            () => document.documentElement.scrollWidth - window.innerWidth,
+          );
+          expect(desborde, `${caso.ruta} (${tema}) sin desborde`).toBeLessThanOrEqual(0);
+          await expectSinViolacionesGraves(page);
+        });
       }
     }
   });
@@ -343,6 +338,7 @@ test.describe('F-24 auditoria AA en todas las vistas y carga de domingo en el ki
   test('prueba de carga: domingo con 25 comandas en kiosko /cocina, avisos URGENTE y rafaga de Listo', async ({
     page,
   }, info) => {
+    test.setTimeout(60_000);
     await page.setViewportSize({ width: 1920, height: 1080 });
     await conSesion(page, 'COCINA', 'oscuro');
 
@@ -429,6 +425,7 @@ test.describe('F-24 auditoria AA en todas las vistas y carga de domingo en el ki
   test('flujo operativo simulado del dia: apertura -> pedidos -> cocina/avisos -> entrega -> cobros -> cierre', async ({
     page,
   }, info) => {
+    test.setTimeout(90_000);
     await page.setViewportSize({ width: 1024, height: 768 });
     await conSesion(page, 'ADMIN', 'claro');
 

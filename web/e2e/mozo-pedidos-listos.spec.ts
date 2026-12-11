@@ -339,13 +339,15 @@ test.describe('F-11 pedidos listos contra el stack real', () => {
     );
 
     // Mozo 1 entrega la mesa -> desaparece en los dos mozos y la mesa vuelve a Ocupada.
-    await mozo1.pagina.getByRole('button', { name: `Entregado · Mesa ${mesa}` }).click();
-    await expect(mozo1.pagina.getByTestId('lista-pedidos-listos')).not.toContainText(
-      `Mesa ${mesa}`,
-    );
-    await expect(mozo2.pagina.getByTestId('barra-pedidos-listos')).not.toContainText(
-      `Mesa ${mesa}`,
-    );
+    const btnEntregarMesa = mozo1.pagina.getByRole('button', {
+      name: `Entregado · Mesa ${mesa}`,
+      exact: true,
+    });
+    await btnEntregarMesa.click();
+    await expect(btnEntregarMesa).toHaveCount(0);
+    await expect(
+      mozo2.pagina.getByRole('button', { name: `Entregado · Mesa ${mesa}`, exact: true }),
+    ).toHaveCount(0);
     await expect(
       mozo2.pagina.getByRole('button', { name: new RegExp(`^Mesa ${mesa} `) }),
     ).toContainText('Ocupada');

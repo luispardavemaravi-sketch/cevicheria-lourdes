@@ -12,6 +12,7 @@ import { LucideBan, LucideClipboardList, LucideRefreshCw } from '@lucide/angular
 import { firstValueFrom } from 'rxjs';
 import { ConfigService } from '../../../../core/config/config.service';
 import { mensajeDeError } from '../../../../core/errores/mensajes';
+import { recargaEnCola } from '../../../../core/http/recarga';
 import { TiempoRealService } from '../../../../core/realtime/tiempo-real.service';
 import { HoraServidor, minutosDesde } from '../../../../core/tiempo/hora-servidor';
 import { Boton } from '../../../../shared/ui/boton/boton';
@@ -205,9 +206,7 @@ export class ColaCocinaPage {
   );
 
   constructor() {
-    const recargar = (): void => {
-      this.cola.reload();
-    };
+    const recargar = recargaEnCola(this.cola);
     const dejarEvento = this.tiempoReal.escuchar('/topic/cocina', (m) => {
       if (!('tipo' in m) || m.tipo === undefined) {
         this.sonido.sonar('comanda');

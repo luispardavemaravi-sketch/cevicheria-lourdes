@@ -23,6 +23,7 @@ import { firstValueFrom } from 'rxjs';
 import { AuthStore } from '../../../../core/auth/auth.store';
 import { mensajeDeError } from '../../../../core/errores/mensajes';
 import { AccionIdempotente, conAccion } from '../../../../core/http/idempotencia.interceptor';
+import { recargaEnCola } from '../../../../core/http/recarga';
 import { TiempoRealService } from '../../../../core/realtime/tiempo-real.service';
 import { HoraServidor, minutosDesde } from '../../../../core/tiempo/hora-servidor';
 import { BadgeEstado, type TonoEstado } from '../../../../shared/ui/badge-estado/badge-estado';
@@ -325,7 +326,7 @@ export class CuentaMesaPage {
   });
 
   constructor() {
-    const recargar = () => this.cuenta.reload();
+    const recargar = recargaEnCola(this.cuenta);
     const dejarMesas = this.tiempoReal.escuchar('/topic/mesas', (m) => {
       if (m.mesa === this.mesa()) {
         recargar();

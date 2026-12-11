@@ -11,6 +11,7 @@ import { Router } from '@angular/router';
 import { LucideBellRing, LucideRefreshCw, LucideShoppingBag } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { mensajeDeError } from '../../../../core/errores/mensajes';
+import { recargaEnCola } from '../../../../core/http/recarga';
 import { TiempoRealService } from '../../../../core/realtime/tiempo-real.service';
 import { HoraServidor, minutosDesde } from '../../../../core/tiempo/hora-servidor';
 import { Boton } from '../../../../shared/ui/boton/boton';
@@ -199,13 +200,12 @@ export class MapaMesasPage {
   });
 
   constructor() {
+    const colaMesas = recargaEnCola(this.mesas);
     const recargarMesas = (): void => {
       this.primeraCarga = false;
-      this.mesas.reload();
+      colaMesas();
     };
-    const recargarListos = (): void => {
-      this.listos.reload();
-    };
+    const recargarListos = recargaEnCola(this.listos);
     const dejarMesas = this.tiempoReal.escuchar('/topic/mesas', recargarMesas);
     const dejarListos = this.tiempoReal.escuchar('/topic/pedidos-listos', (m) => {
       if (m.tipo === 'PEDIDO_LISTO') {

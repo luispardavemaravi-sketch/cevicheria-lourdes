@@ -435,7 +435,7 @@ test.describe('F-18 anulacion contra el stack real', () => {
     await expect(
       mozo.pagina.getByRole('button', { name: new RegExp(`^Mesa ${mesa} `) }),
     ).toContainText('Libre');
-    await expect(cocina.pagina.getByTestId('cola-cocina')).not.toContainText(descSegundo);
+    await expect(cocina.pagina.getByText(descSegundo)).toHaveCount(0);
 
     await mozo.contexto.close();
     await cocina.contexto.close();

@@ -12,6 +12,7 @@ import { LucideRefreshCw } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { ConfigService } from '../../../core/config/config.service';
 import { mensajeDeError } from '../../../core/errores/mensajes';
+import { recargaEnCola } from '../../../core/http/recarga';
 import { TiempoRealService } from '../../../core/realtime/tiempo-real.service';
 import { HoraServidor } from '../../../core/tiempo/hora-servidor';
 import { Boton } from '../../../shared/ui/boton/boton';
@@ -149,6 +150,9 @@ export class CuadriculaAvisos {
       : 'grid grid-cols-2 gap-3 sm:grid-cols-3',
   );
 
+  private readonly recargarInsumos = recargaEnCola(this.insumos);
+  private readonly recargarAvisos = recargaEnCola(this.avisos);
+
   constructor() {
     const refrescar = (): void => this.recargar();
     const dejarEvento = this.tiempoReal.escuchar('/topic/avisos', (entrante) => {
@@ -187,8 +191,8 @@ export class CuadriculaAvisos {
   }
 
   protected recargar(): void {
-    this.insumos.reload();
-    this.avisos.reload();
+    this.recargarInsumos();
+    this.recargarAvisos();
   }
 
   protected async tocar(insumo: Insumo): Promise<void> {

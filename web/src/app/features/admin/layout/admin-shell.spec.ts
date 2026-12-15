@@ -22,6 +22,7 @@ describe('AdminShell', () => {
       { texto: 'Usuarios', href: '/admin' },
       { texto: 'Carta', href: '/admin/carta' },
       { texto: 'Insumos', href: '/admin/insumos' },
+      { texto: 'Gastos', href: '/admin/gastos' },
     ]);
   });
 });

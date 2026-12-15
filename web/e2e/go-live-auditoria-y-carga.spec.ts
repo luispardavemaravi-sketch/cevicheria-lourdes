@@ -125,6 +125,7 @@ test.describe('F-24 auditoria AA en todas las vistas y carga de domingo en el ki
       { ruta: '/admin', rol: 'ADMIN', temas: ['claro', 'oscuro'], ancho: 1024, alto: 768, listo: 'Usuarios' },
       { ruta: '/admin/carta', rol: 'ADMIN', temas: ['claro', 'oscuro'], ancho: 1024, alto: 768, listo: 'Carta' },
       { ruta: '/admin/insumos', rol: 'ADMIN', temas: ['claro', 'oscuro'], ancho: 1024, alto: 768, listo: 'Insumos' },
+      { ruta: '/admin/gastos', rol: 'ADMIN', temas: ['claro', 'oscuro'], ancho: 1024, alto: 768, listo: 'Gastos' },
       { ruta: '/cocina', rol: 'COCINA', temas: ['oscuro'], ancho: 1440, alto: 900, listo: 'Cola de cocina' },
       { ruta: '/cocina/porciones', rol: 'COCINA', temas: ['oscuro'], ancho: 1440, alto: 900, listo: 'Porciones del día' },
     ];

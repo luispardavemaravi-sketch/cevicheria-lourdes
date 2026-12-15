@@ -109,6 +109,12 @@ export const routes: Routes = [
           loadComponent: () =>
             import('./features/admin/insumos/pages/insumos-page').then((m) => m.InsumosPage),
         },
+        {
+          path: 'gastos',
+          title: 'Gastos · Cevichería Lourdes',
+          loadComponent: () =>
+            import('./features/admin/gastos/pages/gastos-page').then((m) => m.GastosPage),
+        },
       ],
     },
   ]),

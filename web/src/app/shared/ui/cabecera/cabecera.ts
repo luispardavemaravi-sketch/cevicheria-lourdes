@@ -32,7 +32,10 @@ import { Marca } from '../marca/marca';
       </defs>
       <rect width="100%" height="100%" fill="url(#cabecera-olas)" />
     </svg>
-    <div class="flex items-center justify-between gap-4 px-seguro pt-seguro pb-4 lg:px-8">
+    <div
+      class="flex items-center justify-between gap-4 px-seguro pt-seguro pb-3 lg:px-8"
+      [class]="completo() ? '' : 'mx-auto w-full max-w-7xl'"
+    >
       <div class="flex min-w-0 items-center gap-4">
         <app-marca />
         @if (subtitulo(); as texto) {
@@ -42,10 +45,13 @@ import { Marca } from '../marca/marca';
           }}</span>
         }
       </div>
+      <div class="flex min-w-0 flex-1 justify-center"><ng-content select="[cabeceraNav]" /></div>
       <div class="flex shrink-0 items-center gap-2"><ng-content /></div>
     </div>
   `,
 })
 export class Cabecera {
   readonly subtitulo = input<string>();
+  /** Sin limite de ancho (kiosko de cocina). Por defecto el contenido se limita a max-w-7xl y se centra. */
+  readonly completo = input(false);
 }

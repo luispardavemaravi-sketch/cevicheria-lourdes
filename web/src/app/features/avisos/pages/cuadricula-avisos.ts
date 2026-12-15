@@ -56,7 +56,7 @@ const TIC_VISUAL_MS = 1_000;
   selector: 'app-cuadricula-avisos',
   imports: [BotonInsumo, Boton, EstadoVacio, LucideRefreshCw],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex flex-col gap-3' },
+  host: { class: '@container flex flex-col gap-3' },
   template: `
     <div class="flex flex-col gap-0.5">
       <h2 id="t-avisos" class="font-display text-xl font-bold tracking-tight text-texto">
@@ -147,7 +147,7 @@ export class CuadriculaAvisos {
   protected readonly clasesLista = computed(() =>
     this.modo() === 'atender'
       ? 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2'
-      : 'grid grid-cols-2 gap-3 sm:grid-cols-3',
+      : 'grid grid-cols-2 gap-3 @md:grid-cols-3',
   );
 
   private readonly recargarInsumos = recargaEnCola(this.insumos);

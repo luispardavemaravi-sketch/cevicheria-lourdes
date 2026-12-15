@@ -82,7 +82,7 @@ const ESTADO_PEDIDO: Record<EstadoPedido, { texto: string; tono: TonoEstado }> =
     LucideTrash2,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex flex-1 flex-col gap-5 pb-44 sm:pb-28' },
+  host: { class: 'mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 pb-44 sm:pb-28' },
   template: `
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
@@ -96,7 +96,7 @@ const ESTADO_PEDIDO: Record<EstadoPedido, { texto: string; tono: TonoEstado }> =
         <h1 class="font-display text-2xl font-bold tracking-tight text-texto">{{ titulo() }}</h1>
       </div>
       @if (esAdmin() && cuentaAbierta()) {
-        <button appBoton type="button" variante="peligro" (click)="abrirAnularCuenta()">
+        <button appBoton type="button" variante="peligro-suave" (click)="abrirAnularCuenta()">
           <svg lucideTrash2 class="size-5 shrink-0" aria-hidden="true"></svg>
           Anular cuenta
         </button>
@@ -205,7 +205,7 @@ const ESTADO_PEDIDO: Record<EstadoPedido, { texto: string; tono: TonoEstado }> =
       class="fixed inset-x-0 bottom-0 z-10 border-t border-borde bg-superficie/95 px-seguro pt-3 pb-seguro shadow-elevada backdrop-blur"
     >
       <!-- Celular: total arriba y las dos acciones a lo ancho; tablet en adelante, una sola fila. -->
-      <div class="mx-auto grid max-w-5xl grid-cols-2 items-center gap-3 sm:flex">
+      <div class="mx-auto grid max-w-3xl grid-cols-2 items-center gap-3 sm:flex">
         <p class="col-span-2 flex items-baseline gap-2 text-texto sm:flex-1" aria-live="polite">
           @if (cuenta.hasValue()) {
             <span class="text-texto-suave">Total</span>

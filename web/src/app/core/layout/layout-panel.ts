@@ -8,8 +8,9 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { LucideClipboardList, LucideLogOut, LucideSettings, LucideWallet } from '@lucide/angular';
+import { DOCUMENT } from '@angular/common';
+import { Router, RouterOutlet } from '@angular/router';
+import { LucideLogOut } from '@lucide/angular';
 import { Cabecera } from '../../shared/ui/cabecera/cabecera';
 import { IndicadorConexion } from '../../shared/ui/indicador-conexion/indicador-conexion';
 import { AuthStore } from '../auth/auth.store';
@@ -18,46 +19,43 @@ import { ConexionService } from '../realtime/conexion.service';
 import { TOPICOS } from '../realtime/contrato-ws';
 import { TiempoRealService } from '../realtime/tiempo-real.service';
 import { TemaService } from '../tema/tema.service';
-import { IniciarTurno } from './iniciar-turno';
+import { ActivarSonido } from './activar-sonido';
 import { MenuCuenta } from './menu-cuenta';
-
+import { NavPaneles } from './nav-paneles';
+import { PantallaCompleta } from './pantalla-completa';
 export type Area = 'mozo' | 'cocina' | 'caja' | 'admin';
 
 const SUBTITULO: Record<Area, string> = {
   mozo: 'Mozo',
   cocina: 'Cocina',
   caja: 'Caja',
-  admin: 'AdministraciÃ³n',
+  admin: 'Administración',
 };
 
-type IconoPanel = 'caja' | 'mozo' | 'admin';
-
-/** Menu de ADMIN (mama en la tablet de caja): entra por Caja y cambia a Mozo o Admin. */
-const PANELES_ADMIN: readonly { ruta: string; texto: string; icono: IconoPanel }[] = [
-  { ruta: '/caja', texto: 'Caja', icono: 'caja' },
-  { ruta: '/mozo', texto: 'Mozo', icono: 'mozo' },
-  { ruta: '/admin', texto: 'Admin', icono: 'admin' },
-];
+/** Breakpoint `lg` de Tailwind (64 rem): desde aqui las pestanas de area van dentro de la cabecera. */
+const CONSULTA_LG = '(min-width: 64rem)';
 
 /**
- * Marco de cada panel por rol: cabecera con marca, area, conexion, usuario y Salir; menu de paneles para ADMIN;
- * y el contenido. El area llega por `data` de la ruta (withComponentInputBinding). El avatar abre el menu de cuenta
- * con el tema del dispositivo, salvo en cocina, que usa siempre el tema oscuro mientras el panel esta abierto.
+ * Marco de cada panel por rol: cabecera con marca, area, conexion, usuario y Salir; pestanas de paneles para ADMIN
+ * (dentro de la cabecera desde `lg`, en una barra compacta debajo en celular); y el contenido, acotado a
+ * `max-w-7xl` y centrado para que en un monitor ultrawide nada se estire de borde a borde (cocina, kiosko, usa todo
+ * el ancho). El area llega por `data` de la ruta (withComponentInputBinding).
+ *
+ * El tiempo real arranca solo al montarse el panel con sesion (tras el login o al recargar); el audio se
+ * desbloquea con el primer gesto (`SonidoService`) y, mientras siga bloqueado, la cabecera ofrece "Activar sonido".
+ * El avatar abre el menu de cuenta con el tema del dispositivo, salvo en cocina (siempre oscuro).
  */
 @Component({
   selector: 'app-layout-panel',
   imports: [
     RouterOutlet,
-    RouterLink,
-    RouterLinkActive,
     MenuCuenta,
-    IniciarTurno,
     Cabecera,
     IndicadorConexion,
+    ActivarSonido,
+    PantallaCompleta,
+    NavPaneles,
     LucideLogOut,
-    LucideWallet,
-    LucideClipboardList,
-    LucideSettings,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex min-h-dvh flex-col bg-fondo' },
@@ -67,7 +65,14 @@ const PANELES_ADMIN: readonly { ruta: string; texto: string; icono: IconoPanel }
       class="sr-only rounded-xl bg-superficie px-4 py-3 font-semibold text-enlace shadow-elevada focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50"
       >Saltar al contenido</a
     >
-    <app-cabecera [subtitulo]="subtitulo()">
+    <app-cabecera [subtitulo]="subtitulo()" [completo]="area() === 'cocina'">
+      @if (esAdmin() && ancha()) {
+        <app-nav-paneles cabeceraNav variante="cabecera" />
+      }
+      <app-activar-sonido />
+      @if (area() === 'cocina') {
+        <app-pantalla-completa />
+      }
       <app-indicador-conexion [estado]="conexion.estado()" />
       @if (usuario()) {
         <app-menu-cuenta [conTema]="area() !== 'cocina'" />
@@ -82,46 +87,16 @@ const PANELES_ADMIN: readonly { ruta: string; texto: string; icono: IconoPanel }
       </button>
     </app-cabecera>
 
-    @if (esAdmin()) {
-      <nav aria-label="Paneles" class="border-b border-borde bg-superficie shadow-tarjeta">
-        <ul class="flex gap-1 px-seguro lg:px-8">
-          @for (panel of paneles; track panel.ruta) {
-            <li class="flex-1 sm:flex-none">
-              <a
-                [routerLink]="panel.ruta"
-                routerLinkActive
-                #rla="routerLinkActive"
-                ariaCurrentWhenActive="page"
-                class="press flex min-h-toque items-center justify-center gap-2 border-b-3 px-4 font-semibold"
-                [class]="
-                  rla.isActive
-                    ? 'border-enlace text-enlace'
-                    : 'border-transparent text-texto-suave hover:text-texto'
-                "
-              >
-                @switch (panel.icono) {
-                  @case ('caja') {
-                    <svg lucideWallet class="size-5 shrink-0" aria-hidden="true"></svg>
-                  }
-                  @case ('mozo') {
-                    <svg lucideClipboardList class="size-5 shrink-0" aria-hidden="true"></svg>
-                  }
-                  @default {
-                    <svg lucideSettings class="size-5 shrink-0" aria-hidden="true"></svg>
-                  }
-                }
-                {{ panel.texto }}
-              </a>
-            </li>
-          }
-        </ul>
-      </nav>
+    @if (esAdmin() && !ancha()) {
+      <app-nav-paneles variante="barra" />
     }
 
-    <main id="contenido" tabindex="-1" class="flex flex-1 flex-col gap-6 px-seguro py-6 lg:px-8">
-      @if (!tiempoReal.activo()) {
-        <app-iniciar-turno [pantallaCompleta]="area() === 'cocina'" />
-      }
+    <main
+      id="contenido"
+      tabindex="-1"
+      class="flex w-full flex-1 flex-col gap-5 px-seguro py-4 lg:px-8 lg:py-5"
+      [class]="area() === 'cocina' ? '' : 'mx-auto max-w-7xl'"
+    >
       <!-- Lo ultimo que llego en vivo, para el lector de pantalla (regla 11). -->
       <p class="sr-only" aria-live="polite" data-testid="anuncio-tiempo-real">{{ anuncio() }}</p>
       <router-outlet />
@@ -137,7 +112,7 @@ export class LayoutPanel {
   protected readonly conexion = inject(ConexionService);
   protected readonly tiempoReal = inject(TiempoRealService);
   protected readonly anuncio = signal('');
-  protected readonly paneles = PANELES_ADMIN;
+  protected readonly ancha = signal(false);
 
   protected readonly subtitulo = computed(() => SUBTITULO[this.area()]);
   protected readonly usuario = this.auth.usuario;
@@ -145,12 +120,21 @@ export class LayoutPanel {
 
   constructor() {
     effect(() => this.tema.cocina.set(this.area() === 'cocina'));
+    // Tiempo real automatico: al montarse el panel con sesion (login o recarga). Idempotente.
+    this.tiempoReal.iniciar();
     const dejar = TOPICOS.map((topico) =>
       this.tiempoReal.escuchar(topico, (mensaje) => this.anuncio.set(anunciar(topico, mensaje))),
     );
+
+    const consulta = inject(DOCUMENT).defaultView?.matchMedia?.(CONSULTA_LG);
+    const alCambiar = (): void => this.ancha.set(!!consulta?.matches);
+    alCambiar();
+    consulta?.addEventListener?.('change', alCambiar);
+
     inject(DestroyRef).onDestroy(() => {
       this.tema.cocina.set(false);
       dejar.forEach((d) => d());
+      consulta?.removeEventListener?.('change', alCambiar);
     });
   }
 

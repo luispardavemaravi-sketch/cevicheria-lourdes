@@ -43,7 +43,7 @@ export async function crearMozo(request: APIRequestContext, tokenAdmin: string):
   return login(request, username, PIN);
 }
 
-/** Abre un panel ya con sesion (sin pasar por el login) y toca "Iniciar turno". */
+/** Abre un panel ya con sesion (sin pasar por el login): el tiempo real conecta solo. */
 export async function abrirPanel(
   browser: Browser,
   sesion: Login,
@@ -64,9 +64,8 @@ export async function abrirPanel(
     }),
   );
   const pagina = await contexto.newPage();
-  await pagina.goto(ruta);
   const socket = pagina.waitForEvent('websocket');
-  await pagina.getByRole('button', { name: 'Iniciar turno' }).click();
+  await pagina.goto(ruta);
   await expect(indicador(pagina)).toHaveAttribute('data-estado', 'conectado');
   return { contexto, pagina, socket: await socket };
 }

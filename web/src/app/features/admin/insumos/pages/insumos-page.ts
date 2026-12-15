@@ -193,10 +193,10 @@ import {
           descripcion="Agrega el primer insumo arriba y pulsa Guardar cambios."
         />
       } @else {
-        <ol class="flex flex-col gap-2.5" data-testid="lista-insumos-admin">
+        <ol class="flex flex-col gap-2.5 lg:gap-1.5" data-testid="lista-insumos-admin">
           @for (fila of borrador(); track fila.clave; let idx = $index) {
             <li
-              class="flex flex-wrap items-center gap-3 rounded-2xl p-3.5 shadow-tarjeta ring-1 sm:flex-nowrap"
+              class="flex flex-wrap items-center gap-3 rounded-2xl p-3.5 shadow-tarjeta ring-1 sm:flex-nowrap lg:rounded-xl lg:px-3 lg:py-1.5"
               [class]="
                 duplicados().has(fila.clave) || nombreVacio(fila)
                   ? 'bg-superficie ring-trazo-peligro'

@@ -9,7 +9,13 @@ import {
 } from '@angular/core';
 import { LucideLoaderCircle } from '@lucide/angular';
 
-export type VarianteBoton = 'primario' | 'secundario' | 'exito' | 'peligro' | 'fantasma';
+export type VarianteBoton =
+  | 'primario'
+  | 'secundario'
+  | 'exito'
+  | 'peligro'
+  | 'peligro-suave'
+  | 'fantasma';
 export type TamanoBoton = 'normal' | 'grande';
 
 const VARIANTES: Record<VarianteBoton, string> = {
@@ -19,6 +25,9 @@ const VARIANTES: Record<VarianteBoton, string> = {
     'bg-superficie text-texto shadow-tarjeta ring-1 ring-borde-fuerte hover:bg-superficie-alta hover:ring-enlace',
   exito: 'bg-confirmar text-sobre-confirmar shadow-tarjeta hover:bg-confirmar-hover',
   peligro: 'bg-anular text-sobre-anular shadow-tarjeta hover:bg-anular-hover',
+  /** Accion destructiva discreta (anular cuenta): borde y texto de peligro, sin bloque rojo que invite al clic. */
+  'peligro-suave':
+    'bg-superficie text-tinta-peligro ring-1 ring-trazo-peligro hover:bg-tinte-peligro',
   fantasma:
     'bg-transparent text-enlace ring-1 ring-enlace/40 hover:bg-superficie-alta hover:ring-enlace',
 };

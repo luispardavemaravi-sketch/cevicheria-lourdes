@@ -22,11 +22,15 @@ test.describe('F-06 tiempo real', () => {
   test.skip(!hayStack, 'Requiere el stack (E2E_BASE_URL) y E2E_ADMIN_USERNAME / E2E_ADMIN_PIN');
   test.skip(({ viewport }) => viewport?.width !== 1024, 'Un solo proyecto: mesas compartidas');
 
-  test('sin "Iniciar turno" no hay socket; en el login tampoco', async ({ page }) => {
+  test('en el login no hay socket; al entrar a un panel conecta solo, sin "Iniciar turno"', async ({
+    page,
+  }) => {
     const sockets: string[] = [];
     page.on('websocket', (ws) => sockets.push(ws.url()));
     await page.goto('/login');
     await expect(page.getByRole('heading', { name: 'Bienvenido' })).toBeVisible();
+    await page.waitForTimeout(1_000);
+    expect(sockets).toEqual([]);
 
     const sesion = await login(page.request, admin.username, admin.pin);
     await page.evaluate(
@@ -34,17 +38,22 @@ test.describe('F-06 tiempo real', () => {
       JSON.stringify(sesion),
     );
     await page.goto('/caja');
-    await expect(page.getByRole('button', { name: 'Iniciar turno' })).toBeVisible();
-    await page.waitForTimeout(1_500);
-    expect(sockets).toEqual([]);
-
-    await page.getByRole('button', { name: 'Iniciar turno' }).click();
     await expect(indicador(page)).toHaveAttribute('data-estado', 'conectado');
+    await expect(page.getByText('Tu turno a�n no empieza')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Iniciar turno' })).toHaveCount(0);
     expect(sockets).toHaveLength(1);
     // El JWT viaja en el frame CONNECT, nunca en la URL.
     expect(sockets[0]).toMatch(/^ws:\/\/[^?]+\/ws$/);
-  });
 
+    // Tras un F5 el audio vuelve a bloquearse: la cabecera lo ofrece y el primer toque lo desbloquea.
+    await page.reload();
+    await expect(indicador(page)).toHaveAttribute('data-estado', 'conectado');
+    const activar = page.getByRole('button', { name: 'Activar sonido' });
+    if (await activar.isVisible()) {
+      await page.locator('main').click({ position: { x: 5, y: 5 } });
+      await expect(activar).toHaveCount(0);
+    }
+  });
   test('lo que ADMIN hace por REST le llega al mozo en vivo, sin recargar', async ({
     browser,
     request,

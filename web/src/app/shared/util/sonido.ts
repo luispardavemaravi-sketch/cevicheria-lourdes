@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 
 export type TipoSonido = 'comanda' | 'anulado' | 'aviso-normal' | 'aviso-urgente';
 
@@ -41,32 +41,58 @@ type VentanaAudio = Window & {
 };
 
 /**
- * Audio de alertas en el kiosko (CLAUDE.md, regla 13). El navegador bloquea el audio hasta un gesto previo:
- * "Iniciar turno" llama a `activar()` para desbloquear el AudioContext. Sin soporte (jsdom o navegador sin audio)
- * simplemente no suena y nunca lanza.
+ * Audio de alertas (CLAUDE.md, regla 13). El navegador bloquea el audio hasta un gesto previo. El tiempo real
+ * arranca solo, asi que el audio se desbloquea con el primer gesto: el boton "Entrar" del login (`activar()`) o,
+ * tras un F5, el primer toque o tecla en la app (un oyente global unico). Mientras siga bloqueado, `bloqueado()`
+ * es true y la cabecera ofrece "Activar sonido". Sin soporte (jsdom o navegador sin audio) no suena, nunca lanza
+ * y tampoco se considera bloqueado.
  */
 @Injectable({ providedIn: 'root' })
 export class SonidoService {
   private readonly ventana = inject(DOCUMENT).defaultView as VentanaAudio | null;
   private readonly habilitado = signal(false);
+  private readonly corriendo = signal(false);
   private contexto: AudioContext | null = null;
+  private readonly soportado: boolean;
 
   readonly activo = this.habilitado.asReadonly();
+  /** El navegador aun no dejo sonar: falta un gesto del usuario. Falso si no hay soporte de audio. */
+  readonly bloqueado = computed(() => this.soportado && !this.corriendo());
 
   constructor() {
+    const documento = inject(DOCUMENT);
+    this.soportado = !!(this.ventana?.AudioContext ?? this.ventana?.webkitAudioContext);
+    if (this.soportado && documento?.addEventListener) {
+      const alGesto = (): void => {
+        documento.removeEventListener('pointerdown', alGesto, true);
+        documento.removeEventListener('keydown', alGesto, true);
+        this.activar();
+      };
+      // Un solo oyente global (una vez): el primer toque o tecla tras un F5 desbloquea el audio.
+      documento.addEventListener('pointerdown', alGesto, { capture: true, once: true });
+      documento.addEventListener('keydown', alGesto, { capture: true, once: true });
+      inject(DestroyRef).onDestroy(() => {
+        documento.removeEventListener('pointerdown', alGesto, true);
+        documento.removeEventListener('keydown', alGesto, true);
+      });
+    }
     inject(DestroyRef).onDestroy(() => {
       void this.contexto?.close?.().catch(() => undefined);
       this.contexto = null;
     });
   }
 
-  /** Llamar dentro del gesto "Iniciar turno" para habilitar las alertas sonoras. */
+  /** Llamar dentro de un gesto del usuario (Entrar, primer toque, "Activar sonido") para habilitar las alertas. */
   activar(): void {
     this.habilitado.set(true);
     const ctx = this.obtenerContexto();
-    if (ctx && ctx.state === 'suspended') {
-      void ctx.resume?.().catch(() => undefined);
+    if (!ctx) {
+      return;
     }
+    if (ctx.state === 'suspended') {
+      void ctx.resume?.().then(() => this.corriendo.set(ctx.state === 'running'), () => undefined);
+    }
+    this.corriendo.set(ctx.state === 'running');
   }
 
   /** Reproduce el tono del evento si el audio fue activado con un gesto previo. */
@@ -110,8 +136,10 @@ export class SonidoService {
       return null;
     }
     try {
-      this.contexto = new Fabrica();
-      return this.contexto;
+      const ctx = new Fabrica();
+      ctx.addEventListener?.('statechange', () => this.corriendo.set(ctx.state === 'running'));
+      this.contexto = ctx;
+      return ctx;
     } catch {
       return null;
     }

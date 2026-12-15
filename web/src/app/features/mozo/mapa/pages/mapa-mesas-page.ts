@@ -112,6 +112,8 @@ const CASILLAS = Array.from({ length: 14 }, (_, i) => i + 1);
       </section>
     }
 
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-start">
+    <div class="flex min-w-0 flex-col gap-4 xl:col-span-8">
     @if (mesas.error(); as error) {
       <div
         role="alert"
@@ -131,7 +133,7 @@ const CASILLAS = Array.from({ length: 14 }, (_, i) => i + 1);
         />
       } @else {
         <ul
-          class="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7"
+          class="grid grid-cols-2 gap-3 sm:grid-cols-4"
           aria-label="Mesas del local"
         >
           @for (mesa of lista; track mesa.numero; let i = $index) {
@@ -151,16 +153,20 @@ const CASILLAS = Array.from({ length: 14 }, (_, i) => i + 1);
     } @else {
       <div aria-busy="true" data-testid="cargando-mesas">
         <p class="sr-only">Cargando mesas</p>
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7" aria-hidden="true">
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-hidden="true">
           @for (n of casillas; track n) {
-            <div class="shimmer aspect-4/3 min-h-36 rounded-3xl bg-esqueleto"></div>
+            <div class="shimmer aspect-4/3 min-h-32 rounded-2xl bg-esqueleto"></div>
           }
         </div>
       </div>
     }
+    </div>
 
-    <!-- HU-28: avisar a cocina que falta un insumo. -->
-    <app-cuadricula-avisos class="mt-4" />
+    <!-- HU-28: avisar a cocina que falta un insumo. En xl va al costado, siempre a la vista. -->
+    <aside aria-label="Avisar a cocina" class="xl:sticky xl:top-4 xl:col-span-4">
+      <app-cuadricula-avisos />
+    </aside>
+    </div>
   `,
 })
 export class MapaMesasPage {

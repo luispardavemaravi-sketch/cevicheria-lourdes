@@ -5,7 +5,9 @@ import { sesionDe } from '../../../testing/sesiones';
 import { routes } from '../../app.routes';
 import { AuthStore, CLAVE_SESION } from '../auth/auth.store';
 import type { Rol } from '../auth/sesion';
+import { FABRICA_CONEXION_STOMP, type FabricaConexionStomp } from '../realtime/cliente-stomp';
 import { ConexionService } from '../realtime/conexion.service';
+import { TiempoRealService } from '../realtime/tiempo-real.service';
 import { CLASE_TEMA_COCINA, CLASE_TEMA_OSCURO } from '../tema/tema.service';
 // Las rutas son lazy: precargarlas a nivel de modulo evita que la importacion en jsdom agote el timeout de un hook.
 import './layout-panel';
@@ -16,8 +18,16 @@ describe('LayoutPanel', () => {
 
   beforeEach(async () => {
     localStorage.clear();
+    const fabricaFalsa: FabricaConexionStomp = (o) => ({
+      abrir: () => o.alConectar(),
+      cerrar: () => undefined,
+      suscribir: () => undefined,
+    });
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes, withComponentInputBinding())],
+      providers: [
+        provideRouter(routes, withComponentInputBinding()),
+        { provide: FABRICA_CONEXION_STOMP, useValue: fabricaFalsa },
+      ],
     });
     harness = await RouterTestingHarness.create();
   });
@@ -52,6 +62,9 @@ describe('LayoutPanel', () => {
     const botones = [...(cabecera?.querySelectorAll('button') ?? [])];
     expect(botones.map((b) => texto(b))).toEqual(['Ddiego Mozo, cuenta y tema', 'Salir']);
     expect(texto(vista.querySelector('h1'))).toBe('Mesas');
+    // El tiempo real arranca solo, sin banner "Tu turno aún no empieza".
+    expect(TestBed.inject(TiempoRealService).estado()).toBe('conectado');
+    expect(texto(vista)).not.toContain('Tu turno aún no empieza');
   });
 
   it('el indicador sigue al ConexionService', async () => {

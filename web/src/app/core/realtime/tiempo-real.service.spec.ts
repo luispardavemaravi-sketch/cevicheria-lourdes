@@ -93,7 +93,7 @@ describe('TiempoRealService', () => {
     vi.restoreAllMocks();
   });
 
-  it('no abre ningun socket hasta el gesto "Iniciar turno"', () => {
+  it('no abre ningun socket hasta que el panel llame a iniciar()', () => {
     preparar('MOZO');
     vi.advanceTimersByTime(60_000);
 
@@ -101,15 +101,15 @@ describe('TiempoRealService', () => {
     expect(servicio.estado()).toBe('inactivo');
   });
 
-  it('sin sesion, "Iniciar turno" no hace nada', () => {
-    servicio.iniciarTurno();
+  it('sin sesion, iniciar() no hace nada', () => {
+    servicio.iniciar();
 
     expect(conexiones).toHaveLength(0);
   });
 
   it('usa el mismo origen con la ruta de config.json y manda el JWT aparte, nunca en la URL', () => {
     preparar('MOZO');
-    servicio.iniciarTurno();
+    servicio.iniciar();
 
     expect(ultima().opciones.url).toBe(`ws://${location.host}/ws`);
     expect(ultima().opciones.url).not.toContain('jwt');
@@ -123,7 +123,7 @@ describe('TiempoRealService', () => {
     ['ADMIN', ['/topic/cocina', '/topic/avisos', '/topic/mesas', '/topic/pedidos-listos']],
   ] as const)('%s se suscribe solo a lo que el backend le permite', (rol, topicos) => {
     preparar(rol);
-    servicio.iniciarTurno();
+    servicio.iniciar();
     ultima().conectar();
 
     expect([...ultima().suscripciones.keys()]).toEqual(topicos);
@@ -133,7 +133,7 @@ describe('TiempoRealService', () => {
     const indicador = TestBed.inject(ConexionService);
     preparar('MOZO');
 
-    servicio.iniciarTurno();
+    servicio.iniciar();
     expect(indicador.estado()).toBe('reconectando');
     ultima().conectar();
     expect(servicio.estado()).toBe('conectado');
@@ -147,7 +147,7 @@ describe('TiempoRealService', () => {
 
   it('reintenta con backoff exponencial 1 s, 2 s, 4 s... hasta 30 s, y vuelve a 1 s al conectar', () => {
     preparar('MOZO');
-    servicio.iniciarTurno();
+    servicio.iniciar();
     const esperas: number[] = [];
 
     for (let i = 0; i < 7; i++) {
@@ -180,7 +180,7 @@ describe('TiempoRealService', () => {
 
   it('al volver la red reintenta en seguida, sin esperar el backoff', () => {
     preparar('MOZO');
-    servicio.iniciarTurno();
+    servicio.iniciar();
     for (let i = 0; i < 5; i++) {
       ultima().caer();
       vi.advanceTimersByTime(ESPERA_MAXIMA_MS);
@@ -197,7 +197,7 @@ describe('TiempoRealService', () => {
     preparar('MOZO');
     const resincronizar = vi.fn();
     servicio.alResincronizar(resincronizar);
-    servicio.iniciarTurno();
+    servicio.iniciar();
 
     ultima().conectar();
     expect(resincronizar).toHaveBeenCalledTimes(1);
@@ -215,7 +215,7 @@ describe('TiempoRealService', () => {
     preparar('MOZO');
     const oyente = vi.fn();
     servicio.escuchar('/topic/mesas', oyente);
-    servicio.iniciarTurno();
+    servicio.iniciar();
     ultima().conectar();
 
     ultima().recibir('/topic/mesas', MESA_OCUPADA);
@@ -228,7 +228,7 @@ describe('TiempoRealService', () => {
     preparar('MOZO');
     const oyente = vi.fn();
     servicio.escuchar('/topic/mesas', oyente);
-    servicio.iniciarTurno();
+    servicio.iniciar();
     ultima().conectar();
 
     ultima().recibir('/topic/mesas', { tipo: 'OTRA_COSA', mesa: 3 });
@@ -243,7 +243,7 @@ describe('TiempoRealService', () => {
 
   it('en logout cierra el socket, no reintenta y no vuelve a conectar solo', () => {
     preparar('MOZO');
-    servicio.iniciarTurno();
+    servicio.iniciar();
     ultima().conectar();
     const conexion = ultima();
 
@@ -256,9 +256,9 @@ describe('TiempoRealService', () => {
     expect(servicio.estado()).toBe('inactivo');
   });
 
-  it('si cambia el usuario cierra el socket del anterior y espera un nuevo "Iniciar turno"', () => {
+  it('si cambia el usuario cierra el socket del anterior y espera un nuevo iniciar()', () => {
     preparar('MOZO');
-    servicio.iniciarTurno();
+    servicio.iniciar();
     ultima().conectar();
     const delMozo = ultima();
 
@@ -267,7 +267,7 @@ describe('TiempoRealService', () => {
 
     expect(delMozo.cerrada).toBe(true);
     expect(servicio.activo()).toBe(false);
-    servicio.iniciarTurno();
+    servicio.iniciar();
     expect(ultima().opciones.token).toBe('jwt.cocina');
   });
 
@@ -275,7 +275,7 @@ describe('TiempoRealService', () => {
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const aviso = vi.spyOn(TestBed.inject(ToastService), 'aviso');
     preparar('MOZO');
-    servicio.iniciarTurno();
+    servicio.iniciar();
 
     ultima().rechazar('CREDENCIALES_INVALIDAS');
     vi.advanceTimersByTime(60_000);
@@ -291,7 +291,7 @@ describe('TiempoRealService', () => {
   it('base caida (SERVICIO_NO_DISPONIBLE): no cierra sesion, muestra "Sin conexion" y reintenta', () => {
     const indicador = TestBed.inject(ConexionService);
     preparar('MOZO');
-    servicio.iniciarTurno();
+    servicio.iniciar();
 
     ultima().rechazar('SERVICIO_NO_DISPONIBLE');
 
@@ -307,7 +307,7 @@ describe('TiempoRealService', () => {
 
   it('ignora lo que llega de una conexion vieja (ya reemplazada)', () => {
     preparar('MOZO');
-    servicio.iniciarTurno();
+    servicio.iniciar();
     const vieja = ultima();
     vieja.caer();
     vi.advanceTimersByTime(ESPERA_INICIAL_MS);

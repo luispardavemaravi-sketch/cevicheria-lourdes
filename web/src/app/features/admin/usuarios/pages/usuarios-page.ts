@@ -8,7 +8,9 @@ import {
 } from '@angular/core';
 import {
   LucideCheck,
+  LucideKeyRound,
   LucidePlus,
+  LucidePowerOff,
   LucideRefreshCw,
   LucideShield,
   LucideTriangleAlert,
@@ -46,7 +48,9 @@ import { DialogoPin } from '../ui/dialogo-pin/dialogo-pin';
     DialogoCrearUsuario,
     DialogoPin,
     LucideCheck,
+    LucideKeyRound,
     LucidePlus,
+    LucidePowerOff,
     LucideRefreshCw,
     LucideShield,
     LucideTriangleAlert,
@@ -105,40 +109,57 @@ import { DialogoPin } from '../ui/dialogo-pin/dialogo-pin';
           descripcion="Crea un usuario para habilitar el acceso del personal."
         />
       } @else {
-        <ul class="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="lista-usuarios">
+        <div
+          class="hidden grid-cols-12 items-center gap-4 px-4 text-sm font-semibold text-texto-suave lg:grid"
+          aria-hidden="true"
+        >
+          <span class="col-span-4">Usuario</span>
+          <span class="col-span-3">Rol</span>
+          <span class="col-span-2">Estado</span>
+          <span class="col-span-3 text-right">Acciones</span>
+        </div>
+        <ul
+          class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1 lg:gap-1.5"
+          data-testid="lista-usuarios"
+        >
           @for (u of items; track u.id) {
             <li
-              class="flex flex-col justify-between gap-3 rounded-2xl p-4 shadow-tarjeta ring-1 ring-borde"
+              class="grid grid-cols-12 items-center gap-x-3 gap-y-2.5 rounded-2xl p-4 shadow-tarjeta ring-1 ring-borde lg:gap-x-4 lg:rounded-xl lg:px-4 lg:py-1.5"
               [class]="u.activo ? 'bg-superficie' : 'bg-superficie-alta'"
               [attr.data-testid]="'usuario-' + u.id"
             >
-              <div class="flex items-start justify-between gap-3">
-                <div class="flex min-w-0 flex-col gap-0.5">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <h2 class="truncate text-lg font-bold text-texto">{{ u.nombre }}</h2>
-                    @if (u.id === miId()) {
-                      <span class="rounded-full bg-tinte-info px-2.5 py-0.5 text-sm font-semibold text-tinta-info">
-                        Tú
-                      </span>
-                    }
-                  </div>
-                  <p class="truncate text-sm text-texto-suave">
-                    &#64;{{ u.username }} ·
-                    <span class="inline-flex items-center gap-1 font-medium text-texto">
-                      @if (u.rol === 'ADMIN') {
-                        <svg lucideShield class="size-3.5 shrink-0 text-enlace" aria-hidden="true"></svg>
-                      }
-                      {{ rolDe(u) }}
+              <div class="col-span-8 flex min-w-0 flex-col gap-0.5 lg:col-span-4">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="truncate text-lg font-bold text-texto lg:text-base">{{ u.nombre }}</h2>
+                  @if (u.id === miId()) {
+                    <span
+                      class="rounded-full bg-tinte-info px-2.5 py-0.5 text-sm font-semibold text-tinta-info"
+                    >
+                      Tú
                     </span>
-                  </p>
+                  }
                 </div>
+                <p class="truncate text-sm text-texto-suave">&#64;{{ u.username }}</p>
+              </div>
 
+              <div class="col-span-4 justify-self-end lg:order-3 lg:col-span-2 lg:justify-self-start">
                 <app-badge-estado [tono]="u.activo ? 'libre' : 'neutro'">
                   {{ u.activo ? 'Activo' : 'Inactivo' }}
                 </app-badge-estado>
               </div>
 
-              <div class="flex flex-wrap items-center justify-end gap-2 border-t border-borde pt-3">
+              <p
+                class="col-span-12 inline-flex items-center gap-1 text-sm font-medium text-texto lg:order-2 lg:col-span-3"
+              >
+                @if (u.rol === 'ADMIN') {
+                  <svg lucideShield class="size-3.5 shrink-0 text-enlace" aria-hidden="true"></svg>
+                }
+                {{ rolDe(u) }}
+              </p>
+
+              <div
+                class="col-span-12 flex flex-wrap items-center justify-end gap-2 border-t border-borde pt-3 lg:order-4 lg:col-span-3 lg:border-t-0 lg:pt-0"
+              >
                 <button
                   appBoton
                   type="button"
@@ -147,19 +168,21 @@ import { DialogoPin } from '../ui/dialogo-pin/dialogo-pin';
                   [deshabilitado]="cambiandoEstado() === u.id"
                   (click)="abrirPin(u)"
                 >
-                  Cambiar PIN
+                  <svg lucideKeyRound class="size-4 shrink-0" aria-hidden="true"></svg>
+                  <span class="lg:sr-only xl:not-sr-only">Cambiar PIN</span>
                 </button>
                 @if (u.activo) {
                   <button
                     appBoton
                     type="button"
-                    variante="peligro"
+                    variante="peligro-suave"
                     [attr.aria-label]="'Desactivar a ' + u.nombre"
                     [cargando]="cambiandoEstado() === u.id"
                     [deshabilitado]="cambiandoEstado() !== null && cambiandoEstado() !== u.id"
                     (click)="cambiarActivo(u, false)"
                   >
-                    Desactivar
+                    <svg lucidePowerOff class="size-4 shrink-0" aria-hidden="true"></svg>
+                    <span class="lg:sr-only xl:not-sr-only">Desactivar</span>
                   </button>
                 } @else {
                   <button
@@ -171,8 +194,8 @@ import { DialogoPin } from '../ui/dialogo-pin/dialogo-pin';
                     [deshabilitado]="cambiandoEstado() !== null && cambiandoEstado() !== u.id"
                     (click)="cambiarActivo(u, true)"
                   >
-                    <svg lucideCheck class="size-5 shrink-0" aria-hidden="true"></svg>
-                    Reactivar
+                    <svg lucideCheck class="size-4 shrink-0" aria-hidden="true"></svg>
+                    <span class="lg:sr-only xl:not-sr-only">Reactivar</span>
                   </button>
                 }
               </div>

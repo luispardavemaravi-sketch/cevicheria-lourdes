@@ -5,6 +5,59 @@ export { expect } from '@playwright/test';
 /** Token de las sesiones sembradas a mano en las e2e (no es un JWT: el servidor real lo rechazaria con 401). */
 export const TOKEN_FALSO = 'jwt.e2e';
 
+/**
+ * El tiempo real arranca solo al entrar a un panel. Con una sesion falsa (TOKEN_FALSO) el servidor real rechazaria
+ * el CONNECT (CREDENCIALES_INVALIDAS) y la app cerraria la sesion, asi que en esas sesiones `WebSocket` se
+ * reemplaza por un servidor STOMP minimo que acepta el CONNECT. Con un JWT real no se toca nada.
+ */
+function simularSocketDeSesionFalsa(token: string): void {
+  class SocketFalso extends EventTarget {
+    static readonly CONNECTING = 0;
+    static readonly OPEN = 1;
+    static readonly CLOSING = 2;
+    static readonly CLOSED = 3;
+    readonly CONNECTING = 0;
+    readonly OPEN = 1;
+    readonly CLOSING = 2;
+    readonly CLOSED = 3;
+    readyState = 0;
+    binaryType = 'blob';
+    protocol = 'v12.stomp';
+    extensions = '';
+    bufferedAmount = 0;
+    onopen: ((e: Event) => void) | null = null;
+    onmessage: ((e: MessageEvent) => void) | null = null;
+    onclose: ((e: CloseEvent) => void) | null = null;
+    onerror: ((e: Event) => void) | null = null;
+    constructor(readonly url: string) {
+      super();
+      setTimeout(() => {
+        this.readyState = 1;
+        this.onopen?.(new Event('open'));
+      }, 0);
+    }
+    send(datos: string): void {
+      if (typeof datos === 'string' && datos.startsWith('CONNECT')) {
+        setTimeout(() => {
+          const cuerpo = 'CONNECTED\nversion:1.2\nheart-beat:0,0\n\n\0';
+          this.onmessage?.(new MessageEvent('message', { data: cuerpo }));
+        }, 0);
+      }
+    }
+    close(): void {
+      this.readyState = 3;
+      this.onclose?.(new CloseEvent('close'));
+    }
+  }
+  const Real = window.WebSocket;
+  function Envoltura(this: unknown, url: string | URL, protocolos?: string | string[]): unknown {
+    // La sesion puede sembrarse despues de este script: se decide al abrir cada socket.
+    const falsa = !!localStorage.getItem('cl.sesion')?.includes(`"${token}"`);
+    return falsa ? new SocketFalso(String(url)) : new Real(url, protocolos);
+  }
+  Object.assign(Envoltura, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3, prototype: Real.prototype });
+  (window as unknown as { WebSocket: unknown }).WebSocket = Envoltura;
+}
 /** Las 14 mesas libres (GET /mesas), lo que ve un local recien abierto. */
 export function mesasLibres(): object[] {
   return Array.from({ length: 14 }, (_, i) => ({
@@ -113,6 +166,7 @@ async function simular(ruta: Route): Promise<void> {
 export const test = base.extend({
   page: async ({ page }, use) => {
     await page.addInitScript(() => sessionStorage.setItem('cl.splash-visto', '1'));
+    await page.addInitScript(simularSocketDeSesionFalsa, TOKEN_FALSO);
     await page.route('**/api/v1/**', simular);
     await use(page);
   },

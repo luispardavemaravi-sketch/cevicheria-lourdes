@@ -414,7 +414,7 @@ test.describe('F-19 carta contra el stack real', () => {
     await expect(page.getByTestId('lista-carta')).toContainText('31.00');
 
     await page.getByRole('button', { name: `Dar de baja ${nombrePlato}` }).click();
-    await expect(page.getByText(nombrePlato)).toHaveCount(0);
+    await expect(page.getByTestId('lista-carta').getByText(nombrePlato)).toHaveCount(0);
 
     const rActivos = await request.get('/api/v1/productos?size=100', {
       headers: { Authorization: `Bearer ${sesionAdmin.token}` },
@@ -430,8 +430,8 @@ test.describe('F-19 carta contra el stack real', () => {
     await expect(page.getByTestId('lista-carta')).toContainText(nombrePlato);
 
     await page.getByRole('button', { name: `Dar de baja ${nombrePlato}` }).click();
-    await expect(page.getByText(nombrePlato)).toHaveCount(0);
+    await expect(page.getByTestId('lista-carta').getByText(nombrePlato)).toHaveCount(0);
     await page.getByRole('button', { name: `Dar de baja ${nombreBebida}` }).click();
-    await expect(page.getByText(nombreBebida)).toHaveCount(0);
+    await expect(page.getByTestId('lista-carta').getByText(nombreBebida)).toHaveCount(0);
   });
 });

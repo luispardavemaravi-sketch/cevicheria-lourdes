@@ -134,7 +134,7 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 - HU-16 Marcar ENTREGADO + aviso al mozo en `/topic/pedidos-listos`.
 - HU-26 Ranking de platos por rango de fechas.
 
-**Backlog (no implementar salvo pedido):** HU-20 pago mixto, HU-27 pedidos por hora, HU-32 cerrar las sesiones WebSocket del usuario al revocar sus credenciales (issue #37, después del go-live).
+**Backlog (no implementar salvo pedido):** HU-27 pedidos por hora, HU-32 cerrar las sesiones WebSocket del usuario al revocar sus credenciales (issue #37, después del go-live). (HU-20 pago mixto ya implementada.)
 
 ## API (`/api/v1`)
 
@@ -207,7 +207,7 @@ Se sirve con Nginx en docker-compose: `/` → build; `/api` y `/ws` → proxy a 
 ### Comandos
 
 - `cd web && npm ci && npm run lint && npm test && npm run build`
-- `npm run e2e` (necesita `docker compose --env-file ../.env --profile full up -d --build`).
+- `npm run e2e:aislado` (recomendado y obligatorio en desarrollo local): levanta un stack Docker descartable (`infra/docker-compose.e2e.yml`, proyecto `cevicheria-e2e`, PostgreSQL en `tmpfs`, puerto `18080`), corre Playwright y siempre destruye contenedores/volúmenes al terminar. **Prohibido correr `npm run e2e` contra la base PostgreSQL local principal** para evitar contaminarla con datos `@e2e.*`.
 - `npm run api:types` regenera `src/app/core/api/schema.d.ts` desde la API local.
 
 ### Estructura

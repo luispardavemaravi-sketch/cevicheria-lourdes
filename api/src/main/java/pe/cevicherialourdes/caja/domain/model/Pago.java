@@ -1,6 +1,7 @@
 package pe.cevicherialourdes.caja.domain.model;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 
 import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
@@ -40,6 +41,58 @@ public final class Pago {
         this.nroOperacion = nroOperacion;
         this.cobradoPor = cobradoPor;
         this.registradoEn = Objects.requireNonNull(registradoEn, "registradoEn");
+    }
+
+    /**
+     * HU-19 / HU-20: registra un cobro simple (EFECTIVO o YAPE) o MIXTO (EFECTIVO + YAPE, RN-07 y RN-08).
+     * Devuelve 1 pago en cobro simple y 2 pagos [EFECTIVO, YAPE] en cobro mixto.
+     */
+    public static List<Pago> registrarCobro(CuentaPorCobrar cuenta, Long cajaId, ModalidadCobro modalidad,
+                                            Dinero recibido, String nroOperacion, Dinero montoEfectivo,
+                                            Dinero montoYape, Long cobradoPor, Instant ahora) {
+        Objects.requireNonNull(cuenta, "cuenta");
+        Objects.requireNonNull(modalidad, "modalidad");
+        Objects.requireNonNull(cobradoPor, "cobradoPor");
+        Dinero total = cuenta.total();
+        if (!total.esPositivo()) {
+            throw new ReglaNegocioException("CUENTA_SIN_CONSUMO",
+                    "La cuenta " + cuenta.id() + " no tiene nada que cobrar");
+        }
+        if (modalidad != ModalidadCobro.MIXTO) {
+            if (montoEfectivo != null || montoYape != null) {
+                throw new ReglaNegocioException("MONTO_SOLO_EN_MIXTO",
+                        "montoEfectivo y montoYape solo aplican al pago MIXTO");
+            }
+            return switch (modalidad) {
+                case EFECTIVO -> List.of(enEfectivo(cuenta.id(), cajaId, total, recibido, nroOperacion, cobradoPor,
+                        ahora));
+                case YAPE -> List.of(conYape(cuenta.id(), cajaId, total, recibido, nroOperacion, cobradoPor, ahora));
+                case MIXTO -> throw new IllegalStateException();
+            };
+        }
+        if (montoEfectivo == null || !montoEfectivo.esPositivo() || montoYape == null || !montoYape.esPositivo()) {
+            throw new ReglaNegocioException("MONTO_MIXTO_INVALIDO",
+                    "En pago mixto debes indicar montoEfectivo y montoYape mayores que 0");
+        }
+        Dinero suma = montoEfectivo.sumar(montoYape);
+        if (!suma.equals(total)) {
+            throw new ReglaNegocioException("SUMA_PAGOS_NO_COINCIDE",
+                    "La suma S/ " + suma + " debe coincidir exactamente con el total S/ " + total + " (RN-07)");
+        }
+        if (recibido == null) {
+            throw new ReglaNegocioException("RECIBIDO_REQUERIDO",
+                    "En efectivo indica cuanto entrego el cliente (RN-08)");
+        }
+        if (!recibido.esMayorOIgualQue(montoEfectivo)) {
+            throw new ReglaNegocioException("EFECTIVO_INSUFICIENTE",
+                    "Recibido S/ " + recibido + " es menor que el monto en efectivo S/ " + montoEfectivo + " (RN-08)");
+        }
+        String nro = validarNroOperacion(nroOperacion);
+        Pago parteEfectivo = new Pago(null, cuenta.id(), cajaId, MetodoPago.EFECTIVO, montoEfectivo, recibido,
+                recibido.restar(montoEfectivo), null, cobradoPor, ahora);
+        Pago parteYape = new Pago(null, cuenta.id(), cajaId, MetodoPago.YAPE, montoYape, null, null, nro, cobradoPor,
+                ahora);
+        return List.of(parteEfectivo, parteYape);
     }
 
     /**
@@ -86,12 +139,17 @@ public final class Pago {
             throw new ReglaNegocioException("RECIBIDO_SOLO_EFECTIVO",
                     "Con Yape se cobra el total exacto: no se indica monto recibido");
         }
+        String nro = validarNroOperacion(nroOperacion);
+        return new Pago(null, cuentaId, cajaId, MetodoPago.YAPE, total, null, null, nro, cobradoPor, ahora);
+    }
+
+    private static String validarNroOperacion(String nroOperacion) {
         String nro = nroOperacion == null || nroOperacion.isBlank() ? null : nroOperacion.strip();
         if (nro != null && (nro.length() > NRO_OPERACION_MAX || !nro.chars().allMatch(Character::isDigit))) {
             throw new ReglaNegocioException("NRO_OPERACION_INVALIDO",
                     "El numero de operacion de Yape tiene solo digitos (maximo " + NRO_OPERACION_MAX + ")");
         }
-        return new Pago(null, cuentaId, cajaId, MetodoPago.YAPE, total, null, null, nro, cobradoPor, ahora);
+        return nro;
     }
 
     public static Pago reconstituir(Long id, Long cuentaId, Long cajaId, MetodoPago metodo, Dinero monto,

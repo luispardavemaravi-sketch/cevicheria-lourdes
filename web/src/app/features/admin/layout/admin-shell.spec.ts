@@ -19,6 +19,7 @@ describe('AdminShell', () => {
       href: a.getAttribute('href'),
     }));
     expect(enlaces).toEqual([
+      { texto: 'Reportes', href: '/admin/reportes' },
       { texto: 'Usuarios', href: '/admin' },
       { texto: 'Carta', href: '/admin/carta' },
       { texto: 'Insumos', href: '/admin/insumos' },

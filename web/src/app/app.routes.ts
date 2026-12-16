@@ -92,6 +92,12 @@ export const routes: Routes = [
         import('./features/admin/layout/admin-shell').then((m) => m.AdminShell),
       children: [
         {
+          path: 'reportes',
+          title: 'Reportes · Cevichería Lourdes',
+          loadComponent: () =>
+            import('./features/admin/reportes/pages/reportes-page').then((m) => m.ReportesPage),
+        },
+        {
           path: '',
           title: 'Usuarios · Cevichería Lourdes',
           loadComponent: () =>

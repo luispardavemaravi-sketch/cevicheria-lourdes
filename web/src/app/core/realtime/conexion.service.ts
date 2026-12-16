@@ -15,7 +15,9 @@ export class ConexionService {
   );
   private readonly tiempoReal = signal<EstadoConexion | null>(null);
 
-  readonly estado = computed(() => this.tiempoReal() ?? this.red());
+  readonly estado = computed(() =>
+    this.red() === 'sin-conexion' ? 'sin-conexion' : (this.tiempoReal() ?? this.red()),
+  );
 
   constructor() {
     const enLinea = (): void => this.red.set('conectado');

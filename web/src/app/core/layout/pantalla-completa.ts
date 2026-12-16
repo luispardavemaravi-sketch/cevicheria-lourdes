@@ -15,11 +15,11 @@ import { LucideMaximize } from '@lucide/angular';
     @if (disponible && !completa()) {
       <button
         type="button"
-        class="press inline-flex min-h-toque items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-white ring-1 ring-vidrio-borde hover:bg-vidrio"
+        class="press inline-flex min-h-toque min-w-toque items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-white ring-1 ring-vidrio-borde hover:bg-vidrio"
         (click)="pedir()"
       >
         <svg lucideMaximize class="size-5 shrink-0" aria-hidden="true"></svg>
-        Pantalla completa
+        <span class="sr-only sm:not-sr-only">Pantalla completa</span>
       </button>
     }
   `,

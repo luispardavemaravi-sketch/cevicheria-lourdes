@@ -18,5 +18,8 @@ COPY --chmod=755 nginx/40-config-json.sh /docker-entrypoint.d/40-config-json.sh
 ENV API_UPSTREAM=api:8080 \
     COCINA_ESPERA_AMBAR_MIN=10 \
     COCINA_ESPERA_ROJO_MIN=20 \
-    AVISO_LISTO_VISIBLE_SEG=30
+    AVISO_LISTO_VISIBLE_SEG=30 \
+    YAPE_TITULAR="" \
+    YAPE_NUMERO="" \
+    YAPE_QR_RUTA=/qr-yape.png
 EXPOSE 8080

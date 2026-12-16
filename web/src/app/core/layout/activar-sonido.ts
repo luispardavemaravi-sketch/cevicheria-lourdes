@@ -16,11 +16,11 @@ import { SonidoService } from '../../shared/util/sonido';
     @if (sonido.bloqueado()) {
       <button
         type="button"
-        class="press inline-flex min-h-toque items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-white ring-1 ring-vidrio-borde hover:bg-vidrio"
+        class="press inline-flex min-h-toque min-w-toque items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-white ring-1 ring-vidrio-borde hover:bg-vidrio"
         (click)="sonido.activar()"
       >
         <svg lucideVolumeX class="size-5 shrink-0" aria-hidden="true"></svg>
-        Activar sonido
+        <span class="sr-only sm:not-sr-only">Activar sonido</span>
       </button>
     }
   `,

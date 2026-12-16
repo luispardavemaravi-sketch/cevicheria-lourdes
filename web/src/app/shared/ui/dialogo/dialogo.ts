@@ -60,7 +60,7 @@ export type ModoDialogo = 'centro' | 'hoja';
             <svg lucideX class="size-5"></svg>
           </button>
         </header>
-        <div class="min-h-0 flex-1 overflow-y-auto text-texto"><ng-content /></div>
+        <div class="min-h-0 flex-1 overflow-y-auto text-texto" tabindex="0"><ng-content /></div>
         <footer class="flex shrink-0 flex-col-reverse gap-2 empty:hidden sm:flex-row sm:justify-end">
           <ng-content select="[acciones]" />
         </footer>

@@ -14,12 +14,14 @@ import {
 import {
   LucideBanknote,
   LucideCircleCheck,
+  LucideQrCode,
   LucideRefreshCw,
   LucideSmartphone,
 } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { mensajeDeError } from '../../../../core/errores/mensajes';
 import { leerCuenta, rutaCuenta, type Cuenta } from '../../../mozo/cuenta/data-access/cuenta';
+import { DialogoPrecuenta } from '../../../mozo/cuenta/ui/dialogo-precuenta/dialogo-precuenta';
 import { Boton } from '../../../../shared/ui/boton/boton';
 import { Dialogo } from '../../../../shared/ui/dialogo/dialogo';
 import { TecladoNumerico } from '../../../../shared/ui/teclado-numerico/teclado-numerico';
@@ -47,10 +49,12 @@ import {
   selector: 'app-dialogo-cobro',
   imports: [
     Dialogo,
+    DialogoPrecuenta,
     Boton,
     TecladoNumerico,
     LucideBanknote,
     LucideCircleCheck,
+    LucideQrCode,
     LucideRefreshCw,
     LucideSmartphone,
   ],
@@ -279,10 +283,33 @@ import {
 
       <ng-container acciones>
         @if (cobro()) {
+          @if (detalleCuenta()) {
+            <button
+              appBoton
+              type="button"
+              variante="secundario"
+              (click)="precuentaAbierta.set(true)"
+            >
+              <svg lucideQrCode class="size-5 shrink-0" aria-hidden="true"></svg>
+              Precuenta / QR
+            </button>
+          }
           <button appBoton type="button" variante="primario" (click)="abierto.set(false)">
             Listo
           </button>
         } @else {
+          @if (detalleCuenta()) {
+            <button
+              appBoton
+              type="button"
+              variante="fantasma"
+              [deshabilitado]="cobrando()"
+              (click)="precuentaAbierta.set(true)"
+            >
+              <svg lucideQrCode class="size-5 shrink-0" aria-hidden="true"></svg>
+              Precuenta / QR
+            </button>
+          }
           <button
             appBoton
             type="button"
@@ -306,6 +333,12 @@ import {
         }
       </ng-container>
     </app-dialogo>
+
+    <app-dialogo-precuenta
+      [cuenta]="detalleCuenta() ?? null"
+      [pago]="cobro()"
+      [(abierto)]="precuentaAbierta"
+    />
   `,
 })
 export class DialogoCobro {
@@ -328,6 +361,7 @@ export class DialogoCobro {
   protected readonly recibidoTexto = signal('');
   protected readonly nroOperacion = signal('');
   protected readonly cobrando = signal(false);
+  protected readonly precuentaAbierta = signal(false);
   protected readonly errorEnvio = signal<string | null>(null);
   protected readonly cobro = signal<CobroRealizado | null>(null);
 
@@ -368,7 +402,9 @@ export class DialogoCobro {
     effect(() => {
       const estaAbierto = this.abierto();
       const c = this.cuenta();
-      if (estaAbierto && c) {
+      if (!estaAbierto) {
+        untracked(() => this.precuentaAbierta.set(false));
+      } else if (c) {
         untracked(() => this.reiniciar());
       }
     });
@@ -380,6 +416,7 @@ export class DialogoCobro {
     this.nroOperacion.set('');
     this.errorEnvio.set(null);
     this.cobro.set(null);
+    this.precuentaAbierta.set(false);
   }
 
   protected elegirMetodo(m: MetodoPago): void {

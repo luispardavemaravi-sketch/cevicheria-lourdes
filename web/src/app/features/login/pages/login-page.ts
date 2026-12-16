@@ -5,6 +5,7 @@ import { destinoTrasLogin } from '../../../core/auth/guards';
 import { mensajeDeError } from '../../../core/errores/mensajes';
 import { leerProblema } from '../../../core/errores/problema';
 import { VIBRACION, vibrar } from '../../../shared/util/haptica';
+import { SonidoService } from '../../../shared/util/sonido';
 import { type Credenciales, LoginService, normalizarUsuario } from '../data-access/login.service';
 import { UltimoUsuarioService } from '../data-access/ultimo-usuario';
 import { LoginVista } from '../ui/login-vista/login-vista';
@@ -41,6 +42,7 @@ export class LoginPage {
   private readonly login = inject(LoginService);
   private readonly auth = inject(AuthStore);
   private readonly router = inject(Router);
+  private readonly sonido = inject(SonidoService);
   protected readonly ultimo = inject(UltimoUsuarioService);
 
   protected readonly cargando = signal(false);
@@ -48,6 +50,8 @@ export class LoginPage {
   protected readonly mensaje = signal<string | null>(null);
 
   protected async entrar(credenciales: Credenciales): Promise<void> {
+    // El toque en Entrar es el gesto que el navegador exige para dejar sonar las alertas.
+    this.sonido.activar();
     this.cargando.set(true);
     this.mensaje.set(null);
     try {

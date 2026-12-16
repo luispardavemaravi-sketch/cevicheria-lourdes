@@ -2,5 +2,8 @@
   "cocinaEsperaAmbarMin": 10,
   "cocinaEsperaRojoMin": 20,
   "avisoListoVisibleSeg": 30,
-  "tiempoRealRuta": "/ws"
+  "tiempoRealRuta": "/ws",
+  "yapeTitular": "Cevichería Lourdes",
+  "yapeNumero": "",
+  "yapeQrRuta": "/qr-yape.png"
 }

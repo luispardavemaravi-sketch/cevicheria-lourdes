@@ -10,6 +10,7 @@ import {
   crearMozo,
   crearPlato,
   hayStack,
+  indicador,
   login,
   mesaLibre,
 } from './tiempo-real-apoyo';
@@ -419,7 +420,7 @@ test.describe('F-14 cocina contra el stack real', () => {
       });
     }
 
-    // Espiamos AudioContext en cocina para verificar tonos diferenciados tras Iniciar turno.
+    // Espiamos AudioContext en cocina para verificar tonos diferenciados. El tiempo real conecta solo; el audio se desbloquea con un toque.
     const cocina = await abrirPanel(browser, sesionCocina, '/cocina');
     await cocina.pagina.addInitScript(() => {
       const ondas: { type: string; freq: number }[] = [];
@@ -441,7 +442,11 @@ test.describe('F-14 cocina contra el stack real', () => {
       window.AudioContext = AudioEspia as unknown as typeof AudioContext;
     });
     await cocina.pagina.reload();
-    await cocina.pagina.getByRole('button', { name: 'Iniciar turno' }).click();
+    await expect(indicador(cocina.pagina)).toHaveAttribute('data-estado', 'conectado');
+    const activarSonido = cocina.pagina.getByRole('button', { name: 'Activar sonido' });
+    if (await activarSonido.isVisible()) {
+      await activarSonido.click();
+    }
 
     const mozo = await abrirPanel(browser, sesionMozo, '/mozo');
     let recargasCocina = 0;

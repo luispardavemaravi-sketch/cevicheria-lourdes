@@ -10,6 +10,7 @@ import {
 import { RouterLink } from '@angular/router';
 import {
   LucideRefreshCw,
+  LucideSearch,
   LucideShoppingBag,
   LucideTrash2,
   LucideUtensils,
@@ -26,6 +27,7 @@ import { EstadoVacio } from '../../../shared/ui/estado-vacio/estado-vacio';
 import { TecladoNumerico } from '../../../shared/ui/teclado-numerico/teclado-numerico';
 import { ToastService } from '../../../shared/ui/toast/toast.service';
 import { formatearSoles } from '../../../shared/util/formato-dinero';
+import { coincideBusqueda } from '../../../shared/util/busqueda';
 import { VIBRACION, vibrar } from '../../../shared/util/haptica';
 import { CuadriculaAvisos } from '../../avisos/pages/cuadricula-avisos';
 import {
@@ -52,6 +54,8 @@ import {
 import { DialogoCierre } from '../ui/dialogo-cierre/dialogo-cierre';
 import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
 
+type FiltroTipoCuenta = 'TODAS' | 'MESA' | 'PARA_LLEVAR';
+
 /**
  * F-15 / F-16: panel de Caja (ADMIN). Consulta GET /cajas/actual (B-03):
  *  - Con caja abierta: muestra el resumen del dia, la lista en vivo de cuentas ABIERTAS por cobrar
@@ -72,13 +76,14 @@ import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
     DialogoCobro,
     TecladoNumerico,
     LucideRefreshCw,
+    LucideSearch,
     LucideShoppingBag,
     LucideTrash2,
     LucideUtensils,
     LucideWallet,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex flex-1 flex-col gap-6' },
+  host: { class: 'flex flex-1 flex-col gap-5' },
   template: `
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="font-display text-2xl font-bold tracking-tight text-texto">Caja</h1>
@@ -88,10 +93,12 @@ import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
       </button>
     </div>
 
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+    <div class="flex min-w-0 flex-col gap-5 lg:col-span-8">
     @if (cajaActual(); as actual) {
       <section
         aria-label="Caja abierta del día"
-        class="flex flex-col gap-4 rounded-2xl bg-superficie p-5 shadow-tarjeta ring-1 ring-borde"
+        class="flex flex-col gap-3 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde"
         data-testid="estado-caja-abierta"
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -109,25 +116,25 @@ import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
           </div>
         </div>
 
-        <dl class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div class="flex flex-col gap-1 rounded-xl bg-superficie-alta p-3.5">
+        <dl class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div class="flex flex-col gap-0.5 rounded-xl bg-superficie-alta p-3">
             <dt class="text-sm font-medium text-texto-suave">Sencillo inicial</dt>
-            <dd class="font-display text-2xl font-bold text-texto cifras">
+            <dd class="font-display text-xl font-bold text-texto cifras">
               {{ soles(actual.montoInicial) }}
             </dd>
           </div>
-          <div class="flex flex-col gap-1 rounded-xl bg-superficie-alta p-3.5">
+          <div class="flex flex-col gap-0.5 rounded-xl bg-superficie-alta p-3">
             <dt class="text-sm font-medium text-texto-suave">Ventas del día</dt>
-            <dd class="font-display text-2xl font-bold text-texto cifras">
+            <dd class="font-display text-xl font-bold text-texto cifras">
               {{ soles(actual.totalVentas) }}
             </dd>
             <dd class="text-sm text-texto-suave cifras">
               Efectivo {{ soles(actual.efectivo) }} · Yape {{ soles(actual.yape) }}
             </dd>
           </div>
-          <div class="flex flex-col gap-1 rounded-xl bg-superficie-alta p-3.5">
+          <div class="flex flex-col gap-0.5 rounded-xl bg-superficie-alta p-3">
             <dt class="text-sm font-medium text-texto-suave">Efectivo esperado</dt>
-            <dd class="font-display text-2xl font-bold text-tinta-exito cifras">
+            <dd class="font-display text-xl font-bold text-tinta-exito cifras">
               {{ soles(actual.efectivoEsperado) }}
             </dd>
           </div>
@@ -146,6 +153,44 @@ import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
           }
         </div>
 
+        @if ((listaCuentas()?.length ?? 0) > 0) {
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-center" data-testid="filtros-cuentas">
+            <div role="group" aria-label="Tipo de cuenta" class="flex gap-1.5">
+              @for (f of filtros; track f.valor) {
+                <button
+                  type="button"
+                  class="press inline-flex min-h-toque items-center justify-center rounded-xl px-4 text-sm font-semibold ring-1"
+                  [class]="
+                    filtroTipo() === f.valor
+                      ? 'bg-accion text-sobre-accion ring-accion'
+                      : 'bg-superficie text-texto ring-borde-fuerte hover:bg-superficie-alta'
+                  "
+                  [attr.aria-pressed]="filtroTipo() === f.valor"
+                  (click)="filtroTipo.set(f.valor)"
+                >
+                  {{ f.texto }}
+                </button>
+              }
+            </div>
+            <label class="relative flex min-w-0 flex-1">
+              <span class="sr-only">Buscar por mesa o cliente</span>
+              <svg
+                lucideSearch
+                class="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-texto-suave"
+                aria-hidden="true"
+              ></svg>
+              <input
+                type="search"
+                class="min-h-toque w-full rounded-xl bg-superficie pr-3 pl-10 text-texto ring-1 ring-borde-fuerte placeholder:text-texto-suave"
+                placeholder="Buscar mesa o cliente"
+                autocomplete="off"
+                [value]="busqueda()"
+                (input)="alBuscar($event)"
+              />
+            </label>
+          </div>
+        }
+
         @if (cuentas.error(); as errCuentas) {
           <div
             role="alert"
@@ -163,11 +208,16 @@ import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
               titulo="No hay cuentas por cobrar"
               descripcion="Cuando los mozos registren pedidos aparecerán aquí para cobrar."
             />
+          } @else if (visibles().length === 0) {
+            <app-estado-vacio
+              titulo="Sin resultados"
+              descripcion="Ninguna cuenta coincide con el filtro o la búsqueda."
+            />
           } @else {
-            <ul class="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="lista-cuentas-cobrar">
-              @for (c of lista; track c.id) {
+            <ul class="grid grid-cols-1 gap-2" data-testid="lista-cuentas-cobrar">
+              @for (c of visibles(); track c.id) {
                 <li
-                  class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde"
+                  class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-superficie px-4 py-3 shadow-tarjeta ring-1 ring-borde"
                 >
                   <div class="flex min-w-0 flex-col gap-1">
                     <span class="inline-flex items-center gap-2 text-lg font-bold text-texto">
@@ -198,7 +248,7 @@ import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
                     <button
                       appBoton
                       type="button"
-                      variante="peligro"
+                      variante="peligro-suave"
                       [attr.aria-label]="'Anular · ' + etiqueta(c)"
                       (click)="abrirAnular(c)"
                     >
@@ -284,7 +334,7 @@ import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
       } @else {
         <section
           aria-label="Abrir caja del día"
-        class="flex flex-col gap-4 rounded-2xl bg-superficie p-5 shadow-tarjeta ring-1 ring-borde"
+        class="mx-auto flex w-full max-w-md flex-col gap-4 rounded-2xl bg-superficie p-5 shadow-tarjeta ring-1 ring-borde"
         data-testid="apertura-caja"
       >
         <div class="flex flex-col gap-1">
@@ -370,8 +420,12 @@ import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
         <div class="shimmer h-52 rounded-2xl bg-esqueleto" aria-hidden="true"></div>
       </div>
     }
+    </div>
 
-    <app-cuadricula-avisos />
+    <aside aria-label="Avisos a cocina" class="lg:sticky lg:top-4 lg:col-span-4">
+      <app-cuadricula-avisos />
+    </aside>
+    </div>
 
     <app-dialogo-cobro
       [cuenta]="cuentaSeleccionada()"
@@ -405,6 +459,13 @@ export class CajaPage {
     { parse: leerCuentasPorCobrar },
   );
 
+  protected readonly filtros: readonly { valor: FiltroTipoCuenta; texto: string }[] = [
+    { valor: 'TODAS', texto: 'Todas' },
+    { valor: 'MESA', texto: 'Mesas' },
+    { valor: 'PARA_LLEVAR', texto: 'Para llevar' },
+  ];
+  protected readonly filtroTipo = signal<FiltroTipoCuenta>('TODAS');
+  protected readonly busqueda = signal('');
   protected readonly entrada = signal('');
   protected readonly abriendo = signal(false);
   protected readonly cerradaHoy = signal(false);
@@ -424,6 +485,16 @@ export class CajaPage {
   protected readonly listaCuentas = computed<CuentaPorCobrar[] | undefined>(() =>
     this.cuentas.hasValue() ? this.cuentas.value() : undefined,
   );
+  /** Cuentas tras el filtro rapido (Todas / Mesas / Para llevar) y el buscador por mesa o cliente. */
+  protected readonly visibles = computed<CuentaPorCobrar[]>(() => {
+    const tipo = this.filtroTipo();
+    const consulta = this.busqueda();
+    return (this.listaCuentas() ?? []).filter(
+      (c) =>
+        (tipo === 'TODAS' || c.tipo === tipo) &&
+        coincideBusqueda(consulta, etiquetaCuenta(c), c.cliente, c.mesa === null ? null : `mesa ${c.mesa}`),
+    );
+  });
   protected readonly errorReal = computed<unknown>(() => {
     const err = this.caja.error();
     return err && !esSinCajaAbierta(err) ? err : undefined;
@@ -460,6 +531,10 @@ export class CajaPage {
     if (this.caja.hasValue()) {
       this.cuentas.reload();
     }
+  }
+
+  protected alBuscar(evento: Event): void {
+    this.busqueda.set((evento.target as HTMLInputElement).value);
   }
 
   protected agregar(tecla: string): void {

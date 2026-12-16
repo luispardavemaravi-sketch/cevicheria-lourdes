@@ -55,6 +55,12 @@ services:
       COCINA_ESPERA_ROJO_MIN: ${COCINA_ESPERA_ROJO_MIN:-20}
       AVISO_LISTO_VISIBLE_SEG: ${AVISO_LISTO_VISIBLE_SEG:-30}
       TIEMPO_REAL_RUTA: ${TIEMPO_REAL_RUTA:-/ws}
+      YAPE_TITULAR: ${YAPE_TITULAR:-}
+      YAPE_NUMERO: ${YAPE_NUMERO:-}
+      YAPE_QR_RUTA: ${YAPE_QR_RUTA:-/qr-yape.png}
+    # Para usar el QR real de Yape en produccion sin reconstruir la imagen, monta el archivo:
+    # volumes:
+    #   - ./qr-yape.png:/usr/share/nginx/html/qr-yape.png:ro
     ports:
       # 0.0.0.0 a proposito: es la unica puerta de entrada para los celulares y tablets de la red local.
       - "0.0.0.0:${WEB_PORT:-80}:8080"

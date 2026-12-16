@@ -13,6 +13,7 @@ import {
   LucideChefHat,
   LucidePackage,
   LucidePlus,
+  LucidePowerOff,
   LucideRefreshCw,
   LucideSearch,
   LucideSlidersHorizontal,
@@ -61,6 +62,7 @@ type FiltroCarta = 'TODOS' | CategoriaProducto | 'AGOTADOS' | 'INACTIVOS';
     LucideChefHat,
     LucidePackage,
     LucidePlus,
+    LucidePowerOff,
     LucideRefreshCw,
     LucideSearch,
     LucideSlidersHorizontal,
@@ -190,45 +192,66 @@ type FiltroCarta = 'TODOS' | CategoriaProducto | 'AGOTADOS' | 'INACTIVOS';
           }
         </app-estado-vacio>
       } @else {
-        <ul class="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="lista-carta">
+        <div
+          class="hidden grid-cols-12 items-center gap-4 px-4 text-sm font-semibold text-texto-suave lg:grid"
+          aria-hidden="true"
+        >
+          <span class="col-span-4">Producto</span>
+          <span class="col-span-2">Categoría</span>
+          <span class="col-span-2">Precio</span>
+          <span class="col-span-1">Estado</span>
+          <span class="col-span-3 text-right">Acciones</span>
+        </div>
+        <ul class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1 lg:gap-1.5" data-testid="lista-carta">
           @for (p of filtrados(); track p.id) {
             <li
-              class="flex flex-col justify-between gap-3 rounded-2xl p-4 shadow-tarjeta ring-1 ring-borde"
+              class="grid grid-cols-12 items-center gap-x-3 gap-y-2.5 rounded-2xl p-4 shadow-tarjeta ring-1 ring-borde lg:gap-x-4 lg:rounded-xl lg:px-4 lg:py-1.5"
               [class]="p.activo ? 'bg-superficie' : 'bg-superficie-alta'"
               [attr.data-testid]="'producto-' + p.id"
             >
-              <div class="flex flex-col gap-2.5">
-                <div class="flex items-start justify-between gap-3">
-                  <div class="flex min-w-0 flex-col gap-1">
-                    <h2 class="text-lg font-bold leading-snug text-texto">{{ p.nombre }}</h2>
-                    <div class="flex flex-wrap items-center gap-1.5 text-sm text-texto-suave">
-                      <span class="rounded-lg bg-superficie-alta px-2 py-0.5 font-semibold text-texto ring-1 ring-borde">
-                        {{ categoriaDe(p) }}
-                      </span>
-                      <span>·</span>
-                      @if (p.requiereCocina) {
-                        <span class="inline-flex items-center gap-1 font-medium text-texto">
-                          <svg lucideChefHat class="size-4 shrink-0 text-enlace" aria-hidden="true"></svg>
-                          Pasa a cocina
-                        </span>
-                      } @else {
-                        <span class="inline-flex items-center gap-1">
-                          <svg lucidePackage class="size-4 shrink-0" aria-hidden="true"></svg>
-                          Directo, sin cocina
-                        </span>
-                      }
-                    </div>
-                  </div>
+              <div class="col-span-8 flex min-w-0 flex-col lg:col-span-4">
+                <h2 class="text-lg leading-snug font-bold text-texto lg:truncate lg:text-base">
+                  {{ p.nombre }}
+                </h2>
+                @if (p.acompanamientos.length > 0) {
+                  <p class="text-sm text-texto-suave lg:truncate">
+                    Con: {{ nombresAcompanamientos(p) }}
+                  </p>
+                }
+              </div>
 
-                  @if (!p.activo) {
-                    <app-badge-estado tono="neutro">Inactivo</app-badge-estado>
-                  } @else if (p.disponible) {
-                    <app-badge-estado tono="libre">Disponible</app-badge-estado>
-                  } @else {
-                    <app-badge-estado tono="peligro">Agotado</app-badge-estado>
-                  }
-                </div>
+              <div class="col-span-4 justify-self-end lg:order-4 lg:col-span-1 lg:justify-self-start">
+                @if (!p.activo) {
+                  <app-badge-estado tono="neutro">Inactivo</app-badge-estado>
+                } @else if (p.disponible) {
+                  <app-badge-estado tono="libre">Disponible</app-badge-estado>
+                } @else {
+                  <app-badge-estado tono="peligro">Agotado</app-badge-estado>
+                }
+              </div>
 
+              <div
+                class="col-span-12 flex flex-wrap items-center gap-1.5 text-sm text-texto-suave lg:order-2 lg:col-span-2"
+              >
+                <span
+                  class="rounded-lg bg-superficie-alta px-2 py-0.5 font-semibold text-texto ring-1 ring-borde"
+                >
+                  {{ categoriaDe(p) }}
+                </span>
+                @if (p.requiereCocina) {
+                  <span class="inline-flex items-center gap-1 font-medium text-texto">
+                    <svg lucideChefHat class="size-4 shrink-0 text-enlace" aria-hidden="true"></svg>
+                    Pasa a cocina
+                  </span>
+                } @else {
+                  <span class="inline-flex items-center gap-1">
+                    <svg lucidePackage class="size-4 shrink-0" aria-hidden="true"></svg>
+                    Directo, sin cocina
+                  </span>
+                }
+              </div>
+
+              <div class="col-span-12 lg:order-3 lg:col-span-2">
                 @if (p.categoria === 'BEBIDA') {
                   <ul class="flex flex-wrap gap-1.5" aria-label="Presentaciones">
                     @for (pres of p.presentaciones; track pres.id) {
@@ -240,19 +263,15 @@ type FiltroCarta = 'TODOS' | CategoriaProducto | 'AGOTADOS' | 'INACTIVOS';
                     }
                   </ul>
                 } @else if (p.precio !== null) {
-                  <p class="font-display text-xl font-bold text-texto cifras">
+                  <p class="font-display text-xl font-bold text-texto cifras lg:text-lg">
                     {{ soles(p.precio) }}
-                  </p>
-                }
-
-                @if (p.acompanamientos.length > 0) {
-                  <p class="text-sm text-texto-suave">
-                    Con: {{ nombresAcompanamientos(p) }}
                   </p>
                 }
               </div>
 
-              <div class="flex flex-wrap items-center justify-end gap-2 border-t border-borde pt-3">
+              <div
+                class="col-span-12 flex flex-wrap items-center justify-end gap-2 border-t border-borde pt-3 lg:order-5 lg:col-span-3 lg:border-t-0 lg:pt-0"
+              >
                 @if (p.activo) {
                   <button
                     appBoton
@@ -267,10 +286,10 @@ type FiltroCarta = 'TODOS' | CategoriaProducto | 'AGOTADOS' | 'INACTIVOS';
                   >
                     @if (p.disponible) {
                       <svg lucideBan class="size-4 shrink-0" aria-hidden="true"></svg>
-                      Marcar agotado
+                      <span class="lg:sr-only xl:not-sr-only">Marcar agotado</span>
                     } @else {
                       <svg lucideCheck class="size-4 shrink-0" aria-hidden="true"></svg>
-                      Marcar disponible
+                      <span class="lg:sr-only xl:not-sr-only">Marcar disponible</span>
                     }
                   </button>
                 }
@@ -284,20 +303,21 @@ type FiltroCarta = 'TODOS' | CategoriaProducto | 'AGOTADOS' | 'INACTIVOS';
                   (click)="abrirEditar(p)"
                 >
                   <svg lucideSlidersHorizontal class="size-4 shrink-0" aria-hidden="true"></svg>
-                  Editar
+                  <span class="lg:sr-only xl:not-sr-only">Editar</span>
                 </button>
 
                 @if (p.activo) {
                   <button
                     appBoton
                     type="button"
-                    variante="peligro"
+                    variante="peligro-suave"
                     [attr.aria-label]="'Dar de baja ' + p.nombre"
                     [cargando]="procesandoId() === p.id && accionActual() === 'activo'"
                     [deshabilitado]="procesandoId() !== null && procesandoId() !== p.id"
                     (click)="cambiarActivo(p, false)"
                   >
-                    Dar de baja
+                    <svg lucidePowerOff class="size-4 shrink-0" aria-hidden="true"></svg>
+                    <span class="lg:sr-only xl:not-sr-only">Dar de baja</span>
                   </button>
                 } @else {
                   <button
@@ -310,7 +330,7 @@ type FiltroCarta = 'TODOS' | CategoriaProducto | 'AGOTADOS' | 'INACTIVOS';
                     (click)="cambiarActivo(p, true)"
                   >
                     <svg lucideCheck class="size-4 shrink-0" aria-hidden="true"></svg>
-                    Reactivar
+                    <span class="lg:sr-only xl:not-sr-only">Reactivar</span>
                   </button>
                 }
               </div>

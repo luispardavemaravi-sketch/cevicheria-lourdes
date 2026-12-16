@@ -9,7 +9,7 @@ import { FABRICA_CONEXION_STOMP, type ConexionStomp } from './cliente-stomp';
 import { ConexionService, type EstadoConexion } from './conexion.service';
 import { leerMensaje, TOPICOS_POR_ROL, type MensajePorTopico, type Topico } from './contrato-ws';
 
-/** inactivo = sin turno iniciado (no hay socket). */
+/** inactivo = sin socket (sin sesion o fuera de un panel). */
 export type EstadoTiempoReal = 'inactivo' | 'conectado' | 'reconectando' | 'desconectado';
 
 const PARA_EL_INDICADOR: Record<Exclude<EstadoTiempoReal, 'inactivo'>, EstadoConexion> = {
@@ -23,8 +23,8 @@ type Oyente<T extends Topico> = (mensaje: MensajePorTopico[T]) => void;
 /**
  * Cliente de tiempo real (CLAUDE.md, seccion WebSocket y regla 6 del frontend). Unico dueno del socket STOMP.
  *
- * - Arranca solo con `iniciarTurno()`, que llama el boton "Iniciar turno" (gesto del usuario: habilita el audio).
- *   Nunca en el login.
+ * - Arranca solo con `iniciar()`: lo llama el layout de cada panel (/mozo, /caja, /cocina, /admin) al montarse con
+ *   sesion, tras el login o al recargar. Nunca en el login. El audio se desbloquea aparte (`SonidoService`).
  * - JWT en el header del CONNECT, nunca en la URL. URL del mismo origen con la ruta de /config.json.
  * - Se suscribe a los topicos que el backend permite al rol (TOPICOS_POR_ROL).
  * - Reconexion con backoff exponencial (1 s -> 30 s) y jitter; al volver la red reintenta en seguida.
@@ -32,7 +32,7 @@ type Oyente<T extends Topico> = (mensaje: MensajePorTopico[T]) => void;
  *   verdad, solo dicen que algo cambio. Cada pantalla recarga por REST lo que pudo perderse mientras no escuchaba.
  * - CONNECT rechazado por CREDENCIALES_INVALIDAS (token vencido o revocado: claim "ver"): mismo flujo que un 401.
  *   SERVICIO_NO_DISPONIBLE (base caida): no cierra sesion, muestra "Sin conexion" y sigue reintentando.
- * - Logout o cambio de usuario: cierra el socket (y con el las suscripciones STOMP) y olvida el turno.
+ * - Logout o cambio de usuario: cierra el socket (y con el las suscripciones STOMP) y deja de escuchar.
  * - Un mensaje que no calza con el contrato se descarta con un warn, sin romper la pantalla.
  */
 @Injectable({ providedIn: 'root' })
@@ -56,7 +56,7 @@ export class TiempoRealService {
 
   /** inactivo / conectado / reconectando / desconectado. */
   readonly estado = this.actual.asReadonly();
-  /** El turno esta iniciado (hay o se busca un socket). */
+  /** Hay o se busca un socket. */
   readonly activo = computed(() => this.actual() !== 'inactivo');
   /** Sube en cada CONNECT aceptado: alternativa con signals a `alResincronizar`. */
   readonly resincronizaciones = this.vueltas.asReadonly();
@@ -90,8 +90,8 @@ export class TiempoRealService {
     });
   }
 
-  /** Lo llama el gesto "Iniciar turno". Sin sesion no hace nada. Idempotente. */
-  iniciarTurno(): void {
+  /** Lo llama el layout de cada panel al montarse con sesion (tras el login o al recargar). Idempotente. */
+  iniciar(): void {
     const token = this.auth.token();
     if (this.activo() || token === null) {
       return;
@@ -103,7 +103,7 @@ export class TiempoRealService {
   }
 
   /**
-   * Cierra el socket (con el se van las suscripciones STOMP) y olvida el turno. Los oyentes de `escuchar` y
+   * Cierra el socket (con el se van las suscripciones STOMP) y deja de escuchar. Los oyentes de `escuchar` y
    * `alResincronizar` son de cada pantalla, que los suelta al destruirse (DestroyRef).
    */
   detener(): void {

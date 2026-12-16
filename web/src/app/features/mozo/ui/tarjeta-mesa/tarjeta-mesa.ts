@@ -24,20 +24,21 @@ const ESTILOS: Record<EstadoMesa, EstiloMesa> = {
   LIBRE: {
     etiqueta: 'Libre',
     icono: LucideCircleCheck,
-    tarjeta: 'bg-tinte-exito ring-1 ring-trazo-exito/60 hover:ring-2 hover:ring-trazo-exito',
+    tarjeta:
+      'bg-tinte-exito border-l-8 border-trazo-exito ring-1 ring-trazo-exito/30 hover:ring-2 hover:ring-trazo-exito',
     insignia: 'text-tinta-exito',
   },
   OCUPADA: {
     etiqueta: 'Ocupada',
     icono: LucideUtensils,
     tarjeta:
-      'bg-tinte-atencion ring-1 ring-trazo-atencion/70 hover:ring-2 hover:ring-trazo-atencion',
+      'bg-tinte-atencion border-l-8 border-trazo-atencion ring-1 ring-trazo-atencion/40 hover:ring-2 hover:ring-trazo-atencion',
     insignia: 'text-tinta-atencion',
   },
   PEDIDO_LISTO: {
     etiqueta: 'Pedido listo',
     icono: LucideBellRing,
-    tarjeta: 'brillo-info bg-tinte-info ring-2 ring-trazo-info',
+    tarjeta: 'brillo-info bg-tinte-info border-l-8 border-trazo-info ring-2 ring-trazo-info',
     insignia: 'text-tinta-info',
   },
 };
@@ -58,7 +59,7 @@ const ESTILOS: Record<EstadoMesa, EstiloMesa> = {
   template: `
     <button type="button" [class]="clases()" (click)="seleccionar.emit()">
       <span class="flex items-start justify-between gap-2">
-        <span class="font-display text-mesa font-bold tracking-tight text-texto cifras"
+        <span class="font-display text-mesa leading-none font-extrabold tracking-tight text-texto cifras"
           ><span class="sr-only">Mesa </span>{{ numero() }}&ngsp;</span
         >
         <span
@@ -70,7 +71,7 @@ const ESTILOS: Record<EstadoMesa, EstiloMesa> = {
           ></span>
         </span>
       </span>
-      <span class="text-sm font-bold" [class]="estilo().insignia">{{
+      <span class="text-sm font-bold tracking-wide uppercase" [class]="estilo().insignia">{{
         estilo().etiqueta
       }}</span>&ngsp;
       <span
@@ -112,7 +113,7 @@ export class TarjetaMesa {
 
   protected readonly clases = computed(() =>
     [
-      'press elevable flex aspect-4/3 min-h-36 w-full flex-col gap-1 rounded-3xl p-4 text-left',
+      'press elevable flex aspect-4/3 min-h-32 w-full flex-col gap-1 rounded-2xl p-3.5 text-left',
       this.estilo().tarjeta,
     ].join(' '),
   );

@@ -337,4 +337,33 @@ describe('CajaPage (F-15)', () => {
       'Mesa 5',
     );
   });
+
+  it('filtra cuentas por tipo (Todas / Mesas / Para llevar) y busca sin acentos por mesa o cliente', async () => {
+    http.expectOne(RUTA_CAJA_ACTUAL).flush(CAJA_ABIERTA);
+    await render();
+    http.expectOne(RUTA_CUENTAS_ABIERTAS).flush({ contenido: CUENTAS, pagina: 0, tamano: 100 });
+    await render();
+
+    boton('Mesas').click();
+    await render();
+    let lista = vista.querySelector('[data-testid="lista-cuentas-cobrar"]')?.textContent ?? '';
+    expect(lista).toContain('Mesa 5');
+    expect(lista).not.toContain('Rosa');
+
+    boton('Para llevar').click();
+    await render();
+    lista = vista.querySelector('[data-testid="lista-cuentas-cobrar"]')?.textContent ?? '';
+    expect(lista).not.toContain('Mesa 5');
+    expect(lista).toContain('Rosa');
+
+    boton('Todas').click();
+    await render();
+    const buscador = vista.querySelector<HTMLInputElement>('input[type="search"]')!;
+    buscador.value = 'rosa';
+    buscador.dispatchEvent(new Event('input'));
+    await render();
+    lista = vista.querySelector('[data-testid="lista-cuentas-cobrar"]')?.textContent ?? '';
+    expect(lista).toContain('Rosa');
+    expect(lista).not.toContain('Mesa 5');
+  });
 });

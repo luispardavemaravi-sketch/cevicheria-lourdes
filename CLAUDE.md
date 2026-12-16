@@ -232,12 +232,12 @@ web/src/
 5. Idempotency-Key: una por acción del usuario, uuid v4 con `crypto.getRandomValues` (`crypto.randomUUID` no existe en HTTP). Se reusa en los reintentos y se regenera si cambia el cuerpo. Rutas = `RutasIdempotentes` del backend.
 6. WebSocket solo vía `StompService`: JWT en el header del `CONNECT` (nunca en la URL), reconexión con backoff, heartbeats de 10 s. Al reconectar, cada pantalla vuelve a cargar su estado (`/mesas`, `/cocina/cola`, `/avisos`) antes de aplicar eventos. Indicador de conexión siempre visible.
 7. Hora: sin internet los relojes de las tablets se desfasan. Esperas y "hace X min" se calculan con la hora del servidor (desfase medido con el header `Date` de la API), nunca con `Date.now()` solo.
-8. Configuración de operación en runtime, no en el código: el contenedor web genera `/config.json` desde variables de entorno (`COCINA_ESPERA_AMBAR_MIN=10`, `COCINA_ESPERA_ROJO_MIN=20`, `AVISO_LISTO_VISIBLE_SEG=30`) y la app lo carga al arrancar. Variables nuevas van a `.env.example`.
+8. Configuración de operación en runtime, no en el código: el contenedor web genera `/config.json` desde variables de entorno (`COCINA_ESPERA_AMBAR_MIN=10`, `COCINA_ESPERA_ROJO_MIN=20`, `AVISO_LISTO_VISIBLE_SEG=30`, `TIEMPO_REAL_RUTA=/ws`, y los opcionales de precuenta `YAPE_TITULAR`, `YAPE_NUMERO`, `YAPE_QR_RUTA=/qr-yape.png`) y la app lo carga al arrancar. Variables nuevas van a `.env.example`.
 9. Colores, radios, sombras, duraciones y z-index solo por token. La paleta por defecto de Tailwind se anula (`--color-*: initial`); el lint prohíbe valores arbitrarios (`bg-[#…]`, `text-[13px]`).
 10. Movimiento: CSS + `animate.enter`/`animate.leave`, 150–250 ms, solo `transform`/`opacity`. Con `prefers-reduced-motion` no hay pulsos, parpadeos, destellos ni cascadas; el estado se sigue viendo por color y texto.
 11. Accesibilidad AA: targets ≥ 48 px, foco visible, `aria-live` en toasts, comandas y avisos nuevos; el color nunca es la única señal (icono o texto).
 12. Mobile-first. Pedido de mesa en máx. 3 toques (mesa → platos → Enviar).
-13. Sonido: el navegador no reproduce audio sin un gesto previo; cocina arranca con "Iniciar turno" (activa sonido y pantalla completa). Vibración solo si `navigator.vibrate` existe.
+13. Sonido: el navegador no reproduce audio sin un gesto previo; se intenta desbloquear `AudioContext` en el gesto "Entrar" del login y con un listener global único (`pointerdown`/`keydown`, `{ once: true }`) tras recargar. Mientras siga bloqueado, la cabecera muestra un chip compacto "Activar sonido" (y en `/cocina`, "Pantalla completa"). Vibración solo si `navigator.vibrate` existe.
 14. Sesión en `localStorage` (sobrevive recargas de tablet y kiosko). CSP estricta en Nginx. Nunca registrar JWT ni PIN; sin `console.log` (lint).
 15. Sin recursos de internet: fuentes (Inter) y sonidos van dentro del build. Sin dependencias nuevas sin justificarlas en el PR.
 
@@ -266,7 +266,7 @@ Tema oscuro (`.tema-cocina`, en `<html>` vía `TemaService`) redefine superficie
 
 `core/realtime/`: `TiempoRealService` es el único dueño del socket; `contrato-ws.ts` tiene los tipos y validadores de los mensajes (el WebSocket no está en OpenAPI) y `TOPICOS_POR_ROL`.
 
-- Arranca solo con el gesto "Iniciar turno" (`IniciarTurno`, en el layout de cada panel), nunca en el login. Al recargar se vuelve a pedir.
+- Se conecta automáticamente al entrar autenticado a cualquier panel (`/mozo`, `/caja`, `/cocina`, `/admin`), tanto tras el login como al recargar con sesión persistida; nunca en `/login`. El audio se desbloquea aparte (`SonidoService`).
 - URL del mismo origen con la ruta `tiempoRealRuta` de `/config.json` (`TIEMPO_REAL_RUTA`, por defecto `/ws`); JWT en el `CONNECT`.
 - Tópicos = los que el backend permite al rol: COCINA `/topic/cocina`, `/topic/avisos`; MOZO `/topic/mesas`, `/topic/pedidos-listos`, `/topic/avisos`; ADMIN los cuatro. Suscribirse a uno no permitido hace que el servidor cierre el socket.
 - Reconexión propia (la de stompjs va apagada): backoff exponencial 1 s → 30 s con jitter ±20 %, vuelve a 1 s al conectar; al volver la red (`online`) reintenta en seguida.

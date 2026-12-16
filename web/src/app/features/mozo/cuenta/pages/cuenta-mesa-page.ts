@@ -16,6 +16,7 @@ import {
   LucideMinus,
   LucidePackage,
   LucidePlus,
+  LucideQrCode,
   LucideRefreshCw,
   LucideTrash2,
 } from '@lucide/angular';
@@ -49,6 +50,7 @@ import {
   DialogoAnulacion,
   type ObjetivoAnulacion,
 } from '../ui/dialogo-anulacion/dialogo-anulacion';
+import { DialogoPrecuenta } from '../ui/dialogo-precuenta/dialogo-precuenta';
 
 const ESTADO_PEDIDO: Record<EstadoPedido, { texto: string; tono: TonoEstado }> = {
   PENDIENTE: { texto: 'En cocina', tono: 'preparando' },
@@ -73,16 +75,18 @@ const ESTADO_PEDIDO: Record<EstadoPedido, { texto: string; tono: TonoEstado }> =
     Boton,
     Dialogo,
     DialogoAnulacion,
+    DialogoPrecuenta,
     LucideArrowLeft,
     LucideCheck,
     LucideMinus,
     LucidePackage,
     LucidePlus,
+    LucideQrCode,
     LucideRefreshCw,
     LucideTrash2,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex flex-1 flex-col gap-5 pb-44 sm:pb-28' },
+  host: { class: 'mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 pb-44 sm:pb-28' },
   template: `
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
@@ -95,12 +99,25 @@ const ESTADO_PEDIDO: Record<EstadoPedido, { texto: string; tono: TonoEstado }> =
         </a>
         <h1 class="font-display text-2xl font-bold tracking-tight text-texto">{{ titulo() }}</h1>
       </div>
-      @if (esAdmin() && cuentaAbierta()) {
-        <button appBoton type="button" variante="peligro" (click)="abrirAnularCuenta()">
-          <svg lucideTrash2 class="size-5 shrink-0" aria-hidden="true"></svg>
-          Anular cuenta
-        </button>
-      }
+      <div class="flex flex-wrap items-center gap-2">
+        @if (puedeVerPrecuenta()) {
+          <button
+            appBoton
+            type="button"
+            variante="secundario"
+            (click)="precuentaAbierta.set(true)"
+          >
+            <svg lucideQrCode class="size-5 shrink-0" aria-hidden="true"></svg>
+            Precuenta / QR
+          </button>
+        }
+        @if (esAdmin() && cuentaAbierta()) {
+          <button appBoton type="button" variante="peligro-suave" (click)="abrirAnularCuenta()">
+            <svg lucideTrash2 class="size-5 shrink-0" aria-hidden="true"></svg>
+            Anular cuenta
+          </button>
+        }
+      </div>
     </div>
 
     @if (cuenta.error(); as error) {
@@ -205,7 +222,7 @@ const ESTADO_PEDIDO: Record<EstadoPedido, { texto: string; tono: TonoEstado }> =
       class="fixed inset-x-0 bottom-0 z-10 border-t border-borde bg-superficie/95 px-seguro pt-3 pb-seguro shadow-elevada backdrop-blur"
     >
       <!-- Celular: total arriba y las dos acciones a lo ancho; tablet en adelante, una sola fila. -->
-      <div class="mx-auto grid max-w-5xl grid-cols-2 items-center gap-3 sm:flex">
+      <div class="mx-auto grid max-w-3xl grid-cols-2 items-center gap-3 sm:flex">
         <p class="col-span-2 flex items-baseline gap-2 text-texto sm:flex-1" aria-live="polite">
           @if (cuenta.hasValue()) {
             <span class="text-texto-suave">Total</span>
@@ -279,6 +296,11 @@ const ESTADO_PEDIDO: Record<EstadoPedido, { texto: string; tono: TonoEstado }> =
       [(abierto)]="anulacionAbierta"
       (anulado)="alAnular()"
     />
+
+    <app-dialogo-precuenta
+      [cuenta]="cuenta.hasValue() ? cuenta.value() : null"
+      [(abierto)]="precuentaAbierta"
+    />
   `,
 })
 export class CuentaMesaPage {
@@ -303,10 +325,14 @@ export class CuentaMesaPage {
   protected readonly entregando = signal<number | null>(null);
   protected readonly anulacionObjetivo = signal<ObjetivoAnulacion | null>(null);
   protected readonly anulacionAbierta = signal(false);
+  protected readonly precuentaAbierta = signal(false);
 
   protected readonly esAdmin = computed(() => this.auth.sesion()?.rol === 'ADMIN');
   protected readonly cuentaAbierta = computed(
     () => this.cuenta.hasValue() && this.cuenta.value().estado === 'ABIERTA',
+  );
+  protected readonly puedeVerPrecuenta = computed(
+    () => this.cuenta.hasValue() && this.cuenta.value().estado !== 'ANULADA',
   );
   protected readonly mesa = computed(() =>
     this.cuenta.hasValue() ? this.cuenta.value().mesa : null,

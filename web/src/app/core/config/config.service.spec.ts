@@ -37,6 +37,30 @@ describe('ConfigService', () => {
       cocinaEsperaRojoMin: 15,
       avisoListoVisibleSeg: 45,
       tiempoRealRuta: '/ws',
+      yapeTitular: '',
+      yapeNumero: '',
+      yapeQrRuta: '/qr-yape.png',
+    });
+    expect(servicio.origen()).toBe('archivo');
+  });
+
+  it('lee los campos opcionales de Yape cuando estan presentes en /config.json', async () => {
+    const carga = servicio.cargar();
+    http.expectOne('/config.json').flush({
+      cocinaEsperaAmbarMin: 10,
+      cocinaEsperaRojoMin: 20,
+      avisoListoVisibleSeg: 30,
+      tiempoRealRuta: '/ws',
+      yapeTitular: 'Cevichería Lourdes',
+      yapeNumero: '999 888 777',
+      yapeQrRuta: '/assets/mi-qr.png',
+    });
+    await carga;
+
+    expect(servicio.config()).toMatchObject({
+      yapeTitular: 'Cevichería Lourdes',
+      yapeNumero: '999 888 777',
+      yapeQrRuta: '/assets/mi-qr.png',
     });
     expect(servicio.origen()).toBe('archivo');
   });

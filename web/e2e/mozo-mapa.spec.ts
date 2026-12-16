@@ -143,7 +143,8 @@ test.describe('F-07 mapa de mesas con la API simulada', () => {
       430: 2,
       768: 4,
       1024: 4,
-      1440: 7,
+      // En xl (>= 1280 px) el mapa comparte fila con la cuadricula "Avisar a cocina" (8/4 columnas).
+      1440: 4,
     };
 
     for (const [ancho, columnas] of Object.entries(COLUMNAS).map(([a, c]) => [Number(a), c])) {

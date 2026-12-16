@@ -17,8 +17,9 @@ export const SECCIONES_ADMIN: readonly SeccionAdmin[] = [
 ];
 
 /**
- * Contenedor de las pantallas de administracion (`/admin/*`):
- * barra tactil de secciones (>= 48 px, sin desborde en celular) y `<router-outlet />`.
+ * Contenedor de las pantallas de administracion (`/admin/*`). Desde `lg` las secciones van en un sidebar fijo a la
+ * izquierda (`w-56`, sticky, una por fila); en celular y tablet vertical son pestanas horizontales desplazables
+ * (>= 48 px). La lista `SECCIONES_ADMIN` es lo unico que hay que ampliar para sumar una seccion (Reportes).
  */
 @Component({
   selector: 'app-admin-shell',
@@ -32,19 +33,23 @@ export const SECCIONES_ADMIN: readonly SeccionAdmin[] = [
     LucideUtensils,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex flex-1 flex-col gap-5' },
+  host: { class: 'flex flex-1 flex-col gap-4 lg:flex-row lg:items-start lg:gap-6' },
   template: `
-    <nav aria-label="Secciones de administración" data-testid="nav-admin">
-      <ul class="flex flex-wrap gap-2">
+    <nav
+      aria-label="Secciones de administración"
+      data-testid="nav-admin"
+      class="-mx-seguro overflow-x-auto px-seguro pb-1 lg:sticky lg:top-4 lg:mx-0 lg:w-56 lg:shrink-0 lg:overflow-visible lg:rounded-2xl lg:bg-superficie lg:p-2 lg:shadow-tarjeta lg:ring-1 lg:ring-borde"
+    >
+      <ul class="flex gap-2 lg:flex-col lg:gap-1">
         @for (seccion of secciones; track seccion.ruta) {
-          <li>
+          <li class="shrink-0 lg:shrink">
             <a
               [routerLink]="seccion.ruta"
               routerLinkActive
               #rla="routerLinkActive"
               [routerLinkActiveOptions]="{ exact: seccion.exacto }"
               ariaCurrentWhenActive="page"
-              class="press inline-flex min-h-toque items-center gap-2 rounded-xl px-4 font-semibold ring-1"
+              class="press inline-flex min-h-toque items-center gap-2 rounded-xl px-4 font-semibold ring-1 lg:w-full"
               [class]="
                 rla.isActive
                   ? 'bg-accion text-sobre-accion ring-accion shadow-tarjeta'
@@ -72,7 +77,9 @@ export const SECCIONES_ADMIN: readonly SeccionAdmin[] = [
       </ul>
     </nav>
 
-    <router-outlet />
+    <div class="flex min-w-0 flex-1 flex-col gap-5">
+      <router-outlet />
+    </div>
   `,
 })
 export class AdminShell {

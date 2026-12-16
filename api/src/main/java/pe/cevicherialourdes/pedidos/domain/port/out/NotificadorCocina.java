@@ -2,6 +2,7 @@ package pe.cevicherialourdes.pedidos.domain.port.out;
 
 import pe.cevicherialourdes.pedidos.domain.model.ComandaRegistrada;
 import pe.cevicherialourdes.pedidos.domain.model.ItemDeComandaAnulado;
+import pe.cevicherialourdes.pedidos.domain.model.MesaDeCuentaCambiada;
 import pe.cevicherialourdes.pedidos.domain.model.PedidoAnulado;
 
 /** La implementacion entrega la comanda a la pantalla de cocina solo despues del commit (regla 10). */
@@ -14,4 +15,7 @@ public interface NotificadorCocina {
 
     /** HU-12: tachar de la comanda en pantalla un plato anulado de un pedido que sigue en la cola. */
     void itemAnulado(ItemDeComandaAnulado item);
+
+    /** HU-34: actualizar en la pantalla de cocina la mesa de una cuenta con comandas pendientes. */
+    void mesaCambiada(MesaDeCuentaCambiada cambio);
 }

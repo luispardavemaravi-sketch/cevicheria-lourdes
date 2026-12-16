@@ -144,6 +144,13 @@ const SIMULADAS: Record<string, () => unknown> = {
     },
   }),
   // Reportes administrativos (F-23): valores vacios por defecto en sesiones falsas.
+  'GET /api/v1/gastos': () => ({
+    contenido: [],
+    pagina: 0,
+    tamano: 50,
+    totalElementos: 0,
+    totalPaginas: 0,
+  }),
   'GET /api/v1/reportes/ventas-dia': () => ({
     fecha: '2026-12-15',
     total: 0,

@@ -12,6 +12,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideArrowLeft,
+  LucideArrowLeftRight,
   LucideCheck,
   LucideMinus,
   LucidePackage,
@@ -41,11 +42,13 @@ import type { PedidoRegistrado } from '../../pedido/data-access/carta';
 import { CANTIDAD_MAXIMA } from '../../pedido/data-access/pedido';
 import {
   leerCuenta,
+  rutaCambiarMesa,
   rutaCuenta,
   rutaTaper,
   type EstadoPedido,
   type ItemCuenta,
 } from '../data-access/cuenta';
+import { leerMesas, RUTA_MESAS, type Mesa } from '../../mapa/data-access/mesas';
 import {
   DialogoAnulacion,
   type ObjetivoAnulacion,
@@ -77,6 +80,7 @@ const ESTADO_PEDIDO: Record<EstadoPedido, { texto: string; tono: TonoEstado }> =
     DialogoAnulacion,
     DialogoPrecuenta,
     LucideArrowLeft,
+    LucideArrowLeftRight,
     LucideCheck,
     LucideMinus,
     LucidePackage,
@@ -100,6 +104,17 @@ const ESTADO_PEDIDO: Record<EstadoPedido, { texto: string; tono: TonoEstado }> =
         <h1 class="font-display text-2xl font-bold tracking-tight text-texto">{{ titulo() }}</h1>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        @if (abierta()) {
+          <button
+            appBoton
+            type="button"
+            variante="secundario"
+            (click)="abrirCambioMesa()"
+          >
+            <svg lucideArrowLeftRight class="size-5 shrink-0" aria-hidden="true"></svg>
+            Cambiar mesa
+          </button>
+        }
         @if (puedeVerPrecuenta()) {
           <button
             appBoton
@@ -301,6 +316,91 @@ const ESTADO_PEDIDO: Record<EstadoPedido, { texto: string; tono: TonoEstado }> =
       [cuenta]="cuenta.hasValue() ? cuenta.value() : null"
       [(abierto)]="precuentaAbierta"
     />
+
+    <app-dialogo
+      modo="hoja"
+      titulo="Cambiar de mesa"
+      [descripcion]="mesa() !== null ? 'Traslada la cuenta de Mesa ' + mesa() + ' a una mesa libre.' : undefined"
+      [abierto]="cambioMesaAbierto()"
+      (abiertoChange)="!$event && cambioMesaAbierto.set(false)"
+    >
+      <div class="flex flex-col gap-3" data-testid="dialogo-cambiar-mesa">
+        @if (errorCambioMesa(); as errCambio) {
+          <div
+            role="alert"
+            class="rounded-xl bg-tinte-peligro p-3 text-sm font-semibold text-tinta-peligro ring-1 ring-trazo-peligro"
+          >
+            {{ errCambio }}
+          </div>
+        }
+        @if (mesasDisponiblesRes.error(); as errMesas) {
+          <div
+            role="alert"
+            class="flex flex-col items-start gap-2 rounded-xl bg-tinte-peligro p-3 text-tinta-peligro ring-1 ring-trazo-peligro"
+          >
+            <p class="text-sm font-semibold">{{ mensaje(errMesas) }}</p>
+            <button appBoton type="button" variante="secundario" (click)="mesasDisponiblesRes.reload()">
+              Reintentar
+            </button>
+          </div>
+        } @else if (!mesasDisponiblesRes.hasValue()) {
+          <div aria-busy="true" class="grid grid-cols-3 gap-2">
+            @for (n of [1, 2, 3, 4, 5, 6]; track n) {
+              <div class="shimmer h-14 rounded-xl bg-esqueleto"></div>
+            }
+          </div>
+        } @else if (mesasLibres().length === 0) {
+          <p class="rounded-xl bg-superficie-alta p-4 text-center text-sm text-texto-suave">
+            No hay otras mesas libres en este momento.
+          </p>
+        } @else {
+          <div
+            role="radiogroup"
+            aria-label="Mesas libres disponibles"
+            class="grid grid-cols-3 gap-2 sm:grid-cols-4"
+          >
+            @for (m of mesasLibres(); track m.numero) {
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="mesaDestino() === m.numero"
+                class="press flex min-h-toque flex-col items-center justify-center rounded-xl px-2 py-2 font-display text-lg font-bold ring-1 cifras"
+                [class]="
+                  mesaDestino() === m.numero
+                    ? 'bg-accion text-sobre-accion ring-accion shadow-tarjeta'
+                    : 'bg-superficie text-texto ring-borde-fuerte hover:bg-superficie-alta'
+                "
+                [disabled]="cambiandoMesa()"
+                (click)="mesaDestino.set(m.numero)"
+              >
+                Mesa {{ m.numero }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+      <ng-container acciones>
+        <button
+          appBoton
+          type="button"
+          variante="secundario"
+          [deshabilitado]="cambiandoMesa()"
+          (click)="cambioMesaAbierto.set(false)"
+        >
+          Cancelar
+        </button>
+        <button
+          appBoton
+          type="button"
+          variante="primario"
+          [cargando]="cambiandoMesa()"
+          [deshabilitado]="mesaDestino() === null"
+          (click)="confirmarCambioMesa()"
+        >
+          {{ mesaDestino() !== null ? 'Cambiar a Mesa ' + mesaDestino() : 'Confirmar cambio' }}
+        </button>
+      </ng-container>
+    </app-dialogo>
   `,
 })
 export class CuentaMesaPage {
@@ -326,6 +426,23 @@ export class CuentaMesaPage {
   protected readonly anulacionObjetivo = signal<ObjetivoAnulacion | null>(null);
   protected readonly anulacionAbierta = signal(false);
   protected readonly precuentaAbierta = signal(false);
+  protected readonly cambioMesaAbierto = signal(false);
+  protected readonly mesaDestino = signal<number | null>(null);
+  protected readonly cambiandoMesa = signal(false);
+  protected readonly errorCambioMesa = signal<string | null>(null);
+  protected readonly mesasDisponiblesRes = httpResource(
+    () => (this.cambioMesaAbierto() ? RUTA_MESAS : undefined),
+    { parse: leerMesas },
+  );
+  protected readonly mesasLibres = computed<Mesa[]>(() => {
+    if (!this.mesasDisponiblesRes.hasValue()) {
+      return [];
+    }
+    const actual = this.mesa();
+    return this.mesasDisponiblesRes
+      .value()
+      .filter((m) => m.estado === 'LIBRE' && m.numero !== actual);
+  });
 
   protected readonly esAdmin = computed(() => this.auth.sesion()?.rol === 'ADMIN');
   protected readonly cuentaAbierta = computed(
@@ -444,6 +561,37 @@ export class CuentaMesaPage {
       this.cuenta.reload();
     } finally {
       this.entregando.set(null);
+    }
+  }
+
+  protected abrirCambioMesa(): void {
+    this.mesaDestino.set(null);
+    this.errorCambioMesa.set(null);
+    this.cambioMesaAbierto.set(true);
+    this.mesasDisponiblesRes.reload();
+  }
+
+  protected async confirmarCambioMesa(): Promise<void> {
+    const destino = this.mesaDestino();
+    if (destino === null || this.cambiandoMesa()) {
+      return;
+    }
+    this.cambiandoMesa.set(true);
+    this.errorCambioMesa.set(null);
+    try {
+      await firstValueFrom(this.http.patch(rutaCambiarMesa(this.cuentaId()), { mesaDestino: destino }));
+      vibrar(VIBRACION.confirmacion);
+      this.toast.exito(`Cuenta trasladada a Mesa ${destino}`);
+      this.cambioMesaAbierto.set(false);
+      this.cuenta.reload();
+    } catch (error) {
+      vibrar(VIBRACION.error);
+      const texto = mensajeDeError(error);
+      this.errorCambioMesa.set(texto);
+      this.toast.error(texto);
+      this.mesasDisponiblesRes.reload();
+    } finally {
+      this.cambiandoMesa.set(false);
     }
   }
 

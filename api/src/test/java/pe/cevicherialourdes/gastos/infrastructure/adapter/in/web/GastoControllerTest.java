@@ -6,6 +6,8 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -29,11 +31,20 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.util.List;
+
 import pe.cevicherialourdes.gastos.domain.model.CategoriaGasto;
 import pe.cevicherialourdes.gastos.domain.model.Gasto;
+import pe.cevicherialourdes.gastos.domain.model.TipoGasto;
+import pe.cevicherialourdes.gastos.domain.port.in.AnularGastoUseCase;
+import pe.cevicherialourdes.gastos.domain.port.in.ListarGastosUseCase;
 import pe.cevicherialourdes.gastos.domain.port.in.RegistrarGastoUseCase;
+import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
+import pe.cevicherialourdes.shared.domain.exception.RecursoNoEncontradoException;
 import pe.cevicherialourdes.shared.domain.exception.ReglaNegocioException;
 import pe.cevicherialourdes.shared.domain.model.Dinero;
+import pe.cevicherialourdes.shared.domain.model.Pagina;
+import pe.cevicherialourdes.shared.domain.model.Paginacion;
 import pe.cevicherialourdes.support.ConfigWebPrueba;
 
 @WebMvcTest(controllers = GastoController.class)
@@ -44,6 +55,8 @@ class GastoControllerTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean RegistrarGastoUseCase registrar;
+    @MockitoBean ListarGastosUseCase listar;
+    @MockitoBean AnularGastoUseCase anular;
 
     private ResultActions enviar(RequestPostProcessor usuario, String cuerpo) throws Exception {
         var peticion = post(URL).contentType(MediaType.APPLICATION_JSON).content(cuerpo);
@@ -137,5 +150,62 @@ class GastoControllerTest {
         enviar(admin(), "{\"categoria\":\"POTA\",\"monto\":10}")
            .andExpect(status().isUnprocessableEntity())
            .andExpect(jsonPath("$.code").value("MONTO_INVALIDO"));
+    }
+
+    @Test
+    void listarComoAdmin_200_yRolesNoAdmin403_hu33() throws Exception {
+        when(listar.listar(YearMonth.of(2026, 12), TipoGasto.DIARIO, true, new Paginacion(0, 20)))
+                .thenReturn(new Pagina<>(List.of(pescado()), 0, 20, 1));
+
+        mvc.perform(get(URL + "?mes=2026-12&tipo=DIARIO&incluirAnulados=true").with(admin()))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.contenido[0].id").value(9))
+           .andExpect(jsonPath("$.contenido[0].anulado").value(false))
+           .andExpect(jsonPath("$.totalElementos").value(1));
+
+        mvc.perform(get(URL)).andExpect(status().isUnauthorized());
+        mvc.perform(get(URL).with(mozo())).andExpect(status().isForbidden());
+        mvc.perform(get(URL).with(cocina())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anularComoAdmin_200_400_401_403_404_409_hu33() throws Exception {
+        Gasto anulado = Gasto.reconstituir(9L, CategoriaGasto.PESCADO_MARISCOS, Dinero.de("180.50"),
+                LocalDate.of(2026, 12, 6), YearMonth.of(2026, 12), "Lenguado", 1L,
+                Instant.parse("2026-12-06T12:30:00Z"),
+                new Gasto.Anulacion(1L, Instant.parse("2026-12-06T14:00:00Z"), "Monto duplicado"));
+        when(anular.anular(9L, "Monto duplicado", 1L)).thenReturn(anulado);
+
+        mvc.perform(delete(URL + "/9").with(admin()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"motivo\":\"Monto duplicado\"}"))
+           .andExpect(status().isOk())
+           .andExpect(jsonPath("$.anulado").value(true))
+           .andExpect(jsonPath("$.motivoAnulacion").value("Monto duplicado"))
+           .andExpect(jsonPath("$.anuladoPor").value(1));
+
+        mvc.perform(delete(URL + "/9").with(admin()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"motivo\":\"   \"}"))
+           .andExpect(status().isBadRequest())
+           .andExpect(jsonPath("$.code").value("VALIDACION_FALLIDA"));
+
+        mvc.perform(delete(URL + "/9").contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"x\"}"))
+           .andExpect(status().isUnauthorized());
+        mvc.perform(delete(URL + "/9").with(mozo()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"motivo\":\"x\"}"))
+           .andExpect(status().isForbidden());
+
+        when(anular.anular(99L, "No existe", 1L))
+                .thenThrow(new RecursoNoEncontradoException("GASTO_NO_ENCONTRADO", "No existe"));
+        mvc.perform(delete(URL + "/99").with(admin()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"motivo\":\"No existe\"}"))
+           .andExpect(status().isNotFound())
+           .andExpect(jsonPath("$.code").value("GASTO_NO_ENCONTRADO"));
+
+        when(anular.anular(10L, "Mes cerrado", 1L))
+                .thenThrow(new ConflictoNegocioException("GASTO_MES_CERRADO", "Mes cerrado"));
+        mvc.perform(delete(URL + "/10").with(admin()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"motivo\":\"Mes cerrado\"}"))
+           .andExpect(status().isConflict())
+           .andExpect(jsonPath("$.code").value("GASTO_MES_CERRADO"));
     }
 }

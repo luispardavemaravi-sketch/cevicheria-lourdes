@@ -247,6 +247,10 @@ export class ColaCocinaPage {
         case 'PRODUCTO_DISPONIBLE':
           this.toast.info(`${m.nombre}: disponible otra vez`);
           break;
+        case 'MESA_CAMBIADA':
+          this.toast.info(`Mesa ${m.mesaOrigen} cambió a Mesa ${m.mesaDestino}`);
+          recargar();
+          break;
       }
     });
     const dejarResync = this.tiempoReal.alResincronizar(recargar);

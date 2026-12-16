@@ -9,6 +9,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 import pe.cevicherialourdes.pedidos.domain.model.ComandaRegistrada;
 import pe.cevicherialourdes.pedidos.domain.model.ItemDeComandaAnulado;
+import pe.cevicherialourdes.pedidos.domain.model.MesaDeCuentaCambiada;
 import pe.cevicherialourdes.pedidos.domain.model.PedidoAnulado;
 
 @Component
@@ -54,6 +55,18 @@ class ComandaStompPublisher {
         } catch (RuntimeException ex) {
             log.error("No se pudo avisar a cocina que se anulo el item {} del pedido {}", anulado.itemId(),
                     anulado.pedidoId(), ex);
+        }
+    }
+
+    /** HU-34. Si falla, la cola (HU-14) ya muestra la nueva mesa al recargarse. */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    void alConfirmarse(MesaDeCuentaCambiada cambio) {
+        try {
+            stomp.convertAndSend(TOPICO_COCINA, MesaCambiadaMensaje.de(cambio));
+            log.debug("Cambio de mesa {} -> {} de cuenta {} enviado a cocina", cambio.mesaOrigen(),
+                    cambio.mesaDestino(), cambio.cuentaId());
+        } catch (RuntimeException ex) {
+            log.error("No se pudo avisar a cocina el cambio de mesa de la cuenta {}", cambio.cuentaId(), ex);
         }
     }
 }

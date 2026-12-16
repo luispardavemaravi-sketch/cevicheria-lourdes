@@ -1,16 +1,19 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { simularDialogoNativo } from '../../../../../testing/dialogo-jsdom';
 import { sesionDe } from '../../../../../testing/sesiones';
 import { AuthStore } from '../../../../core/auth/auth.store';
 import { ENCABEZADO_IDEMPOTENCIA } from '../../../../core/http/idempotencia.interceptor';
 import { INTERCEPTORES } from '../../../../core/http/interceptores';
 import { HoraServidor } from '../../../../core/tiempo/hora-servidor';
 import { ToastService } from '../../../../shared/ui/toast/toast.service';
-import { RUTA_GASTOS } from '../data-access/gastos';
+import { RUTA_GASTOS, rutaAnularGasto } from '../data-access/gastos';
 import { GastosPage } from './gastos-page';
 
-describe('GastosPage (F-22)', () => {
+describe('GastosPage (F-22 / HU-33)', () => {
+  beforeAll(() => simularDialogoNativo());
+
   let fixture: ComponentFixture<GastosPage>;
   let http: HttpTestingController;
   let vista: HTMLElement;
@@ -57,6 +60,10 @@ describe('GastosPage (F-22)', () => {
     fixture = TestBed.createComponent(GastosPage);
     vista = fixture.nativeElement as HTMLElement;
     await render();
+    http
+      .expectOne(`${RUTA_GASTOS}?mes=2026-12&page=0&size=50`)
+      .flush({ contenido: [], pagina: 0, tamano: 50, totalElementos: 0, totalPaginas: 0 });
+    await render();
   });
 
   afterEach(() => {
@@ -68,7 +75,7 @@ describe('GastosPage (F-22)', () => {
     expect(vista.querySelector('[data-testid="periodo-gasto"]')?.textContent).toContain(
       '2026-12-15',
     );
-    expect(vista.textContent).toContain('Sin gastos registrados ahora');
+    expect(vista.textContent).toContain('Sin gastos registrados en este mes');
 
     // Monto 0 muestra aviso y mantiene deshabilitado el envio
     tecla('0');
@@ -113,6 +120,29 @@ describe('GastosPage (F-22)', () => {
       { status: 201, statusText: 'Created' },
     );
     await render();
+    http
+      .expectOne(`${RUTA_GASTOS}?mes=2026-12&page=0&size=50`)
+      .flush({
+        contenido: [
+          {
+            id: 50,
+            tipo: 'DIARIO',
+            categoria: 'POTA',
+            monto: 125.5,
+            fecha: '2026-12-15',
+            mes: '2026-12',
+            nota: 'Terminal pesquero',
+            registradoPor: 1,
+            registradoEn: '2026-12-15T14:58:00Z',
+            anulado: false,
+          },
+        ],
+        pagina: 0,
+        tamano: 50,
+        totalElementos: 1,
+        totalPaginas: 1,
+      });
+    await render();
 
     expect(exito).toHaveBeenCalled();
     expect(vista.querySelector('[data-testid="gastos-recientes"]')?.textContent).toContain('Pota');
@@ -150,6 +180,29 @@ describe('GastosPage (F-22)', () => {
       },
       { status: 201, statusText: 'Created' },
     );
+    await render();
+    http
+      .expectOne(`${RUTA_GASTOS}?mes=2026-12&page=0&size=50`)
+      .flush({
+        contenido: [
+          {
+            id: 51,
+            tipo: 'FIJO',
+            categoria: 'LUZ',
+            monto: 240,
+            fecha: null,
+            mes: '2026-12',
+            nota: null,
+            registradoPor: 1,
+            registradoEn: '2026-12-15T15:00:00Z',
+            anulado: false,
+          },
+        ],
+        pagina: 0,
+        tamano: 50,
+        totalElementos: 1,
+        totalPaginas: 1,
+      });
     await render();
 
     expect(vista.querySelector('[data-testid="gastos-recientes"]')?.textContent).toContain('Luz');
@@ -194,6 +247,99 @@ describe('GastosPage (F-22)', () => {
       { status: 201, statusText: 'Created' },
     );
     await render();
+    http
+      .expectOne(`${RUTA_GASTOS}?mes=2026-12&page=0&size=50`)
+      .flush({ contenido: [], pagina: 0, tamano: 50, totalElementos: 0, totalPaginas: 0 });
+    await render();
     expect(vista.querySelector('[data-testid="alerta-gastos"]')).toBeNull();
+  });
+
+  it('permite filtrar historial y anular logicamente un gasto del mes actual (HU-33)', async () => {
+    const toggle = vista.querySelector<HTMLInputElement>('[data-testid="toggle-anulados-gastos"]')!;
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event('change'));
+    await render();
+
+    http.expectOne(`${RUTA_GASTOS}?mes=2026-12&incluirAnulados=true&page=0&size=50`).flush({
+      contenido: [
+        {
+          id: 77,
+          tipo: 'DIARIO',
+          categoria: 'POTA',
+          monto: 60,
+          fecha: '2026-12-15',
+          mes: '2026-12',
+          nota: 'Error de monto',
+          registradoPor: 1,
+          registradoEn: '2026-12-15T14:55:00Z',
+          anulado: false,
+        },
+      ],
+      pagina: 0,
+      tamano: 50,
+      totalElementos: 1,
+      totalPaginas: 1,
+    });
+    await render();
+
+    boton('Anular gasto Pota').click();
+    await render();
+    const motivo = vista.querySelector<HTMLTextAreaElement>('#motivo-anular-gasto')!;
+    motivo.value = 'Monto duplicado';
+    motivo.dispatchEvent(new Event('input'));
+    await render();
+
+    boton('Confirmar anulación').click();
+    await render();
+
+    const reqDel = http.expectOne(rutaAnularGasto(77));
+    expect(reqDel.request.method).toBe('DELETE');
+    expect(reqDel.request.body).toEqual({ motivo: 'Monto duplicado' });
+    reqDel.flush({
+      id: 77,
+      tipo: 'DIARIO',
+      categoria: 'POTA',
+      monto: 60,
+      fecha: '2026-12-15',
+      mes: '2026-12',
+      nota: 'Error de monto',
+      registradoPor: 1,
+      registradoEn: '2026-12-15T14:55:00Z',
+      anulado: true,
+      motivoAnulacion: 'Monto duplicado',
+      anuladoPor: 1,
+      anuladoEn: '2026-12-15T15:00:00Z',
+    });
+    await render();
+
+    http.expectOne(`${RUTA_GASTOS}?mes=2026-12&incluirAnulados=true&page=0&size=50`).flush({
+      contenido: [
+        {
+          id: 77,
+          tipo: 'DIARIO',
+          categoria: 'POTA',
+          monto: 60,
+          fecha: '2026-12-15',
+          mes: '2026-12',
+          nota: 'Error de monto',
+          registradoPor: 1,
+          registradoEn: '2026-12-15T14:55:00Z',
+          anulado: true,
+          motivoAnulacion: 'Monto duplicado',
+          anuladoPor: 1,
+          anuladoEn: '2026-12-15T15:00:00Z',
+        },
+      ],
+      pagina: 0,
+      tamano: 50,
+      totalElementos: 1,
+      totalPaginas: 1,
+    });
+    await render();
+
+    expect(vista.querySelector('[data-testid="gasto-77"]')?.textContent).toContain('Anulado');
+    expect(vista.querySelector('[data-testid="gasto-77"]')?.textContent).toContain(
+      'Monto duplicado',
+    );
   });
 });

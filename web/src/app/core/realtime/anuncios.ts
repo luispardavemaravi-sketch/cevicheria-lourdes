@@ -48,6 +48,8 @@ export function anunciar<T extends Topico>(topico: T, mensaje: MensajePorTopico[
           return `${destino(cocina)}: plato anulado`;
         case 'PRODUCTO_AGOTADO':
           return `${cocina.nombre}: agotado`;
+        case 'MESA_CAMBIADA':
+          return `Mesa ${cocina.mesaOrigen} cambió a Mesa ${cocina.mesaDestino}`;
         default:
           return `${cocina.nombre}: disponible`;
       }

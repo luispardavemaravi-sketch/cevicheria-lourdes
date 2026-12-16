@@ -43,7 +43,7 @@ class ReporteGananciaJpaAdapter implements ReporteGanancia {
         Object[] fila = (Object[]) em.createNativeQuery("""
                         SELECT COALESCE(SUM(g.monto) FILTER (WHERE g.tipo = 'DIARIO'), 0),
                                COALESCE(SUM(g.monto) FILTER (WHERE g.tipo = 'FIJO'), 0)
-                        FROM gasto g WHERE g.mes = :mes""")
+                        FROM gasto g WHERE g.mes = :mes AND g.anulado = FALSE""")
                 .setParameter("mes", mes.toString()).getSingleResult();
         return new GastosDelMes(Dinero.de((BigDecimal) fila[0]), Dinero.de((BigDecimal) fila[1]));
     }
@@ -56,7 +56,9 @@ class ReporteGananciaJpaAdapter implements ReporteGanancia {
                           SELECT CAST(c.pagada_en AT TIME ZONE :zona AS date) AS dia, c.total
                           FROM cuenta c
                           WHERE c.estado = 'PAGADA' AND c.pagada_en >= :desde AND c.pagada_en < :hasta) v
-                        WHERE NOT EXISTS (SELECT 1 FROM gasto g WHERE g.tipo = 'DIARIO' AND g.fecha = v.dia)
+                        WHERE NOT EXISTS (
+                          SELECT 1 FROM gasto g
+                          WHERE g.tipo = 'DIARIO' AND g.fecha = v.dia AND g.anulado = FALSE)
                         GROUP BY v.dia ORDER BY v.dia""")
                 .setParameter("zona", zona.getId())
                 .setParameter("desde", desde).setParameter("hasta", hasta)

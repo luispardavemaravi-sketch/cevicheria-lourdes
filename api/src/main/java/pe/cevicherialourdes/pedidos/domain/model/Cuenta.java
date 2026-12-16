@@ -21,7 +21,7 @@ public final class Cuenta {
 
     private final Long id;
     private final TipoCuenta tipo;
-    private final NumeroMesa mesa;
+    private NumeroMesa mesa;
     private final String clienteNombre;
     private EstadoCuenta estado;
     private Dinero total;
@@ -120,6 +120,27 @@ public final class Cuenta {
         }
         estado = EstadoCuenta.ANULADA;
         anulacion = new Anulacion(por, ahora, limpio);
+    }
+
+    /**
+     * HU-34: cambia la cuenta abierta de mesa a otra mesa libre. Solo cuentas de MESA (422 CUENTA_NO_ES_DE_MESA)
+     * en estado ABIERTA (409 CUENTA_PAGADA / CUENTA_ANULADA) y mesa distinta (422 MESA_DESTINO_IGUAL).
+     * Devuelve la mesa de origen para notificar el cambio en /topic/mesas y /topic/cocina.
+     */
+    public NumeroMesa cambiarMesa(NumeroMesa destino) {
+        Objects.requireNonNull(destino, "destino");
+        if (tipo != TipoCuenta.MESA) {
+            throw new ReglaNegocioException("CUENTA_NO_ES_DE_MESA",
+                    "Solo las cuentas de mesa se pueden cambiar de mesa");
+        }
+        exigirAbierta();
+        if (destino.equals(mesa)) {
+            throw new ReglaNegocioException("MESA_DESTINO_IGUAL",
+                    "La cuenta ya esta en la mesa " + destino.valor());
+        }
+        NumeroMesa origen = mesa;
+        mesa = destino;
+        return origen;
     }
 
     /**

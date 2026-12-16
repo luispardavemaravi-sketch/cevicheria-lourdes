@@ -57,11 +57,24 @@ public class GastoEntity {
     @Column(name = "registrado_en")
     private Instant registradoEn;
 
+    @Column(nullable = false)
+    private boolean anulado;
+
+    @Column(name = "motivo_anulacion", length = 120)
+    private String motivoAnulacion;
+
+    @Column(name = "anulado_por")
+    private Long anuladoPor;
+
+    @Column(name = "anulado_en")
+    private Instant anuladoEn;
+
     protected GastoEntity() {
     }
 
-    static GastoEntity nuevo(Gasto g) {
+    static GastoEntity desde(Gasto g) {
         GastoEntity e = new GastoEntity();
+        e.id = g.getId();
         e.tipo = g.getTipo();
         e.fecha = g.getFecha();
         e.mes = g.getMes().toString();
@@ -70,11 +83,20 @@ public class GastoEntity {
         e.nota = g.getNota();
         e.registradoPor = g.getRegistradoPor();
         e.registradoEn = g.getRegistradoEn();
+        e.anulado = g.isAnulado();
+        if (g.getAnulacion() != null) {
+            e.motivoAnulacion = g.getAnulacion().motivo();
+            e.anuladoPor = g.getAnulacion().por();
+            e.anuladoEn = g.getAnulacion().en();
+        }
         return e;
     }
 
     Gasto aDominio() {
+        Gasto.Anulacion anulacion = anulado
+                ? new Gasto.Anulacion(anuladoPor, anuladoEn, motivoAnulacion)
+                : null;
         return Gasto.reconstituir(id, categoria, Dinero.de(monto), fecha, YearMonth.parse(mes), nota, registradoPor,
-                registradoEn);
+                registradoEn, anulacion);
     }
 }

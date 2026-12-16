@@ -334,9 +334,9 @@ type FiltroTipoCuenta = 'TODAS' | 'MESA' | 'PARA_LLEVAR';
       } @else {
         <section
           aria-label="Abrir caja del día"
-        class="mx-auto flex w-full max-w-md flex-col gap-4 rounded-2xl bg-superficie p-5 shadow-tarjeta ring-1 ring-borde"
-        data-testid="apertura-caja"
-      >
+          class="flex w-full max-w-xl flex-col gap-4 rounded-2xl bg-superficie p-5 shadow-tarjeta ring-1 ring-borde"
+          data-testid="apertura-caja"
+        >
         <div class="flex flex-col gap-1">
           <h2 class="font-display text-xl font-bold text-texto">Abrir caja del día</h2>
           <p class="text-texto-suave">

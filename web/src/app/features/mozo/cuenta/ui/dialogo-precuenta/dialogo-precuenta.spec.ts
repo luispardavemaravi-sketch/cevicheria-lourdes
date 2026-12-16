@@ -180,4 +180,39 @@ describe('DialogoPrecuenta (F-25)', () => {
       'PARA LLEVAR: Rosa',
     );
   });
+
+  it('muestra el desglose completo de Efectivo, Yape, Recibido y Vuelto en constancia de pago MIXTO', () => {
+    const { fixture, vista } = montar();
+    const pagoMixto: CobroRealizado = {
+      pagoId: 12,
+      cuentaId: 42,
+      mesa: 7,
+      cliente: null,
+      metodo: 'MIXTO',
+      total: 46,
+      recibido: 30,
+      vuelto: 4,
+      nroOperacion: '887766',
+      pagos: [
+        { id: 12, metodo: 'EFECTIVO', monto: 26, recibido: 30, vuelto: 4, nroOperacion: null },
+        { id: 13, metodo: 'YAPE', monto: 20, recibido: null, vuelto: null, nroOperacion: '887766' },
+      ],
+    };
+    fixture.componentRef.setInput('pago', pagoMixto);
+    fixture.detectChanges();
+
+    const texto = vista.textContent ?? '';
+    expect(texto).toContain('TOTAL PAGADO');
+    expect(texto).toContain('Mixto (Efectivo + Yape)');
+    expect(texto).toContain('Efectivo');
+    expect(texto).toContain('26.00');
+    expect(texto).toContain('Yape');
+    expect(texto).toContain('20.00');
+    expect(texto).toContain('Recibido (efectivo)');
+    expect(texto).toContain('30.00');
+    expect(texto).toContain('Vuelto');
+    expect(texto).toContain('4.00');
+    expect(texto).toContain('887766');
+    expect(vista.querySelector('[data-testid="precuenta-yape"]')).toBeNull();
+  });
 });

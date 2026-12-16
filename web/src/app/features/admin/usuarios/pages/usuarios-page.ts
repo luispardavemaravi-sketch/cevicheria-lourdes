@@ -12,8 +12,10 @@ import {
   LucidePlus,
   LucidePowerOff,
   LucideRefreshCw,
+  LucideSearch,
   LucideShield,
   LucideTriangleAlert,
+  LucideX,
 } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { AuthStore } from '../../../../core/auth/auth.store';
@@ -22,6 +24,7 @@ import { BadgeEstado } from '../../../../shared/ui/badge-estado/badge-estado';
 import { Boton } from '../../../../shared/ui/boton/boton';
 import { EstadoVacio } from '../../../../shared/ui/estado-vacio/estado-vacio';
 import { ToastService } from '../../../../shared/ui/toast/toast.service';
+import { coincideBusqueda } from '../../../../shared/util/busqueda';
 import { VIBRACION, vibrar } from '../../../../shared/util/haptica';
 import {
   RUTA_USUARIOS_LISTA,
@@ -33,6 +36,8 @@ import {
 } from '../data-access/usuarios';
 import { DialogoCrearUsuario } from '../ui/dialogo-crear-usuario/dialogo-crear-usuario';
 import { DialogoPin } from '../ui/dialogo-pin/dialogo-pin';
+
+type FiltroUsuarios = 'TODOS' | 'ACTIVOS' | 'INACTIVOS';
 
 /**
  * F-21: gestion de usuarios para ADMIN (`GET/POST /usuarios`, `PATCH /usuarios/{id}`, HU-02).
@@ -52,8 +57,10 @@ import { DialogoPin } from '../ui/dialogo-pin/dialogo-pin';
     LucidePlus,
     LucidePowerOff,
     LucideRefreshCw,
+    LucideSearch,
     LucideShield,
     LucideTriangleAlert,
+    LucideX,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-1 flex-col gap-5' },
@@ -79,6 +86,65 @@ import { DialogoPin } from '../ui/dialogo-pin/dialogo-pin';
         </button>
       </div>
     </div>
+
+    @if (lista(); as items) {
+      @if (items.length > 0) {
+        <div class="flex flex-col gap-3">
+          <div class="relative flex items-center">
+            <svg
+              lucideSearch
+              class="pointer-events-none absolute left-3.5 size-5 text-texto-suave"
+              aria-hidden="true"
+            ></svg>
+            <label for="buscar-usuarios" class="sr-only">Buscar usuarios por nombre o usuario</label>
+            <input
+              id="buscar-usuarios"
+              type="search"
+              autocomplete="off"
+              placeholder="Buscar por nombre o @usuario…"
+              class="min-h-toque w-full rounded-xl bg-superficie pr-12 pl-11 text-base text-texto shadow-tarjeta ring-1 ring-borde-fuerte focus:ring-2 focus:ring-foco"
+              data-testid="buscador-usuarios"
+              [value]="busqueda()"
+              (input)="actualizarBusqueda($event)"
+            />
+            @if (busqueda().length > 0) {
+              <button
+                type="button"
+                class="press absolute right-1 grid min-h-toque min-w-toque place-items-center rounded-xl text-texto-suave hover:bg-superficie-alta hover:text-texto"
+                aria-label="Limpiar búsqueda"
+                (click)="busqueda.set('')"
+              >
+                <svg lucideX class="size-5" aria-hidden="true"></svg>
+              </button>
+            }
+          </div>
+
+          <div
+            role="group"
+            aria-label="Filtrar usuarios por estado"
+            class="flex flex-wrap gap-2"
+            data-testid="filtros-usuarios"
+          >
+            @for (op of filtros; track op.valor) {
+              <button
+                type="button"
+                class="press inline-flex min-h-toque items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold ring-1"
+                [class]="
+                  filtro() === op.valor
+                    ? 'bg-accion text-sobre-accion ring-accion shadow-tarjeta'
+                    : 'bg-superficie text-texto ring-borde-fuerte hover:bg-superficie-alta'
+                "
+                [attr.aria-pressed]="filtro() === op.valor"
+                (click)="filtro.set(op.valor)"
+              >
+                <span>{{ op.etiqueta }}</span>
+                <span class="cifras">({{ conteoDe(items, op.valor) }})</span>
+              </button>
+            }
+          </div>
+        </div>
+      }
+    }
 
     @if (errorAccion(); as errAccion) {
       <div
@@ -108,21 +174,26 @@ import { DialogoPin } from '../ui/dialogo-pin/dialogo-pin';
           titulo="No hay usuarios registrados"
           descripcion="Crea un usuario para habilitar el acceso del personal."
         />
+      } @else if (visibles().length === 0) {
+        <app-estado-vacio
+          titulo="Sin coincidencias"
+          descripcion="Ningún usuario coincide con el filtro o la búsqueda actual."
+        />
       } @else {
         <div
           class="hidden grid-cols-12 items-center gap-4 px-4 text-sm font-semibold text-texto-suave lg:grid"
           aria-hidden="true"
         >
           <span class="col-span-4">Usuario</span>
-          <span class="col-span-3">Rol</span>
+          <span class="col-span-2">Rol</span>
           <span class="col-span-2">Estado</span>
-          <span class="col-span-3 text-right">Acciones</span>
+          <span class="col-span-4 text-right">Acciones</span>
         </div>
         <ul
           class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1 lg:gap-1.5"
           data-testid="lista-usuarios"
         >
-          @for (u of items; track u.id) {
+          @for (u of visibles(); track u.id) {
             <li
               class="grid grid-cols-12 items-center gap-x-3 gap-y-2.5 rounded-2xl p-4 shadow-tarjeta ring-1 ring-borde lg:gap-x-4 lg:rounded-xl lg:px-4 lg:py-1.5"
               [class]="u.activo ? 'bg-superficie' : 'bg-superficie-alta'"
@@ -149,7 +220,7 @@ import { DialogoPin } from '../ui/dialogo-pin/dialogo-pin';
               </div>
 
               <p
-                class="col-span-12 inline-flex items-center gap-1 text-sm font-medium text-texto lg:order-2 lg:col-span-3"
+                class="col-span-12 inline-flex items-center gap-1 text-sm font-medium text-texto lg:order-2 lg:col-span-2"
               >
                 @if (u.rol === 'ADMIN') {
                   <svg lucideShield class="size-3.5 shrink-0 text-enlace" aria-hidden="true"></svg>
@@ -158,12 +229,13 @@ import { DialogoPin } from '../ui/dialogo-pin/dialogo-pin';
               </p>
 
               <div
-                class="col-span-12 flex flex-wrap items-center justify-end gap-2 border-t border-borde pt-3 lg:order-4 lg:col-span-3 lg:border-t-0 lg:pt-0"
+                class="col-span-12 flex flex-row flex-wrap items-center justify-end gap-2 border-t border-borde pt-3 lg:order-4 lg:col-span-4 lg:flex-nowrap lg:shrink-0 lg:border-t-0 lg:pt-0"
               >
                 <button
                   appBoton
                   type="button"
                   variante="secundario"
+                  class="shrink-0 whitespace-nowrap"
                   [attr.aria-label]="'Cambiar PIN de ' + u.nombre"
                   [deshabilitado]="cambiandoEstado() === u.id"
                   (click)="abrirPin(u)"
@@ -176,6 +248,7 @@ import { DialogoPin } from '../ui/dialogo-pin/dialogo-pin';
                     appBoton
                     type="button"
                     variante="peligro-suave"
+                    class="shrink-0 whitespace-nowrap"
                     [attr.aria-label]="'Desactivar a ' + u.nombre"
                     [cargando]="cambiandoEstado() === u.id"
                     [deshabilitado]="cambiandoEstado() !== null && cambiandoEstado() !== u.id"
@@ -189,6 +262,7 @@ import { DialogoPin } from '../ui/dialogo-pin/dialogo-pin';
                     appBoton
                     type="button"
                     variante="exito"
+                    class="shrink-0 whitespace-nowrap"
                     [attr.aria-label]="'Reactivar a ' + u.nombre"
                     [cargando]="cambiandoEstado() === u.id"
                     [deshabilitado]="cambiandoEstado() !== null && cambiandoEstado() !== u.id"
@@ -229,6 +303,13 @@ export class UsuariosPage {
   private readonly toast = inject(ToastService);
 
   protected readonly usuarios = httpResource(() => RUTA_USUARIOS_LISTA, { parse: leerUsuarios });
+  protected readonly filtros: readonly { valor: FiltroUsuarios; etiqueta: string }[] = [
+    { valor: 'ACTIVOS', etiqueta: 'Activos' },
+    { valor: 'INACTIVOS', etiqueta: 'Inactivos' },
+    { valor: 'TODOS', etiqueta: 'Todos' },
+  ];
+  protected readonly filtro = signal<FiltroUsuarios>('TODOS');
+  protected readonly busqueda = signal('');
   protected readonly crearAbierto = signal(false);
   protected readonly pinAbierto = signal(false);
   protected readonly usuarioPin = signal<UsuarioItem | null>(null);
@@ -242,6 +323,32 @@ export class UsuariosPage {
   protected readonly activos = computed(
     () => (this.lista() ?? []).filter((u) => u.activo).length,
   );
+  protected readonly visibles = computed<UsuarioItem[]>(() => {
+    const estado = this.filtro();
+    const consulta = this.busqueda();
+    return (this.lista() ?? []).filter((u) => {
+      const pasaEstado =
+        estado === 'TODOS' || (estado === 'ACTIVOS' ? u.activo : !u.activo);
+      return (
+        pasaEstado &&
+        coincideBusqueda(consulta, u.nombre, u.username, `@${u.username}`, etiquetaRol(u.rol))
+      );
+    });
+  });
+
+  protected actualizarBusqueda(evento: Event): void {
+    this.busqueda.set((evento.target as HTMLInputElement).value);
+  }
+
+  protected conteoDe(items: readonly UsuarioItem[], valor: FiltroUsuarios): number {
+    if (valor === 'ACTIVOS') {
+      return items.filter((u) => u.activo).length;
+    }
+    if (valor === 'INACTIVOS') {
+      return items.filter((u) => !u.activo).length;
+    }
+    return items.length;
+  }
 
   protected abrirCrear(): void {
     this.errorAccion.set(null);

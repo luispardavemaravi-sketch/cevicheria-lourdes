@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 const WEB_DIR = resolve(import.meta.dirname, '..');
 const INFRA_DIR = resolve(WEB_DIR, '..', 'infra');
 const PROYECTO = 'cevicheria-e2e';
-const BASE_URL = 'http://localhost:18080';
+const BASE_URL = 'http://127.0.0.1:18080';
 const COMPOSE_ARGS = [
   'compose',
   '-p',

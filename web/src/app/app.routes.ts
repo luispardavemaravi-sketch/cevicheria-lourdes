@@ -91,6 +91,7 @@ export const routes: Routes = [
       loadComponent: () =>
         import('./features/admin/layout/admin-shell').then((m) => m.AdminShell),
       children: [
+        { path: '', pathMatch: 'full', redirectTo: 'reportes' },
         {
           path: 'reportes',
           title: 'Reportes · Cevichería Lourdes',
@@ -98,7 +99,7 @@ export const routes: Routes = [
             import('./features/admin/reportes/pages/reportes-page').then((m) => m.ReportesPage),
         },
         {
-          path: '',
+          path: 'usuarios',
           title: 'Usuarios · Cevichería Lourdes',
           loadComponent: () =>
             import('./features/admin/usuarios/pages/usuarios-page').then((m) => m.UsuariosPage),

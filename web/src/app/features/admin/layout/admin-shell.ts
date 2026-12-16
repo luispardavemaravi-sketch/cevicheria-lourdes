@@ -17,7 +17,7 @@ export interface SeccionAdmin {
 
 export const SECCIONES_ADMIN: readonly SeccionAdmin[] = [
   { ruta: '/admin/reportes', texto: 'Reportes', exacto: false, icono: 'reportes' },
-  { ruta: '/admin', texto: 'Usuarios', exacto: true, icono: 'usuarios' },
+  { ruta: '/admin/usuarios', texto: 'Usuarios', exacto: false, icono: 'usuarios' },
   { ruta: '/admin/carta', texto: 'Carta', exacto: false, icono: 'carta' },
   { ruta: '/admin/insumos', texto: 'Insumos', exacto: false, icono: 'insumos' },
   { ruta: '/admin/gastos', texto: 'Gastos', exacto: false, icono: 'gastos' },

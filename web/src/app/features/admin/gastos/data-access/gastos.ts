@@ -6,8 +6,32 @@ import { formatearSoles } from '../../../../shared/util/formato-dinero';
  * El tipo, la fecha operativa en Lima (RN-14) y el usuario salen del backend (categoria, Clock y JWT).
  */
 export const RUTA_GASTOS = `${API}/gastos`;
+export const rutaAnularGasto = (id: number): string => `${API}/gastos/${id}`;
 export const MAX_NOTA_GASTO = 120;
+export const MAX_MOTIVO_ANULACION_GASTO = 120;
 const MAX_ENTEROS_GASTO = 8;
+
+export function rutaListarGastos(
+  mes: string,
+  tipo: TipoGasto | 'TODOS',
+  incluirAnulados: boolean,
+  pagina = 0,
+  tamano = 50,
+): string {
+  const params = new URLSearchParams();
+  if (mes.trim()) {
+    params.set('mes', mes.trim());
+  }
+  if (tipo !== 'TODOS') {
+    params.set('tipo', tipo);
+  }
+  if (incluirAnulados) {
+    params.set('incluirAnulados', 'true');
+  }
+  params.set('page', String(Math.max(0, pagina)));
+  params.set('size', String(tamano));
+  return `${RUTA_GASTOS}?${params.toString()}`;
+}
 
 export type TipoGasto = 'DIARIO' | 'FIJO';
 
@@ -64,6 +88,18 @@ export interface GastoRegistrado {
   readonly nota: string | null;
   readonly registradoPor: number;
   readonly registradoEn: string;
+  readonly anulado: boolean;
+  readonly motivoAnulacion: string | null;
+  readonly anuladoPor: number | null;
+  readonly anuladoEn: string | null;
+}
+
+export interface PaginaGastos {
+  readonly contenido: readonly GastoRegistrado[];
+  readonly pagina: number;
+  readonly tamano: number;
+  readonly totalElementos: number;
+  readonly totalPaginas: number;
 }
 
 const TODAS_LAS_CATEGORIAS: ReadonlyMap<CategoriaGasto, string> = new Map(
@@ -187,5 +223,27 @@ export function leerGastoRegistrado(v: unknown): GastoRegistrado {
     nota: typeof v['nota'] === 'string' && v['nota'].length > 0 ? v['nota'] : null,
     registradoPor: v['registradoPor'],
     registradoEn: v['registradoEn'],
+    anulado: v['anulado'] === true,
+    motivoAnulacion:
+      typeof v['motivoAnulacion'] === 'string' && v['motivoAnulacion'].length > 0
+        ? v['motivoAnulacion']
+        : null,
+    anuladoPor: typeof v['anuladoPor'] === 'number' ? v['anuladoPor'] : null,
+    anuladoEn: typeof v['anuladoEn'] === 'string' ? v['anuladoEn'] : null,
+  };
+}
+
+export function leerPaginaGastos(json: unknown): PaginaGastos {
+  if (!esObjeto(json) || !Array.isArray(json['contenido'])) {
+    throw new Error('GET /gastos no devolvio una pagina valida');
+  }
+  const contenido = json['contenido'].map(leerGastoRegistrado);
+  return {
+    contenido,
+    pagina: typeof json['pagina'] === 'number' ? json['pagina'] : 0,
+    tamano: typeof json['tamano'] === 'number' ? json['tamano'] : 50,
+    totalElementos:
+      typeof json['totalElementos'] === 'number' ? json['totalElementos'] : contenido.length,
+    totalPaginas: typeof json['totalPaginas'] === 'number' ? json['totalPaginas'] : 1,
   };
 }

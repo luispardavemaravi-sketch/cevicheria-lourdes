@@ -151,12 +151,13 @@ Contextos: `identidad`, `carta`, `pedidos`, `cocina`, `caja`, `gastos`, `reporte
 | GET | `/cuentas/{id}` (detalle con pedidos, ítems vigentes y total) | MOZO |
 | POST | `/cuentas/{id}/pedidos`, `/cuentas/{id}/taper` | MOZO |
 | POST | `/cuentas/{id}/anulacion` | ADMIN |
+| PATCH | `/cuentas/{id}/mesa` (cambiar cuenta ABIERTA de mesa a otra libre, HU-34) | MOZO |
 | DELETE | `/pedidos/{id}/items/{itemId}` | ADMIN |
 | GET | `/cocina/cola`, `/cocina/porciones` | COCINA |
 | PATCH | `/pedidos/{id}/estado` | COCINA, MOZO |
 | POST | `/cajas/apertura` · `/cajas/{id}/cierre` · `/cuentas/{id}/pagos` | ADMIN |
 | GET | `/cajas/actual` (caja abierta del día operativo; 404 si no hay) | ADMIN |
-| POST | `/gastos` | ADMIN |
+| GET/POST | `/gastos` (`mes`, `tipo`, `incluirAnulados`; paginado) · DELETE `/gastos/{id}` (motivo obligatorio, mes actual, HU-33) | ADMIN |
 | GET | `/reportes/ventas-dia`, `/reportes/ganancia-mes`, `/reportes/ranking` | ADMIN |
 | GET | `/avisos` (`activos=true` por defecto; paginado) | MOZO, COCINA |
 | POST | `/avisos` | MOZO |
@@ -189,6 +190,7 @@ Contrato de mensajes (todos se publican después del commit; un campo nulo se om
 | `/topic/cocina` | `{tipo: "PEDIDO_ANULADO", pedidoId, cuentaId, mesa}` | Un pedido de la cola sale de ella: se anula su cuenta (HU-31) o se queda sin nada que cocinar al anular un ítem (HU-12) |
 | `/topic/cocina` | `{tipo: "ITEM_ANULADO", pedidoId, itemId, mesa}` | Se anula un plato de un pedido que sigue en la cola (HU-12): se tacha de la comanda. Excluyente con `PEDIDO_ANULADO` |
 | `/topic/cocina` | `{tipo: "PRODUCTO_AGOTADO" \| "PRODUCTO_DISPONIBLE", productoId, nombre, en}` | Cambia la disponibilidad de un plato (HU-06) |
+| `/topic/cocina` | `{tipo: "MESA_CAMBIADA", cuentaId, mesaOrigen, mesaDestino, en}` | Cuenta de mesa con pedidos `PENDIENTE` cambia de mesa (HU-34) |
 | `/topic/avisos` | `{id, insumoId, insumo, prioridad, estado, creadoEn, preparandoEn, listoEn}` | Aviso nuevo, escalado (RN-19) o que cambia de estado (HU-28, HU-29) |
 | `/topic/mesas` | `{tipo: "MESA_ESTADO_CAMBIADO", mesa, estado}` con `estado` = `LIBRE` \| `OCUPADA` \| `PEDIDO_LISTO` (HU-11) | Único evento del tópico (HU-16), solo si el estado cambia: abrir cuenta → OCUPADA; pedido listo → PEDIDO_LISTO; deshacer, entregar o anular el pedido listo → OCUPADA (o sigue PEDIDO_LISTO si hay otro, y entonces no se publica); pagar o anular la cuenta → LIBRE |
 | `/topic/pedidos-listos` | `{tipo: "PEDIDO_LISTO" \| "PEDIDO_LISTO_DESHECHO" \| "PEDIDO_ENTREGADO" \| "PEDIDO_ANULADO", pedidoId, cuentaId, mesa \| cliente, en}` | Cocina marca LISTO (HU-15); lo deshace dentro de los 10 s; un mozo lo marca ENTREGADO (HU-16) y las demás pantallas quitan el aviso; ADMIN anula el último ítem de un pedido LISTO (HU-12) y el pedido queda ANULADO, o anula la cuenta (HU-31): un `PEDIDO_ANULADO` por cada pedido LISTO de la cuenta (el pedido sigue LISTO, RN-20); en ambos casos ya no hay nada que llevar |

@@ -43,6 +43,7 @@ export const MENSAJES_POR_CODIGO: Readonly<Record<string, Mensaje>> = {
   // Pedidos y cuentas
   MESA_INVALIDA: 'La mesa debe ser del 1 al 14',
   MESA_OCUPADA: 'Esa mesa ya tiene una cuenta abierta',
+  MESA_DESTINO_IGUAL: 'La cuenta ya está en esa mesa',
   CLIENTE_INVALIDO: 'Escribe el nombre del cliente (máx. 30 letras)',
   CANTIDAD_INVALIDA: 'Revisa las cantidades',
   NOTA_INVALIDA: 'La nota admite hasta 80 letras',
@@ -82,6 +83,9 @@ export const MENSAJES_POR_CODIGO: Readonly<Record<string, Mensaje>> = {
   OBSERVACION_REQUERIDA: 'Explica la diferencia de caja',
   OBSERVACION_INVALIDA: 'La observación es demasiado larga',
   // Gastos y reportes
+  GASTO_NO_ENCONTRADO: 'El gasto no existe',
+  GASTO_YA_ANULADO: 'Ese gasto ya fue anulado',
+  GASTO_MES_CERRADO: 'Solo se pueden anular gastos del mes actual',
   CATEGORIA_NO_ES_DIARIA: 'Esa categoría es de gasto fijo',
   CATEGORIA_NO_ES_FIJA: 'Esa categoría es de gasto diario',
   FECHA_FUTURA: 'La fecha no puede ser futura',

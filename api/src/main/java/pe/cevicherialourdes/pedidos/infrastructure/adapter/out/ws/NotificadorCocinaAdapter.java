@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 
 import pe.cevicherialourdes.pedidos.domain.model.ComandaRegistrada;
 import pe.cevicherialourdes.pedidos.domain.model.ItemDeComandaAnulado;
+import pe.cevicherialourdes.pedidos.domain.model.MesaDeCuentaCambiada;
 import pe.cevicherialourdes.pedidos.domain.model.PedidoAnulado;
 import pe.cevicherialourdes.pedidos.domain.port.out.NotificadorCocina;
 
@@ -34,5 +35,10 @@ class NotificadorCocinaAdapter implements NotificadorCocina {
     @Override
     public void itemAnulado(ItemDeComandaAnulado item) {
         eventos.publishEvent(item);
+    }
+
+    @Override
+    public void mesaCambiada(MesaDeCuentaCambiada cambio) {
+        eventos.publishEvent(cambio);
     }
 }

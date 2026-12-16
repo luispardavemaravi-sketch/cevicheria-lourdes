@@ -64,7 +64,20 @@ export interface DisponibilidadCambiada {
   readonly en: string;
 }
 
-export type MensajeCocina = Comanda | PedidoAnuladoEnCocina | ItemAnulado | DisponibilidadCambiada;
+export interface MesaCambiadaEnCocina {
+  readonly tipo: 'MESA_CAMBIADA';
+  readonly cuentaId: number;
+  readonly mesaOrigen: number;
+  readonly mesaDestino: number;
+  readonly en: string;
+}
+
+export type MensajeCocina =
+  | Comanda
+  | PedidoAnuladoEnCocina
+  | ItemAnulado
+  | DisponibilidadCambiada
+  | MesaCambiadaEnCocina;
 
 /** AvisoMensaje: aviso nuevo, escalado (RN-19) o que cambia de estado. */
 export interface AvisoInsumo {
@@ -153,6 +166,13 @@ function esMensajeCocina(m: Objeto): boolean {
     case 'PRODUCTO_AGOTADO':
     case 'PRODUCTO_DISPONIBLE':
       return esEntero(m['productoId']) && esTexto(m['nombre']) && esInstante(m['en']);
+    case 'MESA_CAMBIADA':
+      return (
+        esEntero(m['cuentaId']) &&
+        esEntero(m['mesaOrigen']) &&
+        esEntero(m['mesaDestino']) &&
+        esInstante(m['en'])
+      );
     default:
       return false;
   }

@@ -4,6 +4,7 @@ export const rutaCuenta = (id: number) => `${API}/cuentas/${id}`;
 export const rutaPedidosDeCuenta = (id: number) => `${API}/cuentas/${id}/pedidos`;
 export const rutaTaper = (id: number) => `${API}/cuentas/${id}/taper`;
 export const rutaAnularCuenta = (id: number) => `${API}/cuentas/${id}/anulacion`;
+export const rutaCambiarMesa = (id: number) => `${API}/cuentas/${id}/mesa`;
 export const rutaAnularItem = (pedidoId: number, itemId: number) =>
   `${API}/pedidos/${pedidoId}/items/${itemId}`;
 

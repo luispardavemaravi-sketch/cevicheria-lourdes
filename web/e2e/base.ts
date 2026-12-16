@@ -143,6 +143,41 @@ const SIMULADAS: Record<string, () => unknown> = {
       totalPaginas: 0,
     },
   }),
+  // Reportes administrativos (F-23): valores vacios por defecto en sesiones falsas.
+  'GET /api/v1/gastos': () => ({
+    contenido: [],
+    pagina: 0,
+    tamano: 50,
+    totalElementos: 0,
+    totalPaginas: 0,
+  }),
+  'GET /api/v1/reportes/ventas-dia': () => ({
+    fecha: '2026-12-15',
+    total: 0,
+    porMetodo: { EFECTIVO: 0, YAPE: 0 },
+    cuentas: { mesa: 0, paraLlevar: 0 },
+    pedidos: { mesa: 0, paraLlevar: 0 },
+    porProducto: [],
+  }),
+  'GET /api/v1/reportes/ganancia-mes': () => ({
+    mes: '2026-12',
+    ventas: 0,
+    gastosDiarios: 0,
+    gastosFijos: 0,
+    ganancia: 0,
+    diasConVentasSinGasto: [],
+  }),
+  'GET /api/v1/reportes/ranking': () => ({
+    desde: '2026-12-01',
+    hasta: '2026-12-15',
+    platos: {
+      contenido: [],
+      pagina: 0,
+      tamano: 15,
+      totalElementos: 0,
+      totalPaginas: 0,
+    },
+  }),
 };
 
 async function simular(ruta: Route): Promise<void> {

@@ -95,7 +95,8 @@ class CobroIT extends IntegracionBase {
         ResponseEntity<Map> r = pagar(cuentaId, Map.of("metodo", "YAPE", "nroOperacion", "98765432"));
 
         assertThat(r.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        assertThat(r.getBody()).containsEntry("nroOperacion", "98765432").doesNotContainKey("vuelto");
+        assertThat(r.getBody()).containsEntry("nroOperacion", "98765432").containsEntry("estadoCuenta", "PAGADA");
+        assertThat(new BigDecimal(r.getBody().get("vuelto").toString())).isEqualByComparingTo("0.00");
         assertThat(jdbc.queryForObject("SELECT nro_operacion FROM pago WHERE cuenta_id = ?", String.class,
                 cuentaId)).isEqualTo("98765432");
 

@@ -69,6 +69,10 @@ test.describe('F-22 registro de gastos con API simulada', () => {
         headers: { Date: HORA_SERVIDOR },
       }),
     );
+    // /admin redirige a /admin/reportes: sus GET entregan el Date del servidor a HoraServidor.
+    await page.route('**/api/v1/reportes/**', (r) =>
+      r.fulfill({ json: {}, headers: { Date: HORA_SERVIDOR } }),
+    );
 
     const claves: string[] = [];
     let secuencia = 100;

@@ -90,7 +90,7 @@ test.describe('F-04 layouts', () => {
     await expect(page).toHaveURL('/mozo');
     await expect(page.getByRole('heading', { level: 1, name: 'Mesas' })).toBeVisible();
     await menu.getByRole('link', { name: 'Admin' }).click();
-    await expect(page).toHaveURL('/admin');
+    await expect(page).toHaveURL('/admin/reportes');
     await expect(menu.getByRole('link', { name: 'Admin' })).toHaveAttribute('aria-current', 'page');
   });
 

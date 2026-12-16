@@ -3,6 +3,8 @@ package pe.cevicherialourdes.caja.application.usecase;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import pe.cevicherialourdes.caja.domain.model.Caja;
 import pe.cevicherialourdes.caja.domain.model.CuentaPorCobrar;
-import pe.cevicherialourdes.caja.domain.model.MetodoPago;
+import pe.cevicherialourdes.caja.domain.model.ModalidadCobro;
 import pe.cevicherialourdes.caja.domain.model.Pago;
 import pe.cevicherialourdes.caja.domain.port.in.CobrarCuentaUseCase;
 import pe.cevicherialourdes.caja.domain.port.out.CajaRepositorio;
@@ -21,9 +23,9 @@ import pe.cevicherialourdes.shared.domain.exception.ConflictoNegocioException;
 import pe.cevicherialourdes.shared.domain.model.Dinero;
 
 /**
- * Una sola transaccion: caja abierta -> cuenta por cobrar -> pago (dominio) -> cuenta PAGADA con la version leida
- * -> pago guardado. Si dos cobros de la misma cuenta corren a la vez, el segundo falla al marcarla pagada (409) y
- * no deja pago.
+ * Una sola transaccion: caja abierta (FOR SHARE) -> cuenta por cobrar -> pago(s) (dominio) -> cuenta PAGADA con la
+ * version leida -> pago(s) guardado(s). Si dos cobros de la misma cuenta corren a la vez, el segundo falla al
+ * marcarla pagada (409) y no deja pagos.
  */
 @Service
 public class CobrarCuentaService implements CobrarCuentaUseCase {
@@ -44,8 +46,8 @@ public class CobrarCuentaService implements CobrarCuentaUseCase {
 
     @Override
     @Transactional
-    public CobroRegistrado cobrar(Long cuentaId, MetodoPago metodo, Dinero recibido, String nroOperacion,
-                                  Long cobradoPor) {
+    public CobroRegistrado cobrar(Long cuentaId, ModalidadCobro modalidad, Dinero recibido, String nroOperacion,
+                                  Dinero montoEfectivo, Dinero montoYape, Long cobradoPor) {
         Instant ahora = clock.instant();
         LocalDate hoy = LocalDate.now(clock);
         // Bloqueo compartido: un cierre simultaneo espera a este cobro (o este cobro ve la caja ya cerrada).
@@ -53,10 +55,15 @@ public class CobrarCuentaService implements CobrarCuentaUseCase {
                 .orElseThrow(() -> new ConflictoNegocioException("CAJA_NO_ABIERTA",
                         "No hay caja abierta hoy (" + hoy + "): abre la caja antes de cobrar (RN-11)"));
         CuentaPorCobrar cuenta = cuentas.buscar(cuentaId);
-        Pago pago = Pago.registrar(cuenta, caja.getId(), metodo, recibido, nroOperacion, cobradoPor, ahora);
+        List<Pago> nuevos = Pago.registrarCobro(cuenta, caja.getId(), modalidad, recibido, nroOperacion,
+                montoEfectivo, montoYape, cobradoPor, ahora);
         cuentas.marcarPagada(cuenta, ahora);
-        Pago guardado = pagos.guardar(pago);
-        log.info("Cuenta {} cobrada: S/ {} en {} (caja {})", cuentaId, pago.getMonto(), metodo, caja.getId());
-        return new CobroRegistrado(guardado, cuenta);
+        List<Pago> guardados = new ArrayList<>(nuevos.size());
+        for (Pago pago : nuevos) {
+            guardados.add(pagos.guardar(pago));
+        }
+        log.info("Cuenta {} cobrada: S/ {} en {} ({} pago(s), caja {})", cuentaId, cuenta.total(), modalidad,
+                guardados.size(), caja.getId());
+        return new CobroRegistrado(List.copyOf(guardados), modalidad, cuenta);
     }
 }

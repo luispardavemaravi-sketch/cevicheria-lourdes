@@ -149,13 +149,14 @@ export async function anularCuenta(
   expect(r.ok(), 'anular cuenta').toBe(true);
 }
 
-/** Contenedor de la API del compose (proyecto "infra"), sin depender del archivo .env. */
+/** Contenedor de la API del compose (por defecto "infra"; en e2e:aislado "cevicheria-e2e"). */
 function contenedorApi(): string {
+  const proyecto = process.env['E2E_COMPOSE_PROJECT'] || 'infra';
   const id = execFileSync('docker', [
     'ps',
     '-aq',
     '--filter',
-    'label=com.docker.compose.project=infra',
+    `label=com.docker.compose.project=${proyecto}`,
     '--filter',
     'label=com.docker.compose.service=api',
   ])

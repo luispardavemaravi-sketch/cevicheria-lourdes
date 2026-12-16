@@ -1,0 +1,44 @@
+# Override exclusivo para pruebas E2E de Playwright (nunca contamina la base local principal).
+# Uso recomendado desde web/: npm run e2e:aislado
+# Uso manual:
+#   docker compose -p cevicheria-e2e -f infra/docker-compose.yml -f infra/docker-compose.e2e.yml --profile full up -d --build --wait
+#   docker compose -p cevicheria-e2e -f infra/docker-compose.yml -f infra/docker-compose.e2e.yml --profile full down -v
+services:
+  db:
+    restart: "no"
+    environment:
+      POSTGRES_DB: cevicheria_e2e
+      POSTGRES_USER: e2e
+      POSTGRES_PASSWORD: e2e-password-descartable
+      TZ: UTC
+    ports: !reset []
+    volumes: !reset []
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  api:
+    restart: "no"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_URL: jdbc:postgresql://db:5432/cevicheria_e2e
+      DB_USER: e2e
+      DB_PASSWORD: e2e-password-descartable
+      JWT_SECRET: secreto-e2e-descartable-solo-para-pruebas-playwright-32b
+      ADMIN_USERNAME: e2e.admin
+      ADMIN_PIN: "1234"
+      WS_ALLOWED_ORIGINS: http://127.0.0.1:18080
+    ports: !reset []
+
+  web:
+    restart: "no"
+    environment:
+      API_UPSTREAM: api:8080
+      COCINA_ESPERA_AMBAR_MIN: "10"
+      COCINA_ESPERA_ROJO_MIN: "20"
+      AVISO_LISTO_VISIBLE_SEG: "30"
+      TIEMPO_REAL_RUTA: /ws
+      YAPE_TITULAR: Cevichería Lourdes
+      YAPE_NUMERO: "999 888 777"
+      YAPE_QR_RUTA: /qr-yape.png
+    ports: !reset
+      - "127.0.0.1:18080:8080"

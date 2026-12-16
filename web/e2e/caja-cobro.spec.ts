@@ -432,4 +432,97 @@ test.describe('F-16 cobro contra el stack real', () => {
     await mozo.contexto.close();
     await cocina.contexto.close();
   });
+
+  test('HU-20 cobro MIXTO (Efectivo + Yape) en mesa y verificacion en arqueo de cierre sin duplicar totales', async ({
+    browser,
+    request,
+  }) => {
+    const sesionAdmin = await login(request, admin.username, admin.pin);
+    const autorizacion = { Authorization: `Bearer ${sesionAdmin.token}` };
+    const platoId = await crearPlato(request, sesionAdmin.token);
+    const mesa = await mesaLibre(request, sesionAdmin.token);
+
+    const apertura = await request.post('/api/v1/cajas/apertura', {
+      headers: autorizacion,
+      data: { montoInicial: 50 },
+    });
+    expect([201, 409]).toContain(apertura.status());
+
+    // Captura totales previos de caja para validar incremento exacto (EFECTIVO +10, YAPE +10 sobre plato de S/ 20).
+    const antesResp = await request.get('/api/v1/cajas/actual', { headers: autorizacion });
+    expect(antesResp.status()).toBe(200);
+    const antes = (await antesResp.json()) as {
+      ventasPorMetodo: { EFECTIVO: number; YAPE: number };
+      totalVentas: number;
+      efectivoEsperado: number;
+    };
+
+    const rMesa = await request.post('/api/v1/pedidos/mesa', {
+      headers: { ...autorizacion, 'Idempotency-Key': uuid() },
+      data: { mesa, items: [{ productoId: platoId, cantidad: 1 }] },
+    });
+    expect(rMesa.status()).toBe(201);
+    const creada = (await rMesa.json()) as { cuenta: { total: number } };
+    const total = creada.cuenta.total;
+    // Parte en efectivo = 10, parte en Yape = total - 10 (crearPlato crea un plato de S/ 20 -> 10 + 10).
+    const parteEfectivo = 10;
+    const parteYape = Number((total - parteEfectivo).toFixed(2));
+    const recibido = 20;
+
+    const caja = await abrirPanel(browser, sesionAdmin, '/caja');
+    await expect(caja.pagina.getByTestId('lista-cuentas-cobrar')).toContainText(`Mesa ${mesa}`);
+
+    await caja.pagina.getByRole('button', { name: `Cobrar · Mesa ${mesa}` }).click();
+    await expect(caja.pagina.getByTestId('detalle-cobro')).toBeVisible();
+    await caja.pagina.getByRole('button', { name: 'Mixto', exact: true }).click();
+    await expectSinViolacionesGraves(caja.pagina);
+
+    const teclado = caja.pagina.getByRole('group', { name: 'Teclado numérico' });
+    for (const d of String(parteEfectivo)) {
+      await teclado.getByRole('button', { name: d, exact: true }).click();
+    }
+
+    await caja.pagina.getByTestId('campo-mixto-recibido').click();
+    for (const d of String(recibido)) {
+      await teclado.getByRole('button', { name: d, exact: true }).click();
+    }
+
+    await caja.pagina.getByTestId('campo-mixto-yape').click();
+    for (const d of String(parteYape)) {
+      await teclado.getByRole('button', { name: d, exact: true }).click();
+    }
+
+    await caja.pagina.getByLabel('Nro. de operación Yape (opcional)').fill('998877');
+    await caja.pagina.getByRole('button', { name: 'Confirmar cobro' }).click();
+
+    await expect(caja.pagina.getByTestId('desglose-cobro')).toContainText('Efectivo');
+    await expect(caja.pagina.getByTestId('desglose-cobro')).toContainText('Yape');
+    await expect(caja.pagina.getByTestId('vuelto-cobro')).toContainText('10.00');
+    await caja.pagina.getByRole('button', { name: 'Listo', exact: true }).click();
+
+    // Verifica que GET /cajas/actual y el dialogo de cierre reflejan el incremento exacto sin duplicar.
+    const despuesResp = await request.get('/api/v1/cajas/actual', { headers: autorizacion });
+    expect(despuesResp.status()).toBe(200);
+    const despues = (await despuesResp.json()) as {
+      ventasPorMetodo: { EFECTIVO: number; YAPE: number };
+      totalVentas: number;
+      efectivoEsperado: number;
+    };
+    expect(Number((despues.ventasPorMetodo.EFECTIVO - antes.ventasPorMetodo.EFECTIVO).toFixed(2))).toBe(
+      parteEfectivo,
+    );
+    expect(Number((despues.ventasPorMetodo.YAPE - antes.ventasPorMetodo.YAPE).toFixed(2))).toBe(parteYape);
+    expect(Number((despues.totalVentas - antes.totalVentas).toFixed(2))).toBe(total);
+    expect(Number((despues.efectivoEsperado - antes.efectivoEsperado).toFixed(2))).toBe(parteEfectivo);
+
+    // Abre dialogo de cierre y valida que muestra efectivo esperado actualizado y pasa axe AA.
+    await caja.pagina.getByRole('button', { name: 'Cerrar caja' }).click();
+    await expect(caja.pagina.getByTestId('resumen-cierre')).toContainText(
+      despues.efectivoEsperado.toFixed(2),
+    );
+    await expectSinViolacionesGraves(caja.pagina);
+    await caja.pagina.getByRole('button', { name: 'Cancelar' }).click();
+
+    await caja.contexto.close();
+  });
 });

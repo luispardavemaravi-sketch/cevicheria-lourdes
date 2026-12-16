@@ -10,6 +10,7 @@
     "test:watch": "ng test",
     "lint": "ng lint && node scripts/verificar-estilos.mjs",
     "e2e": "playwright test",
+    "e2e:aislado": "node scripts/e2e-aislado.mjs",
     "api:types": "openapi-typescript http://localhost:8080/v3/api-docs -o src/app/core/api/schema.d.ts"
   },
   "private": true,

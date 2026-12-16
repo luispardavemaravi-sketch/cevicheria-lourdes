@@ -128,4 +128,44 @@ describe('UsuariosPage (F-21)', () => {
     await render();
     http.expectOne(RUTA_USUARIOS_LISTA).flush({ contenido: USUARIOS });
   });
+
+  it('filtra por Activos/Inactivos/Todos y busca por nombre o @usuario sin distincion de tildes', async () => {
+    http.expectOne(RUTA_USUARIOS_LISTA).flush({
+      contenido: [
+        ...USUARIOS,
+        { id: 8, nombre: 'María José', username: 'mariaj', rol: 'MOZO', activo: true },
+      ],
+    });
+    await render();
+
+    // Filtro Activos -> excluye a Julio (inactivo)
+    boton('Activos(3)').click();
+    await render();
+    expect(vista.querySelector('[data-testid="lista-usuarios"]')?.textContent).not.toContain('Julio');
+    expect(vista.querySelector('[data-testid="lista-usuarios"]')?.textContent).toContain('María José');
+
+    // Filtro Inactivos -> solo Julio
+    boton('Inactivos(1)').click();
+    await render();
+    const listaInactivos = vista.querySelector('[data-testid="lista-usuarios"]')?.textContent ?? '';
+    expect(listaInactivos).toContain('Julio');
+    expect(listaInactivos).not.toContain('Diego');
+
+    // Volver a Todos y buscar sin tildes
+    boton('Todos(4)').click();
+    await render();
+    const buscador = vista.querySelector<HTMLInputElement>('[data-testid="buscador-usuarios"]')!;
+    buscador.value = 'maria';
+    buscador.dispatchEvent(new Event('input'));
+    await render();
+    expect(vista.querySelector('[data-testid="lista-usuarios"]')?.textContent).toContain('María José');
+    expect(vista.querySelector('[data-testid="lista-usuarios"]')?.textContent).not.toContain('Diego');
+
+    // Buscar por @username
+    buscador.value = '@diego';
+    buscador.dispatchEvent(new Event('input'));
+    await render();
+    expect(vista.querySelector('[data-testid="lista-usuarios"]')?.textContent).toContain('Diego');
+    expect(vista.querySelector('[data-testid="lista-usuarios"]')?.textContent).not.toContain('Lourdes');
+  });
 });

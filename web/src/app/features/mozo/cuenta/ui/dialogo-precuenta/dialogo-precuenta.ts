@@ -109,14 +109,24 @@ const FORMATO_LIMA = new Intl.DateTimeFormat('es-PE', {
             </div>
 
             @if (pago(); as p) {
-              <dl class="mt-1 flex flex-col gap-1 text-xs text-neutral-800">
+              <dl class="mt-1 flex flex-col gap-1 text-xs text-neutral-800" data-testid="precuenta-pagos">
                 <div class="flex justify-between gap-2">
                   <dt>Método de pago</dt>
-                  <dd class="font-semibold">{{ p.metodo === 'EFECTIVO' ? 'Efectivo' : 'Yape' }}</dd>
+                  <dd class="font-semibold">
+                    {{ p.metodo === 'EFECTIVO' ? 'Efectivo' : p.metodo === 'YAPE' ? 'Yape' : 'Mixto (Efectivo + Yape)' }}
+                  </dd>
                 </div>
-                @if (p.metodo === 'EFECTIVO' && p.recibido !== null) {
+                @if (p.pagos && p.pagos.length > 1) {
+                  @for (sub of p.pagos; track sub.id) {
+                    <div class="flex justify-between gap-2">
+                      <dt>{{ sub.metodo === 'EFECTIVO' ? 'Efectivo' : 'Yape' }}</dt>
+                      <dd class="font-semibold cifras">{{ soles(sub.monto) }}</dd>
+                    </div>
+                  }
+                }
+                @if ((p.metodo === 'EFECTIVO' || p.metodo === 'MIXTO') && p.recibido !== null) {
                   <div class="flex justify-between gap-2">
-                    <dt>Recibido</dt>
+                    <dt>Recibido (efectivo)</dt>
                     <dd class="font-semibold cifras">{{ soles(p.recibido) }}</dd>
                   </div>
                   <div class="flex justify-between gap-2">

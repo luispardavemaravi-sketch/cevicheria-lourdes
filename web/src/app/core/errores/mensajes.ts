@@ -80,6 +80,9 @@ export const MENSAJES_POR_CODIGO: Readonly<Record<string, Mensaje>> = {
   RECIBIDO_SOLO_EFECTIVO: 'El monto recibido solo aplica al pago en efectivo',
   NRO_OPERACION_INVALIDO: 'Revisa el número de operación de Yape',
   NRO_OPERACION_SOLO_YAPE: 'El número de operación solo aplica a Yape',
+  SUMA_PAGOS_NO_COINCIDE: 'La suma de efectivo y Yape debe coincidir exactamente con el total',
+  MONTO_MIXTO_INVALIDO: 'Ingresa montos mayores que cero para efectivo y Yape',
+  MONTO_SOLO_EN_MIXTO: 'Los montos separados solo aplican al pago mixto',
   OBSERVACION_REQUERIDA: 'Explica la diferencia de caja',
   OBSERVACION_INVALIDA: 'La observación es demasiado larga',
   // Gastos y reportes

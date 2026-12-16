@@ -123,7 +123,7 @@ test.describe('F-21 gestion de usuarios con API simulada', () => {
       await r.fulfill({ json: actualizado });
     });
 
-    await page.goto('/admin');
+    await page.goto('/admin/usuarios');
     await expect(page.getByTestId('resumen-usuarios')).toContainText('2 activos · 1 inactivo');
 
     // 1. Intentar desactivar al ultimo ADMIN -> alerta 409 ULTIMO_ADMIN
@@ -194,7 +194,7 @@ test.describe('F-21 gestion de usuarios con API simulada', () => {
             }),
           );
 
-          await page.goto('/admin');
+          await page.goto('/admin/usuarios');
           await expect(page.getByTestId('lista-usuarios')).toBeVisible();
           const btnNuevo = page.getByRole('button', { name: 'Nuevo usuario' });
           expect((await btnNuevo.boundingBox())!.height).toBeGreaterThanOrEqual(48);
@@ -249,7 +249,7 @@ test.describe('F-21 usuarios contra el stack real', () => {
       },
     );
 
-    await page.goto('/admin');
+    await page.goto('/admin/usuarios');
     await expect(page.getByTestId('lista-usuarios')).toContainText(`@${admin.username}`);
 
     // 1. No deja desactivar al ultimo ADMIN (409 ULTIMO_ADMIN real)

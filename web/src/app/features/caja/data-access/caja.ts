@@ -15,7 +15,16 @@ export const rutaCierreCaja = (cajaId: number) => `${API}/cajas/${cajaId}/cierre
 
 const MAX_ENTEROS = 8;
 
-export type MetodoPago = 'EFECTIVO' | 'YAPE';
+export type MetodoPago = 'EFECTIVO' | 'YAPE' | 'MIXTO';
+
+export interface PagoDetalle {
+  readonly id: number;
+  readonly metodo: 'EFECTIVO' | 'YAPE';
+  readonly monto: number;
+  readonly recibido: number | null;
+  readonly vuelto: number | null;
+  readonly nroOperacion: string | null;
+}
 
 export interface CuentaPorCobrar {
   readonly id: number;
@@ -37,6 +46,7 @@ export interface CobroRealizado {
   readonly recibido: number | null;
   readonly vuelto: number | null;
   readonly nroOperacion: string | null;
+  readonly pagos?: readonly PagoDetalle[];
 }
 
 export interface CierreCajaRealizado {
@@ -213,17 +223,50 @@ export function leerCuentasPorCobrar(json: unknown): CuentaPorCobrar[] {
     .filter((c): c is CuentaPorCobrar => c !== null);
 }
 
-/** `parse` de POST /cuentas/{id}/pagos (HU-19). `vuelto` lo calcula el backend. */
+/** `parse` de POST /cuentas/{id}/pagos (HU-19 / HU-20). `vuelto` lo calcula el backend. */
 export function leerCobroRealizado(json: unknown): CobroRealizado {
   if (
     !esObjeto(json) ||
     !esNumero(json['pagoId']) ||
     !esNumero(json['cuentaId']) ||
-    (json['metodo'] !== 'EFECTIVO' && json['metodo'] !== 'YAPE') ||
+    (json['metodo'] !== 'EFECTIVO' && json['metodo'] !== 'YAPE' && json['metodo'] !== 'MIXTO') ||
     !esNumero(json['total'])
   ) {
     throw new Error('POST /pagos no devolvio la confirmacion esperada');
   }
+  const recibido = esNumero(json['recibido']) ? json['recibido'] : null;
+  const vuelto = esNumero(json['vuelto']) ? json['vuelto'] : null;
+  const nroOperacion = typeof json['nroOperacion'] === 'string' ? json['nroOperacion'] : null;
+  const pagosCrudos = Array.isArray(json['pagos']) ? json['pagos'] : null;
+  const pagos: PagoDetalle[] = pagosCrudos
+    ? pagosCrudos
+        .filter(
+          (p): p is Objeto =>
+            esObjeto(p) &&
+            esNumero(p['id']) &&
+            (p['metodo'] === 'EFECTIVO' || p['metodo'] === 'YAPE') &&
+            esNumero(p['monto']),
+        )
+        .map((p) => ({
+          id: p['id'] as number,
+          metodo: p['metodo'] as 'EFECTIVO' | 'YAPE',
+          monto: p['monto'] as number,
+          recibido: esNumero(p['recibido']) ? (p['recibido'] as number) : null,
+          vuelto: esNumero(p['vuelto']) ? (p['vuelto'] as number) : null,
+          nroOperacion: typeof p['nroOperacion'] === 'string' ? (p['nroOperacion'] as string) : null,
+        }))
+    : json['metodo'] === 'MIXTO'
+      ? []
+      : [
+          {
+            id: json['pagoId'],
+            metodo: json['metodo'],
+            monto: json['total'],
+            recibido,
+            vuelto,
+            nroOperacion,
+          },
+        ];
   return {
     pagoId: json['pagoId'],
     cuentaId: json['cuentaId'],
@@ -231,9 +274,10 @@ export function leerCobroRealizado(json: unknown): CobroRealizado {
     cliente: typeof json['cliente'] === 'string' && json['cliente'] ? json['cliente'] : null,
     metodo: json['metodo'],
     total: json['total'],
-    recibido: esNumero(json['recibido']) ? json['recibido'] : null,
-    vuelto: esNumero(json['vuelto']) ? json['vuelto'] : null,
-    nroOperacion: typeof json['nroOperacion'] === 'string' ? json['nroOperacion'] : null,
+    recibido,
+    vuelto,
+    nroOperacion,
+    pagos,
   };
 }
 

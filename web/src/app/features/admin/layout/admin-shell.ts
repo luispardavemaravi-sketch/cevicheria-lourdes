@@ -1,5 +1,13 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  type ElementRef,
+  afterNextRender,
+  inject,
+  viewChild,
+} from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import {
   LucideBanknote,
   LucideBellRing,
@@ -7,6 +15,7 @@ import {
   LucideTrendingUp,
   LucideUtensils,
 } from '@lucide/angular';
+import { filter } from 'rxjs';
 
 export interface SeccionAdmin {
   readonly ruta: string;
@@ -44,13 +53,14 @@ export const SECCIONES_ADMIN: readonly SeccionAdmin[] = [
   host: { class: 'flex flex-1 flex-col gap-4 lg:flex-row lg:items-start lg:gap-6' },
   template: `
     <nav
+      #navAdmin
       aria-label="Secciones de administración"
       data-testid="nav-admin"
-      class="-mx-seguro overflow-x-auto px-seguro pb-1 lg:sticky lg:top-4 lg:mx-0 lg:w-56 lg:shrink-0 lg:overflow-visible lg:rounded-2xl lg:bg-superficie lg:p-2 lg:shadow-tarjeta lg:ring-1 lg:ring-borde"
+      class="sin-scrollbar -mx-seguro snap-x snap-mandatory overflow-x-auto px-seguro pb-1 lg:sticky lg:top-4 lg:mx-0 lg:w-56 lg:shrink-0 lg:overflow-visible lg:rounded-xl lg:bg-superficie lg:p-2 lg:ring-1 lg:ring-borde"
     >
-      <ul class="flex gap-2 lg:flex-col lg:gap-1">
+      <ul class="flex gap-2 pr-4 lg:flex-col lg:gap-1 lg:pr-0">
         @for (seccion of secciones; track seccion.ruta) {
-          <li class="shrink-0 lg:shrink">
+          <li class="shrink-0 snap-start lg:shrink">
             <a
               [routerLink]="seccion.ruta"
               routerLinkActive
@@ -94,5 +104,26 @@ export const SECCIONES_ADMIN: readonly SeccionAdmin[] = [
   `,
 })
 export class AdminShell {
+  private readonly router = inject(Router);
+  private readonly navAdmin = viewChild<ElementRef<HTMLElement>>('navAdmin');
   protected readonly secciones = SECCIONES_ADMIN;
+
+  constructor() {
+    afterNextRender(() => this.centrarActivo());
+    const sub = this.router.events
+      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+      .subscribe(() => queueMicrotask(() => this.centrarActivo()));
+    inject(DestroyRef).onDestroy(() => sub.unsubscribe());
+  }
+
+  private centrarActivo(): void {
+    const nav = this.navAdmin()?.nativeElement;
+    if (!nav || nav.scrollWidth <= nav.clientWidth) {
+      return;
+    }
+    const activo = nav.querySelector<HTMLElement>('a[aria-current="page"]');
+    if (activo && typeof activo.scrollIntoView === 'function') {
+      activo.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+    }
+  }
 }

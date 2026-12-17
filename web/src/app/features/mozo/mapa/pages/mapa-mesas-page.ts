@@ -165,7 +165,7 @@ const CASILLAS = Array.from({ length: 14 }, (_, i) => i + 1);
     <!-- HU-28: avisar a cocina que falta un insumo. En xl va al costado, siempre a la vista. -->
     <aside
       aria-label="Avisar a cocina"
-      class="rounded-2xl bg-superficie p-4 ring-1 ring-borde xl:sticky xl:top-4 xl:col-span-4"
+      class="rounded-xl bg-superficie p-4 ring-1 ring-borde xl:sticky xl:top-4 xl:col-span-4"
     >
       <app-cuadricula-avisos />
     </aside>

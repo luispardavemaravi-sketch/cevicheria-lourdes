@@ -94,8 +94,7 @@ const CONSULTA_XL = '(min-width: 80rem)';
     <main
       id="contenido"
       tabindex="-1"
-      class="flex w-full flex-1 flex-col gap-5 px-seguro py-4 lg:px-8 lg:py-5"
-      [class]="area() === 'cocina' ? '' : 'mx-auto max-w-7xl'"
+      class="flex w-full flex-1 flex-col gap-5 px-seguro py-4 sm:px-6 lg:px-8 lg:py-5"
     >
       <!-- Lo ultimo que llego en vivo, para el lector de pantalla (regla 11). -->
       <p class="sr-only" aria-live="polite" data-testid="anuncio-tiempo-real">{{ anuncio() }}</p>

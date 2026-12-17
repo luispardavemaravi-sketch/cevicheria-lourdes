@@ -7,7 +7,6 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import {
   LucideRefreshCw,
   LucideSearch,
@@ -53,6 +52,7 @@ import {
 } from '../../mozo/cuenta/ui/dialogo-anulacion/dialogo-anulacion';
 import { DialogoCierre } from '../ui/dialogo-cierre/dialogo-cierre';
 import { DialogoCobro } from '../ui/dialogo-cobro/dialogo-cobro';
+import { DialogoDetalleCuenta } from '../ui/dialogo-detalle-cuenta/dialogo-detalle-cuenta';
 
 type FiltroTipoCuenta = 'TODAS' | 'MESA' | 'PARA_LLEVAR';
 
@@ -66,7 +66,6 @@ type FiltroTipoCuenta = 'TODAS' | 'MESA' | 'PARA_LLEVAR';
 @Component({
   selector: 'app-caja-page',
   imports: [
-    RouterLink,
     BadgeEstado,
     Boton,
     EstadoVacio,
@@ -74,6 +73,7 @@ type FiltroTipoCuenta = 'TODAS' | 'MESA' | 'PARA_LLEVAR';
     DialogoAnulacion,
     DialogoCierre,
     DialogoCobro,
+    DialogoDetalleCuenta,
     TecladoNumerico,
     LucideRefreshCw,
     LucideSearch,
@@ -242,14 +242,15 @@ type FiltroTipoCuenta = 'TODAS' | 'MESA' | 'PARA_LLEVAR';
                     >
                       {{ soles(c.total) }}
                     </span>
-                    <a
+                    <button
                       appBoton
+                      type="button"
                       variante="secundario"
-                      [routerLink]="['/mozo/cuenta', c.id]"
                       [attr.aria-label]="'Detalle · ' + etiqueta(c)"
+                      (click)="abrirDetalle(c)"
                     >
                       Detalle
-                    </a>
+                    </button>
                     <button
                       appBoton
                       type="button"
@@ -435,6 +436,12 @@ type FiltroTipoCuenta = 'TODAS' | 'MESA' | 'PARA_LLEVAR';
     </aside>
     </div>
 
+    <app-dialogo-detalle-cuenta
+      [cuenta]="cuentaDetalle()"
+      [(abierto)]="detalleAbierto"
+      (cobrar)="cobrarDesdeDetalle($event)"
+    />
+
     <app-dialogo-cobro
       [cuenta]="cuentaSeleccionada()"
       [(abierto)]="cobroAbierto"
@@ -479,6 +486,8 @@ export class CajaPage {
   protected readonly cerradaHoy = signal(false);
   protected readonly cuentaSeleccionada = signal<CuentaPorCobrar | null>(null);
   protected readonly cobroAbierto = signal(false);
+  protected readonly cuentaDetalle = signal<CuentaPorCobrar | null>(null);
+  protected readonly detalleAbierto = signal(false);
   protected readonly cierreAbierto = signal(false);
   protected readonly ultimoCierre = signal<CierreCajaRealizado | null>(null);
   protected readonly anulacionObjetivo = signal<ObjetivoAnulacion | null>(null);
@@ -555,6 +564,15 @@ export class CajaPage {
 
   protected limpiar(): void {
     this.entrada.set('');
+  }
+
+  protected abrirDetalle(c: CuentaPorCobrar): void {
+    this.cuentaDetalle.set(c);
+    this.detalleAbierto.set(true);
+  }
+
+  protected cobrarDesdeDetalle(c: CuentaPorCobrar): void {
+    this.abrirCobro(c);
   }
 
   protected abrirCobro(c: CuentaPorCobrar): void {

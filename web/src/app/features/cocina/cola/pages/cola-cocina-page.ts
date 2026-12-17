@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LucideBan, LucideClipboardList, LucideRefreshCw } from '@lucide/angular';
+import { LucideBan, LucideBellRing, LucideClipboardList, LucideRefreshCw } from '@lucide/angular';
 import { firstValueFrom } from 'rxjs';
 import { ConfigService } from '../../../../core/config/config.service';
 import { mensajeDeError } from '../../../../core/errores/mensajes';
@@ -61,17 +61,24 @@ interface PedidoAnuladoAviso {
     TarjetaComanda,
     CuadriculaAvisos,
     LucideBan,
+    LucideBellRing,
     LucideClipboardList,
     LucideRefreshCw,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex flex-1 flex-col gap-5' },
+  host: { class: 'flex flex-1 flex-col gap-4' },
   template: `
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="flex flex-col gap-1">
+    <header
+      class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-superficie px-4 py-3 ring-1 ring-borde"
+    >
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 class="font-display text-2xl font-bold tracking-tight text-texto">Cola de cocina</h1>
         @if (lista(); as items) {
-          <p class="text-lg text-texto-suave cifras" aria-live="polite" data-testid="resumen-cola">
+          <p
+            class="rounded-full bg-superficie-alta px-3 py-0.5 text-sm font-semibold text-texto-suave ring-1 ring-borde cifras"
+            aria-live="polite"
+            data-testid="resumen-cola"
+          >
             @if (items.length === 0) {
               Sin pedidos pendientes
             } @else if (items.length === 1) {
@@ -83,18 +90,33 @@ interface PedidoAnuladoAviso {
         }
       </div>
 
-      <a
-        routerLink="/cocina/porciones"
-        class="press inline-flex min-h-toque items-center gap-2 rounded-xl bg-superficie px-4 font-semibold text-texto shadow-tarjeta ring-1 ring-borde-fuerte hover:bg-superficie-alta hover:ring-enlace"
-        data-testid="enlace-porciones"
-      >
-        <svg lucideClipboardList class="size-5 shrink-0" aria-hidden="true"></svg>
-        <span>Porciones del día</span>
-      </a>
-    </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          appBoton
+          type="button"
+          variante="secundario"
+          [attr.aria-expanded]="avisosVisibles()"
+          aria-controls="panel-avisos-cocina"
+          (click)="avisosVisibles.set(!avisosVisibles())"
+        >
+          <svg lucideBellRing class="size-5 shrink-0" aria-hidden="true"></svg>
+          <span>{{ avisosVisibles() ? 'Ocultar avisos' : 'Avisos de insumo' }}</span>
+        </button>
 
-    <div class="flex flex-col gap-6 lg:flex-row lg:items-start">
-      <div class="flex min-w-0 flex-1 flex-col gap-5">
+        <a
+          appBoton
+          variante="secundario"
+          routerLink="/cocina/porciones"
+          data-testid="enlace-porciones"
+        >
+          <svg lucideClipboardList class="size-5 shrink-0" aria-hidden="true"></svg>
+          <span>Porciones del día</span>
+        </a>
+      </div>
+    </header>
+
+    <div class="flex flex-col gap-5 lg:flex-row lg:items-start">
+      <div class="flex min-w-0 flex-1 flex-col gap-4">
         @if (pedidosAnulados().length > 0) {
           <section
             role="alert"
@@ -142,7 +164,8 @@ interface PedidoAnuladoAviso {
             />
           } @else {
             <ol
-              class="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3"
+              class="grid grid-cols-1 gap-4 md:grid-cols-2"
+              [class]="avisosVisibles() ? 'xl:grid-cols-3' : 'lg:grid-cols-3 2xl:grid-cols-4'"
               data-testid="cola-cocina"
             >
               @for (comanda of items; track comanda.pedidoId) {
@@ -177,8 +200,10 @@ interface PedidoAnuladoAviso {
       </div>
 
       <aside
+        id="panel-avisos-cocina"
         aria-labelledby="t-avisos"
-        class="w-full shrink-0 rounded-xl bg-superficie p-4 ring-1 ring-borde lg:w-88 xl:w-96"
+        class="w-full shrink-0 rounded-xl bg-superficie p-4 ring-1 ring-borde lg:sticky lg:top-4 lg:w-80 xl:w-88"
+        [class.hidden]="!avisosVisibles()"
       >
         <app-cuadricula-avisos modo="atender" />
       </aside>
@@ -194,6 +219,7 @@ export class ColaCocinaPage {
   private readonly sonido = inject(SonidoService);
 
   protected readonly cola = httpResource(() => RUTA_COLA_COCINA, { parse: leerColaCocina });
+  protected readonly avisosVisibles = signal(true);
   protected readonly marcando = signal<number | null>(null);
   protected readonly pedidosAnulados = signal<readonly PedidoAnuladoAviso[]>([]);
   private readonly itemsAnulados = signal<Readonly<Record<number, readonly ItemAnuladoEnComanda[]>>>(

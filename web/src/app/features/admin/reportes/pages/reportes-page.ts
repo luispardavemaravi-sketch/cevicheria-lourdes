@@ -194,6 +194,39 @@ type PestanaReporte = 'ventas' | 'ganancia' | 'ranking';
             </div>
           </dl>
 
+          @if (v.efectivo > 0 || v.yape > 0) {
+            <section
+              aria-label="Proporción Efectivo y Yape"
+              class="flex flex-col gap-2.5 rounded-xl bg-superficie p-4 ring-1 ring-borde"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+                <span class="tracking-wide text-texto-suave uppercase">Efectivo vs. Yape</span>
+                <div class="flex flex-wrap items-center gap-4 cifras">
+                  <span class="inline-flex items-center gap-1.5 text-texto">
+                    <span class="size-2.5 rounded-full bg-confirmar" aria-hidden="true"></span>
+                    Efectivo {{ soles(v.efectivo) }}
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 text-texto">
+                    <span class="size-2.5 rounded-full bg-accion" aria-hidden="true"></span>
+                    Yape {{ soles(v.yape) }}
+                  </span>
+                </div>
+              </div>
+              <div
+                class="flex h-3 w-full overflow-hidden rounded-full bg-superficie-alta ring-1 ring-borde"
+                role="img"
+                [attr.aria-label]="'Efectivo ' + soles(v.efectivo) + ', Yape ' + soles(v.yape)"
+              >
+                @if (v.efectivo > 0) {
+                  <span class="h-full bg-confirmar" [style.flex-grow]="v.efectivo"></span>
+                }
+                @if (v.yape > 0) {
+                  <span class="h-full bg-accion" [style.flex-grow]="v.yape"></span>
+                }
+              </div>
+            </section>
+          }
+
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="font-display text-lg font-bold text-texto">Detalle por producto</h2>
             <div
@@ -226,37 +259,37 @@ type PestanaReporte = 'ventas' | 'ganancia' | 'ranking';
               descripcion="No hay ventas pagadas para el día y categoría seleccionados."
             />
           } @else {
-            <div
-              class="hidden grid-cols-12 items-center gap-4 px-4 text-sm font-semibold text-texto-suave lg:grid"
-              aria-hidden="true"
-            >
-              <span class="col-span-6">Producto</span>
-              <span class="col-span-2">Categoría</span>
-              <span class="col-span-2 text-right">Cantidad</span>
-              <span class="col-span-2 text-right">Importe</span>
+            <div class="overflow-hidden rounded-xl bg-superficie ring-1 ring-borde">
+              <div
+                class="hidden grid-cols-12 items-center gap-4 border-b border-borde bg-superficie-alta px-4 py-2.5 text-xs font-semibold tracking-wide text-texto-suave uppercase lg:grid"
+                aria-hidden="true"
+              >
+                <span class="col-span-6">Producto</span>
+                <span class="col-span-2">Categoría</span>
+                <span class="col-span-2 text-right">Cantidad</span>
+                <span class="col-span-2 text-right">Importe</span>
+              </div>
+              <ul class="divide-y divide-borde" data-testid="lista-ventas-productos">
+                @for (p of productosFiltrados(); track p.clave) {
+                  <li class="grid grid-cols-12 items-center gap-2 px-4 py-3 lg:py-2.5">
+                    <span class="col-span-8 min-w-0 font-semibold break-words text-texto lg:col-span-6">
+                      {{ p.descripcion }}
+                    </span>
+                    <span
+                      class="col-span-4 justify-self-end rounded-lg bg-superficie-alta px-2 py-0.5 text-xs font-semibold text-texto ring-1 ring-borde lg:col-span-2 lg:justify-self-start"
+                    >
+                      {{ categoriaTexto(p.categoria) }}
+                    </span>
+                    <span class="col-span-6 text-sm text-texto-suave cifras lg:col-span-2 lg:text-right lg:text-base lg:text-texto">
+                      {{ p.cantidad }} {{ p.cantidad === 1 ? 'und.' : 'unds.' }}
+                    </span>
+                    <span class="col-span-6 text-right font-display text-base font-bold whitespace-nowrap text-texto cifras lg:col-span-2">
+                      {{ soles(p.importe) }}
+                    </span>
+                  </li>
+                }
+              </ul>
             </div>
-            <ul class="flex flex-col gap-2 lg:gap-1.5" data-testid="lista-ventas-productos">
-              @for (p of productosFiltrados(); track p.clave) {
-                <li
-                  class="grid grid-cols-12 items-center gap-2 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde lg:rounded-xl lg:px-4 lg:py-2.5"
-                >
-                  <span class="col-span-8 font-semibold text-texto lg:col-span-6">
-                    {{ p.descripcion }}
-                  </span>
-                  <span
-                    class="col-span-4 justify-self-end rounded-lg bg-superficie-alta px-2 py-0.5 text-xs font-semibold text-texto ring-1 ring-borde lg:col-span-2 lg:justify-self-start"
-                  >
-                    {{ categoriaTexto(p.categoria) }}
-                  </span>
-                  <span class="col-span-6 text-sm text-texto-suave cifras lg:col-span-2 lg:text-right lg:text-base lg:text-texto">
-                    {{ p.cantidad }} {{ p.cantidad === 1 ? 'und.' : 'unds.' }}
-                  </span>
-                  <span class="col-span-6 text-right font-display text-lg font-bold text-texto cifras lg:col-span-2 lg:text-base">
-                    {{ soles(p.importe) }}
-                  </span>
-                </li>
-              }
-            </ul>
           }
         } @else {
           <div aria-busy="true" data-testid="cargando-ventas-dia" class="flex flex-col gap-3">
@@ -314,24 +347,24 @@ type PestanaReporte = 'ventas' | 'ganancia' | 'ranking';
           </div>
         } @else if (gananciaData(); as g) {
           <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="kpis-ganancia-mes">
-            <div class="flex flex-col gap-0.5 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde">
-              <dt class="text-sm font-medium text-texto-suave">Ventas del mes</dt>
+            <div class="flex flex-col gap-1 rounded-xl bg-superficie p-4 ring-1 ring-borde">
+              <dt class="text-xs font-semibold tracking-wide text-texto-suave uppercase">Ventas del mes</dt>
               <dd class="font-display text-2xl font-bold text-texto cifras">{{ soles(g.ventas) }}</dd>
             </div>
-            <div class="flex flex-col gap-0.5 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde">
-              <dt class="text-sm font-medium text-texto-suave">Gastos diarios</dt>
+            <div class="flex flex-col gap-1 rounded-xl bg-superficie p-4 ring-1 ring-borde">
+              <dt class="text-xs font-semibold tracking-wide text-texto-suave uppercase">Gastos diarios</dt>
               <dd class="font-display text-2xl font-bold text-texto cifras">
                 {{ soles(g.gastosDiarios) }}
               </dd>
             </div>
-            <div class="flex flex-col gap-0.5 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde">
-              <dt class="text-sm font-medium text-texto-suave">Gastos fijos</dt>
+            <div class="flex flex-col gap-1 rounded-xl bg-superficie p-4 ring-1 ring-borde">
+              <dt class="text-xs font-semibold tracking-wide text-texto-suave uppercase">Gastos fijos</dt>
               <dd class="font-display text-2xl font-bold text-texto cifras">
                 {{ soles(g.gastosFijos) }}
               </dd>
             </div>
             <div
-              class="flex flex-col gap-0.5 rounded-2xl p-4 shadow-tarjeta ring-2"
+              class="flex flex-col gap-1 rounded-xl p-4 ring-2"
               [class]="
                 g.ganancia >= 0
                   ? 'bg-tinte-exito ring-trazo-exito'
@@ -340,7 +373,7 @@ type PestanaReporte = 'ventas' | 'ganancia' | 'ranking';
               data-testid="kpi-ganancia-neta"
             >
               <dt
-                class="text-sm font-bold"
+                class="text-xs font-bold tracking-wide uppercase"
                 [class]="g.ganancia >= 0 ? 'text-tinta-exito' : 'text-tinta-peligro'"
               >
                 Ganancia neta
@@ -465,37 +498,48 @@ type PestanaReporte = 'ventas' | 'ganancia' | 'ranking';
               descripcion="Prueba con otro rango de fechas para ver el ranking de platos."
             />
           } @else {
-            <div
-              class="hidden grid-cols-12 items-center gap-4 px-4 text-sm font-semibold text-texto-suave lg:grid"
-              aria-hidden="true"
-            >
-              <span class="col-span-2">Posición</span>
-              <span class="col-span-6">Plato</span>
-              <span class="col-span-2 text-right">Porciones</span>
-              <span class="col-span-2 text-right">Importe</span>
+            <div class="overflow-hidden rounded-xl bg-superficie ring-1 ring-borde">
+              <div
+                class="hidden grid-cols-12 items-center gap-4 border-b border-borde bg-superficie-alta px-4 py-2.5 text-xs font-semibold tracking-wide text-texto-suave uppercase lg:grid"
+                aria-hidden="true"
+              >
+                <span class="col-span-1">Pos.</span>
+                <span class="col-span-7">Plato</span>
+                <span class="col-span-2 text-right">Porciones</span>
+                <span class="col-span-2 text-right">Importe</span>
+              </div>
+              <ol class="divide-y divide-borde" data-testid="lista-ranking">
+                @for (plato of r.platos; track plato.productoId) {
+                  <li class="grid grid-cols-12 items-center gap-x-3 gap-y-1.5 px-4 py-3">
+                    <span
+                      class="col-span-2 font-display text-base font-extrabold text-enlace cifras lg:col-span-1"
+                    >
+                      #{{ plato.posicion }}
+                    </span>
+                    <div class="col-span-10 flex min-w-0 flex-col gap-1.5 lg:col-span-7">
+                      <span class="font-semibold break-words text-texto">
+                        {{ plato.nombre }}
+                      </span>
+                      <div
+                        class="flex h-2 w-full overflow-hidden rounded-full bg-superficie-alta"
+                        aria-hidden="true"
+                      >
+                        <span class="h-full rounded-full bg-accion" [style.flex-grow]="plato.cantidad"></span>
+                        @if (restanteRanking(plato.cantidad) > 0) {
+                          <span [style.flex-grow]="restanteRanking(plato.cantidad)"></span>
+                        }
+                      </div>
+                    </div>
+                    <span class="col-span-6 text-sm text-texto-suave cifras lg:col-span-2 lg:text-right lg:text-base lg:text-texto">
+                      {{ plato.cantidad }} {{ plato.cantidad === 1 ? 'porción' : 'porciones' }}
+                    </span>
+                    <span class="col-span-6 text-right font-display text-base font-bold whitespace-nowrap text-texto cifras lg:col-span-2">
+                      {{ soles(plato.importe) }}
+                    </span>
+                  </li>
+                }
+              </ol>
             </div>
-            <ol class="flex flex-col gap-2 lg:gap-1.5" data-testid="lista-ranking">
-              @for (plato of r.platos; track plato.productoId) {
-                <li
-                  class="grid grid-cols-12 items-center gap-2 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde lg:rounded-xl lg:px-4 lg:py-2.5"
-                >
-                  <span
-                    class="col-span-2 font-display text-lg font-extrabold text-enlace cifras"
-                  >
-                    #{{ plato.posicion }}
-                  </span>
-                  <span class="col-span-10 font-semibold text-texto lg:col-span-6">
-                    {{ plato.nombre }}
-                  </span>
-                  <span class="col-span-6 text-sm text-texto-suave cifras lg:col-span-2 lg:text-right lg:text-base lg:text-texto">
-                    {{ plato.cantidad }} {{ plato.cantidad === 1 ? 'porción' : 'porciones' }}
-                  </span>
-                  <span class="col-span-6 text-right font-display text-lg font-bold text-texto cifras lg:col-span-2 lg:text-base">
-                    {{ soles(plato.importe) }}
-                  </span>
-                </li>
-              }
-            </ol>
 
             @if (r.totalPaginas > 1) {
               <nav
@@ -595,6 +639,15 @@ export class ReportesPage {
     const cat = this.filtroCategoria();
     return cat === 'TODOS' ? lista : lista.filter((p) => p.categoria === cat);
   });
+
+  protected readonly maxPorcionesRanking = computed<number>(() => {
+    const platos = this.rankingData()?.platos ?? [];
+    return platos.reduce((max, p) => (p.cantidad > max ? p.cantidad : max), 1);
+  });
+
+  protected restanteRanking(cantidad: number): number {
+    return Math.max(0, this.maxPorcionesRanking() - cantidad);
+  }
 
   protected cambiarFechaDia(evento: Event): void {
     const valor = (evento.target as HTMLInputElement).value;

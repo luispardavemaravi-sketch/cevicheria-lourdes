@@ -22,7 +22,7 @@ const VARIANTES: Record<VarianteBoton, string> = {
   primario:
     'bg-accion text-sobre-accion shadow-tarjeta hover:bg-accion-hover hover:shadow-brillo-accion focus-visible:shadow-brillo-accion',
   secundario:
-    'bg-superficie text-texto shadow-tarjeta ring-1 ring-borde-fuerte hover:bg-superficie-alta hover:ring-enlace',
+    'bg-superficie text-texto ring-1 ring-borde-fuerte hover:bg-superficie-alta hover:ring-enlace',
   exito: 'bg-confirmar text-sobre-confirmar shadow-tarjeta hover:bg-confirmar-hover',
   peligro: 'bg-anular text-sobre-anular shadow-tarjeta hover:bg-anular-hover',
   /** Accion destructiva discreta (anular cuenta): borde y texto de peligro, sin bloque rojo que invite al clic. */

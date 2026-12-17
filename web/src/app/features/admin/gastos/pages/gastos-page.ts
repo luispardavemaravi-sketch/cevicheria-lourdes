@@ -70,13 +70,13 @@ import {
   template: `
     <div class="flex flex-col gap-1">
       <h1 class="font-display text-2xl font-bold tracking-tight text-texto">Gastos</h1>
-      <p class="text-sm text-texto-suave" data-testid="periodo-gasto">
+      <p class="flex flex-wrap items-baseline gap-x-1.5 text-sm text-texto-suave" data-testid="periodo-gasto">
         @if (tipo() === 'DIARIO') {
-          Día operativo en Lima:
+          <span>Día operativo en Lima:</span>
           <span class="font-semibold text-texto">{{ textoFecha() }}</span>
           <span class="cifras">({{ fechaIso() }})</span>
         } @else {
-          Mes operativo en Lima:
+          <span>Mes operativo en Lima:</span>
           <span class="font-semibold text-texto">{{ textoMes() }}</span>
           <span class="cifras">({{ mesIso() }})</span>
         }
@@ -91,42 +91,36 @@ import {
     >
       <button
         type="button"
-        class="press flex min-h-toque flex-col items-start justify-center rounded-2xl px-4 py-3 text-left ring-1"
+        class="press flex min-h-toque flex-col items-start justify-center rounded-xl px-4 py-3 text-left ring-1"
         [class]="
           tipo() === 'DIARIO'
-            ? 'bg-accion text-sobre-accion ring-accion shadow-tarjeta'
-            : 'bg-superficie text-texto ring-borde-fuerte hover:bg-superficie-alta'
+            ? 'bg-superficie-alta text-texto ring-2 ring-enlace'
+            : 'bg-superficie text-texto-suave ring-borde hover:bg-superficie-alta hover:text-texto'
         "
         [attr.aria-pressed]="tipo() === 'DIARIO'"
         [disabled]="enviando()"
         (click)="elegirTipo('DIARIO')"
       >
-        <span class="text-base font-bold">Gasto diario</span>
-        <span
-          class="text-sm"
-          [class]="tipo() === 'DIARIO' ? 'text-sobre-accion' : 'text-texto-suave'"
-        >
+        <span class="text-base font-bold text-texto">Gasto diario</span>
+        <span class="text-sm text-texto-suave">
           Compras del mercado y operación de hoy ({{ fechaIso() }})
         </span>
       </button>
 
       <button
         type="button"
-        class="press flex min-h-toque flex-col items-start justify-center rounded-2xl px-4 py-3 text-left ring-1"
+        class="press flex min-h-toque flex-col items-start justify-center rounded-xl px-4 py-3 text-left ring-1"
         [class]="
           tipo() === 'FIJO'
-            ? 'bg-accion text-sobre-accion ring-accion shadow-tarjeta'
-            : 'bg-superficie text-texto ring-borde-fuerte hover:bg-superficie-alta'
+            ? 'bg-superficie-alta text-texto ring-2 ring-enlace'
+            : 'bg-superficie text-texto-suave ring-borde hover:bg-superficie-alta hover:text-texto'
         "
         [attr.aria-pressed]="tipo() === 'FIJO'"
         [disabled]="enviando()"
         (click)="elegirTipo('FIJO')"
       >
-        <span class="text-base font-bold">Gasto fijo mensual</span>
-        <span
-          class="text-sm"
-          [class]="tipo() === 'FIJO' ? 'text-sobre-accion' : 'text-texto-suave'"
-        >
+        <span class="text-base font-bold text-texto">Gasto fijo mensual</span>
+        <span class="text-sm text-texto-suave">
           Alquiler y servicios del mes ({{ mesIso() }})
         </span>
       </button>
@@ -143,10 +137,10 @@ import {
       </div>
     }
 
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-start">
       <section
         aria-labelledby="t-formulario-gasto"
-        class="flex flex-col gap-4 rounded-2xl bg-superficie p-5 shadow-tarjeta ring-1 ring-borde"
+        class="flex flex-col gap-4 rounded-xl bg-superficie p-5 ring-1 ring-borde xl:col-span-7"
       >
         <div class="flex items-center justify-between gap-2">
           <h2 id="t-formulario-gasto" class="font-display text-xl font-bold text-texto">
@@ -166,18 +160,15 @@ import {
                 class="press flex min-h-toque flex-col items-start justify-center rounded-xl px-3 py-2.5 text-left ring-1"
                 [class]="
                   categoria() === op.valor
-                    ? 'bg-accion text-sobre-accion ring-accion shadow-tarjeta'
-                    : 'bg-superficie-alta text-texto ring-borde hover:ring-enlace'
+                    ? 'bg-superficie-alta text-texto ring-2 ring-enlace'
+                    : 'bg-superficie text-texto-suave ring-borde hover:bg-superficie-alta hover:text-texto'
                 "
                 [attr.aria-pressed]="categoria() === op.valor"
                 [disabled]="enviando()"
                 (click)="elegirCategoria(op.valor)"
               >
-                <span class="text-sm font-bold leading-tight">{{ op.etiqueta }}</span>
-                <span
-                  class="mt-0.5 text-xs leading-snug"
-                  [class]="categoria() === op.valor ? 'text-sobre-accion' : 'text-texto-suave'"
-                >
+                <span class="text-sm font-bold leading-tight text-texto">{{ op.etiqueta }}</span>
+                <span class="mt-0.5 text-xs leading-snug text-texto-suave">
                   {{ op.detalle }}
                 </span>
               </button>
@@ -262,7 +253,7 @@ import {
 
       <section
         aria-labelledby="t-historial-gastos"
-        class="flex flex-col gap-3 rounded-2xl bg-superficie p-5 shadow-tarjeta ring-1 ring-borde"
+        class="flex flex-col gap-3 rounded-xl bg-superficie p-5 ring-1 ring-borde xl:col-span-5"
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 id="t-historial-gastos" class="font-display text-xl font-bold text-texto">
@@ -271,7 +262,7 @@ import {
           <button
             appBoton
             type="button"
-            variante="fantasma"
+            variante="secundario"
             (click)="historialRes.reload()"
           >
             <svg lucideRefreshCw class="size-4 shrink-0" aria-hidden="true"></svg>
@@ -301,8 +292,8 @@ import {
                   class="press inline-flex min-h-toque items-center rounded-xl px-3 text-sm font-semibold ring-1"
                   [class]="
                     filtroTipo() === op.valor
-                      ? 'bg-accion text-sobre-accion ring-accion'
-                      : 'bg-superficie text-texto ring-borde-fuerte hover:bg-superficie-alta'
+                      ? 'bg-superficie-alta text-texto ring-2 ring-enlace'
+                      : 'bg-superficie text-texto-suave ring-borde hover:bg-superficie-alta hover:text-texto'
                   "
                   [attr.aria-pressed]="filtroTipo() === op.valor"
                   (click)="filtroTipo.set(op.valor)"
@@ -313,7 +304,9 @@ import {
             </div>
           </div>
 
-          <label class="inline-flex min-h-toque cursor-pointer items-center gap-2 text-sm text-texto">
+          <label
+            class="press inline-flex min-h-toque cursor-pointer items-center gap-2.5 self-start rounded-xl bg-superficie-alta px-3.5 text-sm font-medium text-texto ring-1 ring-borde hover:ring-enlace"
+          >
             <input
               type="checkbox"
               class="size-5 rounded border-borde-fuerte accent-accion"

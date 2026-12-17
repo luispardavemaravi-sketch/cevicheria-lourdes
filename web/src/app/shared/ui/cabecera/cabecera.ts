@@ -33,20 +33,20 @@ import { Marca } from '../marca/marca';
       <rect width="100%" height="100%" fill="url(#cabecera-olas)" />
     </svg>
     <div
-      class="flex items-center justify-between gap-4 px-seguro pt-seguro pb-3 lg:px-8"
+      class="flex items-center justify-between gap-2 px-seguro pt-seguro pb-3 sm:gap-3 lg:px-8"
       [class]="completo() ? '' : 'mx-auto w-full max-w-7xl'"
     >
-      <div class="flex min-w-0 items-center gap-4">
+      <div class="flex min-w-0 shrink items-center gap-2.5 overflow-hidden sm:gap-3.5">
         <app-marca />
         @if (subtitulo(); as texto) {
-          <span class="hidden h-8 w-px bg-primary-500 sm:block" aria-hidden="true"></span>
-          <span class="hidden truncate text-base font-medium text-primary-100 sm:block">{{
+          <span class="hidden h-7 w-px shrink-0 bg-primary-500 md:block" aria-hidden="true"></span>
+          <span class="hidden truncate text-base font-medium text-primary-100 md:block">{{
             texto
           }}</span>
         }
       </div>
-      <div class="flex min-w-0 flex-1 justify-center"><ng-content select="[cabeceraNav]" /></div>
-      <div class="flex shrink-0 items-center gap-2"><ng-content /></div>
+      <div class="hidden min-w-0 flex-1 justify-center xl:flex"><ng-content select="[cabeceraNav]" /></div>
+      <div class="flex shrink-0 items-center gap-1.5 sm:gap-2"><ng-content /></div>
     </div>
   `,
 })

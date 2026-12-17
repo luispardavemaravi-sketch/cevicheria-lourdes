@@ -56,13 +56,14 @@ const VIDA_MAXIMA_ONDA_MS = 600;
  * lo que evita el doble toque al enviar.
  */
 @Component({
-  // eslint-disable-next-line @angular-eslint/component-selector -- sobre <button> nativo: conserva foco, teclado y semantica.
-  selector: 'button[appBoton]',
+  // eslint-disable-next-line @angular-eslint/component-selector -- sobre <button> o <a> nativos: conserva foco, teclado y semantica.
+  selector: 'button[appBoton], a[appBoton]',
   imports: [LucideLoaderCircle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class]': 'clases()',
-    '[disabled]': 'deshabilitado() || cargando()',
+    '[attr.disabled]': 'esBoton && (deshabilitado() || cargando()) ? "" : null',
+    '[attr.aria-disabled]': '!esBoton && (deshabilitado() || cargando()) ? "true" : null',
     '[attr.aria-busy]': 'cargando() || null',
     '(pointerdown)': 'crearOnda($event)',
   },
@@ -92,13 +93,14 @@ export class Boton {
   readonly cargando = input(false);
   readonly deshabilitado = input(false);
 
-  private readonly host = inject<ElementRef<HTMLButtonElement>>(ElementRef);
+  private readonly host = inject<ElementRef<HTMLButtonElement | HTMLAnchorElement>>(ElementRef);
+  protected readonly esBoton = this.host.nativeElement.tagName === 'BUTTON';
   private siguienteId = 0;
   protected readonly ondas = signal<readonly Onda[]>([]);
 
   protected readonly clases = computed(() =>
     [
-      'press relative isolate inline-flex select-none items-center justify-center gap-2 overflow-hidden',
+      'press relative isolate inline-flex select-none items-center justify-center gap-2 overflow-hidden no-underline',
       'rounded-xl font-semibold disabled:cursor-not-allowed disabled:bg-apagado disabled:text-sobre-apagado disabled:shadow-none disabled:ring-0',
       VARIANTES[this.variante()],
       TAMANOS[this.tamano()],
@@ -106,15 +108,16 @@ export class Boton {
     ].join(' '),
   );
 
-  protected crearOnda(evento: PointerEvent): void {
-    if (this.deshabilitado() || this.cargando()) {
+  protected crearOnda(evento: Event): void {
+    if (this.deshabilitado() || this.cargando() || !('clientX' in evento) || !('clientY' in evento)) {
       return;
     }
+    const { clientX, clientY } = evento as PointerEvent;
     const caja = this.host.nativeElement.getBoundingClientRect();
     const onda: Onda = {
       id: this.siguienteId++,
-      x: evento.clientX - caja.left,
-      y: evento.clientY - caja.top,
+      x: clientX - caja.left,
+      y: clientY - caja.top,
       diametro: Math.max(caja.width, caja.height) * 2,
     };
     this.ondas.update((actuales) => [...actuales, onda]);

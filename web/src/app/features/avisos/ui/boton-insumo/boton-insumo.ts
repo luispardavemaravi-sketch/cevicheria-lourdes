@@ -33,11 +33,11 @@ const ESTILOS: Record<EstadoBoton, Estilo> = {
   selector: 'app-boton-insumo',
   imports: [LucideChefHat, LucideCircleCheck, LucideCircleDot, LucideClock, LucideFlame],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block' },
+  host: { class: 'block h-full' },
   template: `
     <button
       type="button"
-      class="press flex min-h-24 w-full flex-col items-start justify-between gap-2 rounded-2xl p-3 text-left shadow-tarjeta disabled:cursor-wait"
+      class="press flex h-full min-h-24 w-full flex-col items-start justify-between gap-2 rounded-xl p-3 text-left ring-1 ring-borde disabled:cursor-wait"
       [class]="estilo().clases"
       [disabled]="bloqueado()"
       [attr.aria-busy]="bloqueado() || null"

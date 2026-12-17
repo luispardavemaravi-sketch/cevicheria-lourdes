@@ -137,7 +137,7 @@ const CASILLAS = Array.from({ length: 14 }, (_, i) => i + 1);
           aria-label="Mesas del local"
         >
           @for (mesa of lista; track mesa.numero; let i = $index) {
-            <li>
+            <li class="h-full">
               <app-tarjeta-mesa
                 [numero]="mesa.numero"
                 [estado]="mesa.estado"
@@ -163,7 +163,10 @@ const CASILLAS = Array.from({ length: 14 }, (_, i) => i + 1);
     </div>
 
     <!-- HU-28: avisar a cocina que falta un insumo. En xl va al costado, siempre a la vista. -->
-    <aside aria-label="Avisar a cocina" class="xl:sticky xl:top-4 xl:col-span-4">
+    <aside
+      aria-label="Avisar a cocina"
+      class="rounded-2xl bg-superficie p-4 ring-1 ring-borde xl:sticky xl:top-4 xl:col-span-4"
+    >
       <app-cuadricula-avisos />
     </aside>
     </div>

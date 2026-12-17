@@ -69,7 +69,7 @@ interface PedidoAnuladoAviso {
   template: `
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-col gap-1">
-        <h1 class="font-display text-3xl font-bold tracking-tight text-texto">Cola de cocina</h1>
+        <h1 class="font-display text-2xl font-bold tracking-tight text-texto">Cola de cocina</h1>
         @if (lista(); as items) {
           <p class="text-lg text-texto-suave cifras" aria-live="polite" data-testid="resumen-cola">
             @if (items.length === 0) {

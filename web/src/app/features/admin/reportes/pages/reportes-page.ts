@@ -62,7 +62,7 @@ type PestanaReporte = 'ventas' | 'ganancia' | 'ranking';
       <div class="flex flex-col gap-0.5">
         <h1 class="font-display text-2xl font-bold tracking-tight text-texto">Reportes</h1>
         <p class="text-sm text-texto-suave">
-          Ventas pagadas, ganancia mensual (RN-12) y ranking de platos.
+          Ventas pagadas, ganancia mensual y ranking de platos.
         </p>
       </div>
       <button appBoton type="button" variante="secundario" (click)="recargarActual()">
@@ -74,18 +74,18 @@ type PestanaReporte = 'ventas' | 'ganancia' | 'ranking';
     <div
       role="tablist"
       aria-label="Tipo de reporte"
-      class="grid grid-cols-1 gap-2 sm:grid-cols-3"
+      class="grid grid-cols-1 gap-1.5 rounded-xl bg-superficie-alta p-1.5 ring-1 ring-borde sm:grid-cols-3"
       data-testid="tabs-reportes"
     >
       <button
         type="button"
         role="tab"
         [attr.aria-selected]="pestana() === 'ventas'"
-        class="press flex min-h-toque items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold ring-1"
+        class="press flex min-h-toque items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold"
         [class]="
           pestana() === 'ventas'
-            ? 'bg-accion text-sobre-accion ring-accion shadow-tarjeta'
-            : 'bg-superficie text-texto ring-borde-fuerte hover:bg-superficie-alta'
+            ? 'bg-superficie text-texto shadow-tarjeta ring-1 ring-borde-fuerte'
+            : 'text-texto-suave hover:bg-superficie hover:text-texto'
         "
         (click)="pestana.set('ventas')"
       >
@@ -96,11 +96,11 @@ type PestanaReporte = 'ventas' | 'ganancia' | 'ranking';
         type="button"
         role="tab"
         [attr.aria-selected]="pestana() === 'ganancia'"
-        class="press flex min-h-toque items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold ring-1"
+        class="press flex min-h-toque items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold"
         [class]="
           pestana() === 'ganancia'
-            ? 'bg-accion text-sobre-accion ring-accion shadow-tarjeta'
-            : 'bg-superficie text-texto ring-borde-fuerte hover:bg-superficie-alta'
+            ? 'bg-superficie text-texto shadow-tarjeta ring-1 ring-borde-fuerte'
+            : 'text-texto-suave hover:bg-superficie hover:text-texto'
         "
         (click)="pestana.set('ganancia')"
       >
@@ -111,11 +111,11 @@ type PestanaReporte = 'ventas' | 'ganancia' | 'ranking';
         type="button"
         role="tab"
         [attr.aria-selected]="pestana() === 'ranking'"
-        class="press flex min-h-toque items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold ring-1"
+        class="press flex min-h-toque items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold"
         [class]="
           pestana() === 'ranking'
-            ? 'bg-accion text-sobre-accion ring-accion shadow-tarjeta'
-            : 'bg-superficie text-texto ring-borde-fuerte hover:bg-superficie-alta'
+            ? 'bg-superficie text-texto shadow-tarjeta ring-1 ring-borde-fuerte'
+            : 'text-texto-suave hover:bg-superficie hover:text-texto'
         "
         (click)="pestana.set('ranking')"
       >
@@ -127,7 +127,7 @@ type PestanaReporte = 'ventas' | 'ganancia' | 'ranking';
     <!-- 1. VENTAS DEL DIA (HU-24) -->
     @if (pestana() === 'ventas') {
       <section aria-label="Ventas del día" class="flex flex-col gap-4" data-testid="panel-ventas-dia">
-        <div class="flex flex-wrap items-end gap-3 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde">
+        <div class="inline-flex flex-wrap items-end gap-3 self-start rounded-xl bg-superficie p-3.5 ring-1 ring-borde">
           <div class="flex flex-col gap-1">
             <label for="reporte-fecha-dia" class="text-sm font-semibold text-texto">
               Día operativo (Lima)
@@ -161,21 +161,21 @@ type PestanaReporte = 'ventas' | 'ganancia' | 'ranking';
             </button>
           </div>
         } @else if (ventasData(); as v) {
-          <dl class="grid grid-cols-2 gap-3 lg:grid-cols-5" data-testid="kpis-ventas-dia">
-            <div class="col-span-2 flex flex-col gap-0.5 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde lg:col-span-1">
-              <dt class="text-sm font-medium text-texto-suave">Total vendido</dt>
+          <dl class="grid grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-5" data-testid="kpis-ventas-dia">
+            <div class="col-span-2 flex flex-col gap-1 rounded-xl bg-superficie p-4 ring-1 ring-borde xl:col-span-1">
+              <dt class="text-xs font-semibold tracking-wide text-texto-suave uppercase">Total vendido</dt>
               <dd class="font-display text-2xl font-bold text-texto cifras">{{ soles(v.total) }}</dd>
             </div>
-            <div class="flex flex-col gap-0.5 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde">
-              <dt class="text-sm font-medium text-texto-suave">Efectivo</dt>
+            <div class="flex flex-col gap-1 rounded-xl bg-superficie p-4 ring-1 ring-borde">
+              <dt class="text-xs font-semibold tracking-wide text-texto-suave uppercase">Efectivo</dt>
               <dd class="font-display text-xl font-bold text-texto cifras">{{ soles(v.efectivo) }}</dd>
             </div>
-            <div class="flex flex-col gap-0.5 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde">
-              <dt class="text-sm font-medium text-texto-suave">Yape</dt>
+            <div class="flex flex-col gap-1 rounded-xl bg-superficie p-4 ring-1 ring-borde">
+              <dt class="text-xs font-semibold tracking-wide text-texto-suave uppercase">Yape</dt>
               <dd class="font-display text-xl font-bold text-texto cifras">{{ soles(v.yape) }}</dd>
             </div>
-            <div class="flex flex-col gap-0.5 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde">
-              <dt class="text-sm font-medium text-texto-suave">Cuentas pagadas</dt>
+            <div class="flex flex-col gap-1 rounded-xl bg-superficie p-4 ring-1 ring-borde">
+              <dt class="text-xs font-semibold tracking-wide text-texto-suave uppercase">Cuentas pagadas</dt>
               <dd class="font-display text-xl font-bold text-texto cifras">
                 {{ v.cuentasMesa + v.cuentasParaLlevar }}
               </dd>
@@ -183,8 +183,8 @@ type PestanaReporte = 'ventas' | 'ganancia' | 'ranking';
                 {{ v.cuentasMesa }} mesa · {{ v.cuentasParaLlevar }} para llevar
               </dd>
             </div>
-            <div class="flex flex-col gap-0.5 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde">
-              <dt class="text-sm font-medium text-texto-suave">Pedidos</dt>
+            <div class="flex flex-col gap-1 rounded-xl bg-superficie p-4 ring-1 ring-borde">
+              <dt class="text-xs font-semibold tracking-wide text-texto-suave uppercase">Pedidos</dt>
               <dd class="font-display text-xl font-bold text-texto cifras">
                 {{ v.pedidosMesa + v.pedidosParaLlevar }}
               </dd>
@@ -208,8 +208,8 @@ type PestanaReporte = 'ventas' | 'ganancia' | 'ranking';
                   class="press inline-flex min-h-toque items-center rounded-xl px-3.5 text-sm font-semibold ring-1"
                   [class]="
                     filtroCategoria() === f.valor
-                      ? 'bg-accion text-sobre-accion ring-accion'
-                      : 'bg-superficie text-texto ring-borde-fuerte hover:bg-superficie-alta'
+                      ? 'bg-superficie-alta text-texto ring-2 ring-enlace'
+                      : 'bg-superficie text-texto-suave ring-borde hover:bg-superficie-alta hover:text-texto'
                   "
                   [attr.aria-pressed]="filtroCategoria() === f.valor"
                   (click)="filtroCategoria.set(f.valor)"
@@ -274,7 +274,7 @@ type PestanaReporte = 'ventas' | 'ganancia' | 'ranking';
     <!-- 2. GANANCIA DEL MES (HU-25, RN-12) -->
     @if (pestana() === 'ganancia') {
       <section aria-label="Ganancia del mes" class="flex flex-col gap-4" data-testid="panel-ganancia-mes">
-        <div class="flex flex-wrap items-end gap-3 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde">
+        <div class="inline-flex flex-wrap items-end gap-3 self-start rounded-xl bg-superficie p-3.5 ring-1 ring-borde">
           <div class="flex flex-col gap-1">
             <label for="reporte-mes-ganancia" class="text-sm font-semibold text-texto">
               Mes operativo (Lima)
@@ -410,7 +410,7 @@ type PestanaReporte = 'ventas' | 'ganancia' | 'ranking';
     <!-- 3. RANKING DE PLATOS (HU-26) -->
     @if (pestana() === 'ranking') {
       <section aria-label="Ranking de platos" class="flex flex-col gap-4" data-testid="panel-ranking">
-        <div class="flex flex-wrap items-end gap-3 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde">
+        <div class="inline-flex flex-wrap items-end gap-3 self-start rounded-xl bg-superficie p-3.5 ring-1 ring-borde">
           <div class="flex flex-col gap-1">
             <label for="ranking-desde" class="text-sm font-semibold text-texto">Desde</label>
             <input

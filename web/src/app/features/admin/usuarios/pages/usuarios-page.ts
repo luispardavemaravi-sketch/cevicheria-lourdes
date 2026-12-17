@@ -131,8 +131,8 @@ type FiltroUsuarios = 'TODOS' | 'ACTIVOS' | 'INACTIVOS';
                 class="press inline-flex min-h-toque items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold ring-1"
                 [class]="
                   filtro() === op.valor
-                    ? 'bg-accion text-sobre-accion ring-accion shadow-tarjeta'
-                    : 'bg-superficie text-texto ring-borde-fuerte hover:bg-superficie-alta'
+                    ? 'bg-superficie-alta text-texto ring-2 ring-enlace'
+                    : 'bg-superficie text-texto-suave ring-borde hover:bg-superficie-alta hover:text-texto'
                 "
                 [attr.aria-pressed]="filtro() === op.valor"
                 (click)="filtro.set(op.valor)"
@@ -180,31 +180,32 @@ type FiltroUsuarios = 'TODOS' | 'ACTIVOS' | 'INACTIVOS';
           descripcion="Ningún usuario coincide con el filtro o la búsqueda actual."
         />
       } @else {
+        <div class="lg:overflow-hidden lg:rounded-xl lg:bg-superficie lg:ring-1 lg:ring-borde">
         <div
-          class="hidden grid-cols-12 items-center gap-4 px-4 text-sm font-semibold text-texto-suave lg:grid"
+          class="hidden grid-cols-12 items-center gap-4 border-b border-borde bg-superficie-alta px-4 py-2.5 text-xs font-semibold tracking-wide text-texto-suave uppercase lg:grid"
           aria-hidden="true"
         >
           <span class="col-span-4">Usuario</span>
-          <span class="col-span-2">Rol</span>
+          <span class="col-span-3">Rol</span>
           <span class="col-span-2">Estado</span>
-          <span class="col-span-4 text-right">Acciones</span>
+          <span class="col-span-3 text-right">Acciones</span>
         </div>
         <ul
-          class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1 lg:gap-1.5"
+          class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-1 lg:gap-0 lg:divide-y lg:divide-borde"
           data-testid="lista-usuarios"
         >
           @for (u of visibles(); track u.id) {
             <li
-              class="grid grid-cols-12 items-center gap-x-3 gap-y-2.5 rounded-2xl p-4 shadow-tarjeta ring-1 ring-borde lg:gap-x-4 lg:rounded-xl lg:px-4 lg:py-1.5"
+              class="grid grid-cols-12 items-center gap-x-3 gap-y-2 rounded-xl p-3.5 ring-1 ring-borde lg:gap-x-4 lg:rounded-none lg:px-4 lg:py-2 lg:ring-0"
               [class]="u.activo ? 'bg-superficie' : 'bg-superficie-alta'"
               [attr.data-testid]="'usuario-' + u.id"
             >
               <div class="col-span-8 flex min-w-0 flex-col gap-0.5 lg:col-span-4">
                 <div class="flex flex-wrap items-center gap-2">
-                  <h2 class="truncate text-lg font-bold text-texto lg:text-base">{{ u.nombre }}</h2>
+                  <h2 class="truncate text-base font-bold text-texto">{{ u.nombre }}</h2>
                   @if (u.id === miId()) {
                     <span
-                      class="rounded-full bg-tinte-info px-2.5 py-0.5 text-sm font-semibold text-tinta-info"
+                      class="rounded-full bg-tinte-info px-2 py-0.5 text-xs font-semibold text-tinta-info"
                     >
                       Tú
                     </span>
@@ -220,22 +221,23 @@ type FiltroUsuarios = 'TODOS' | 'ACTIVOS' | 'INACTIVOS';
               </div>
 
               <p
-                class="col-span-12 inline-flex items-center gap-1 text-sm font-medium text-texto lg:order-2 lg:col-span-2"
+                class="col-span-12 inline-flex min-w-0 items-center gap-1.5 truncate text-sm font-medium text-texto lg:order-2 lg:col-span-3"
               >
                 @if (u.rol === 'ADMIN') {
                   <svg lucideShield class="size-3.5 shrink-0 text-enlace" aria-hidden="true"></svg>
                 }
-                {{ rolDe(u) }}
+                <span class="truncate">{{ rolDe(u) }}</span>
               </p>
 
               <div
-                class="col-span-12 flex flex-row flex-wrap items-center justify-end gap-2 border-t border-borde pt-3 lg:order-4 lg:col-span-4 lg:flex-nowrap lg:shrink-0 lg:border-t-0 lg:pt-0"
+                class="col-span-12 flex flex-row flex-wrap items-center justify-end gap-2 border-t border-borde pt-2.5 lg:order-4 lg:col-span-3 lg:flex-nowrap lg:shrink-0 lg:border-t-0 lg:pt-0"
               >
                 <button
                   appBoton
                   type="button"
                   variante="secundario"
-                  class="shrink-0 whitespace-nowrap"
+                  class="min-w-toque shrink-0 whitespace-nowrap lg:px-3"
+                  title="Cambiar PIN"
                   [attr.aria-label]="'Cambiar PIN de ' + u.nombre"
                   [deshabilitado]="cambiandoEstado() === u.id"
                   (click)="abrirPin(u)"
@@ -247,14 +249,15 @@ type FiltroUsuarios = 'TODOS' | 'ACTIVOS' | 'INACTIVOS';
                   <button
                     appBoton
                     type="button"
-                    variante="peligro-suave"
-                    class="shrink-0 whitespace-nowrap"
+                    variante="secundario"
+                    class="min-w-toque shrink-0 whitespace-nowrap lg:px-3"
+                    title="Desactivar"
                     [attr.aria-label]="'Desactivar a ' + u.nombre"
                     [cargando]="cambiandoEstado() === u.id"
                     [deshabilitado]="cambiandoEstado() !== null && cambiandoEstado() !== u.id"
                     (click)="cambiarActivo(u, false)"
                   >
-                    <svg lucidePowerOff class="size-4 shrink-0" aria-hidden="true"></svg>
+                    <svg lucidePowerOff class="size-4 shrink-0 text-tinta-peligro" aria-hidden="true"></svg>
                     <span class="lg:sr-only xl:not-sr-only">Desactivar</span>
                   </button>
                 } @else {
@@ -262,7 +265,8 @@ type FiltroUsuarios = 'TODOS' | 'ACTIVOS' | 'INACTIVOS';
                     appBoton
                     type="button"
                     variante="exito"
-                    class="shrink-0 whitespace-nowrap"
+                    class="min-w-toque shrink-0 whitespace-nowrap lg:px-3"
+                    title="Reactivar"
                     [attr.aria-label]="'Reactivar a ' + u.nombre"
                     [cargando]="cambiandoEstado() === u.id"
                     [deshabilitado]="cambiandoEstado() !== null && cambiandoEstado() !== u.id"
@@ -276,6 +280,7 @@ type FiltroUsuarios = 'TODOS' | 'ACTIVOS' | 'INACTIVOS';
             </li>
           }
         </ul>
+        </div>
       }
     } @else {
       <div aria-busy="true" data-testid="cargando-usuarios">

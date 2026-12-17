@@ -7,11 +7,11 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 @Component({
   selector: 'app-marca',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'inline-flex items-center gap-3' },
+  host: { class: 'inline-flex min-w-0 items-center gap-2 sm:gap-3' },
   template: `
     <svg
       class="shrink-0"
-      [class]="compacta() ? 'size-9' : 'size-11'"
+      [class]="compacta() ? 'size-9' : 'size-9 sm:size-11'"
       viewBox="0 0 44 44"
       fill="none"
       aria-hidden="true"
@@ -32,20 +32,20 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       />
     </svg>
     @if (!soloLogo()) {
-      <span class="flex flex-col leading-none">
+      <span class="flex min-w-0 flex-col leading-none">
         <span
-          class="font-display font-bold tracking-tight"
+          class="truncate font-display font-bold tracking-tight"
           [class]="[
             sobreFondoClaro() ? 'text-texto' : 'text-white',
-            compacta() ? 'text-lg' : 'text-xl',
+            compacta() ? 'text-lg' : 'text-base sm:text-xl',
           ]"
           >Cevichería</span
         >
         <span
-          class="font-display font-medium"
+          class="truncate font-display font-medium"
           [class]="[
             sobreFondoClaro() ? 'text-enlace' : 'text-primary-100',
-            compacta() ? 'text-sm' : 'text-base',
+            compacta() ? 'text-sm' : 'text-xs sm:text-base',
           ]"
           >Lourdes</span
         >

@@ -180,6 +180,8 @@ type FiltroTipoCuenta = 'TODAS' | 'MESA' | 'PARA_LLEVAR';
                 aria-hidden="true"
               ></svg>
               <input
+                id="buscar-cuentas"
+                name="buscar-cuentas"
                 type="search"
                 class="min-h-toque w-full rounded-xl bg-superficie pr-3 pl-10 text-texto ring-1 ring-borde-fuerte placeholder:text-texto-suave"
                 placeholder="Buscar mesa o cliente"
@@ -422,7 +424,10 @@ type FiltroTipoCuenta = 'TODAS' | 'MESA' | 'PARA_LLEVAR';
     }
     </div>
 
-    <aside aria-label="Avisos a cocina" class="lg:sticky lg:top-4 lg:col-span-4">
+    <aside
+      aria-label="Avisos a cocina"
+      class="rounded-2xl bg-superficie p-4 ring-1 ring-borde lg:sticky lg:top-4 lg:col-span-4"
+    >
       <app-cuadricula-avisos />
     </aside>
     </div>

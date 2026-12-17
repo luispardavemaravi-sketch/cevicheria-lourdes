@@ -60,8 +60,8 @@ export const SECCIONES_ADMIN: readonly SeccionAdmin[] = [
               class="press inline-flex min-h-toque items-center gap-2 rounded-xl px-4 font-semibold ring-1 lg:w-full"
               [class]="
                 rla.isActive
-                  ? 'bg-accion text-sobre-accion ring-accion shadow-tarjeta'
-                  : 'bg-superficie text-texto ring-borde-fuerte hover:bg-superficie-alta hover:ring-enlace'
+                  ? 'bg-superficie-alta text-texto ring-2 ring-enlace'
+                  : 'bg-superficie text-texto-suave ring-borde hover:bg-superficie-alta hover:text-texto'
               "
             >
               @switch (seccion.icono) {

@@ -29,11 +29,11 @@ const SUBTITULO: Record<Area, string> = {
   mozo: 'Mozo',
   cocina: 'Cocina',
   caja: 'Caja',
-  admin: 'Administración',
+  admin: 'AdministraciÃ³n',
 };
 
-/** Breakpoint `lg` de Tailwind (64 rem): desde aqui las pestanas de area van dentro de la cabecera. */
-const CONSULTA_LG = '(min-width: 64rem)';
+/** Breakpoint `xl` de Tailwind (80 rem / 1280 px): desde aqui las pestanas de area caben en la cabecera sin colisionar. */
+const CONSULTA_XL = '(min-width: 80rem)';
 
 /**
  * Marco de cada panel por rol: cabecera con marca, area, conexion, usuario y Salir; pestanas de paneles para ADMIN
@@ -126,7 +126,7 @@ export class LayoutPanel {
       this.tiempoReal.escuchar(topico, (mensaje) => this.anuncio.set(anunciar(topico, mensaje))),
     );
 
-    const consulta = inject(DOCUMENT).defaultView?.matchMedia?.(CONSULTA_LG);
+    const consulta = inject(DOCUMENT).defaultView?.matchMedia?.(CONSULTA_XL);
     const alCambiar = (): void => this.ancha.set(!!consulta?.matches);
     alCambiar();
     consulta?.addEventListener?.('change', alCambiar);

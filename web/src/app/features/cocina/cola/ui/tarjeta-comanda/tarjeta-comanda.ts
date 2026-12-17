@@ -24,17 +24,17 @@ const ESTILO_ESPERA: Record<
   { borde: string; insignia: string; etiqueta: string }
 > = {
   ok: {
-    borde: 'ring-trazo-exito',
+    borde: 'border-t-4 border-trazo-exito ring-1 ring-borde',
     insignia: 'bg-tinte-exito text-tinta-exito ring-trazo-exito',
     etiqueta: 'A tiempo',
   },
   media: {
-    borde: 'ring-trazo-atencion',
+    borde: 'border-t-4 border-trazo-atencion ring-1 ring-trazo-atencion',
     insignia: 'bg-tinte-atencion text-tinta-atencion ring-trazo-atencion',
     etiqueta: 'Demorando',
   },
   alta: {
-    borde: 'ring-trazo-peligro',
+    borde: 'border-t-4 border-trazo-peligro ring-2 ring-trazo-peligro',
     insignia: 'bg-tinte-peligro text-tinta-peligro ring-trazo-peligro',
     etiqueta: 'Urgente',
   },
@@ -59,66 +59,70 @@ const ESTILO_ESPERA: Record<
   host: { class: 'block h-full' },
   template: `
     <article
-      class="flex h-full flex-col justify-between gap-4 rounded-2xl bg-superficie p-5 shadow-tarjeta ring-2"
+      class="flex h-full flex-col justify-between gap-4 overflow-hidden rounded-xl bg-superficie p-4"
       [class]="estilo().borde"
       [attr.data-nivel]="nivel()"
     >
-      <div class="flex flex-col gap-4">
+      <div class="flex flex-col gap-3">
         <header class="flex items-start justify-between gap-3 border-b border-borde pb-3">
-          <div class="min-w-0">
+          <div class="min-w-0 flex-1">
             @if (comanda().mesa !== null) {
-              <span class="block text-sm font-semibold uppercase tracking-wider text-texto-suave">
+              <span class="block text-xs font-bold uppercase tracking-wider text-texto-suave">
                 Mesa
               </span>
-              <h2 class="font-display text-mesa font-extrabold text-texto cifras">
+              <h2 class="font-display text-mesa leading-none font-extrabold text-texto cifras">
                 {{ comanda().mesa }}
               </h2>
             } @else {
               <span
-                class="inline-flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wider text-tinta-info"
+                class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-tinta-info"
               >
                 <svg lucideShoppingBag class="size-4 shrink-0" aria-hidden="true"></svg>
                 Para llevar
               </span>
-              <h2 class="mt-1 font-display text-3xl font-extrabold leading-tight text-texto">
+              <h2 class="mt-1 font-display text-2xl font-extrabold leading-tight break-words text-texto sm:text-3xl">
                 {{ comanda().cliente ?? 'Cliente' }}
               </h2>
             }
           </div>
 
           <span
-            class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-base font-bold ring-1 cifras"
+            class="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-bold whitespace-nowrap ring-1 cifras sm:text-base"
             [class]="estilo().insignia"
             data-testid="espera-comanda"
           >
             @if (nivel() === 'alta') {
-              <svg lucideTriangleAlert class="size-5 shrink-0" aria-hidden="true"></svg>
+              <svg lucideTriangleAlert class="size-4 shrink-0 sm:size-5" aria-hidden="true"></svg>
             } @else {
-              <svg lucideClock class="size-5 shrink-0" aria-hidden="true"></svg>
+              <svg lucideClock class="size-4 shrink-0 sm:size-5" aria-hidden="true"></svg>
             }
             <span>{{ estilo().etiqueta }} · {{ minutos() }} min</span>
           </span>
         </header>
 
-        <ul class="flex flex-col gap-3" data-testid="items-comanda">
+        <ul class="divide-y divide-borde" data-testid="items-comanda">
           @for (item of comanda().items; track item.detalleId) {
-            <li class="flex flex-col gap-1.5">
-              <div class="flex items-baseline gap-2.5">
-                <span class="shrink-0 font-display text-cocina font-extrabold text-enlace cifras">
+            <li class="flex flex-col gap-1.5 py-2.5 first:pt-0 last:pb-0">
+              <div class="flex items-start gap-2.5">
+                <span
+                  class="min-w-12 shrink-0 rounded-lg bg-superficie-alta px-2 py-0.5 text-center font-display text-cocina leading-tight font-extrabold text-enlace ring-1 ring-borde cifras"
+                >
                   {{ item.cantidad }}×
                 </span>
-                <span class="text-cocina font-semibold text-texto">{{ item.descripcion }}</span>
+                <span class="min-w-0 flex-1 text-cocina leading-snug font-semibold break-words text-texto">
+                  {{ item.descripcion }}
+                </span>
               </div>
               @if (item.sin.length > 0) {
                 <p
-                  class="self-start rounded-lg bg-tinte-atencion px-2.5 py-1 text-lg font-semibold text-tinta-atencion ring-1 ring-trazo-atencion"
+                  class="self-start rounded-lg bg-tinte-atencion px-2.5 py-1 text-base font-semibold break-words text-tinta-atencion ring-1 ring-trazo-atencion sm:text-lg"
                 >
                   Sin {{ item.sin.join(', ') }}
                 </p>
               }
               @if (item.nota) {
                 <p
-                  class="self-start rounded-lg bg-tinte-info px-2.5 py-1 text-lg font-semibold text-tinta-info ring-1 ring-trazo-info"
+                  class="self-start rounded-lg bg-tinte-info px-2.5 py-1 text-base font-semibold break-words text-tinta-info ring-1 ring-trazo-info sm:text-lg"
                 >
                   Nota: {{ item.nota }}
                 </p>

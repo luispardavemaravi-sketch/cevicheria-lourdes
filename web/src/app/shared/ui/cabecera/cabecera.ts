@@ -14,27 +14,11 @@ import { Marca } from '../marca/marca';
   imports: [Marca],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    class:
-      'relative isolate block overflow-hidden border-b border-borde bg-linear-to-br from-cabecera-desde via-cabecera-medio to-cabecera-hasta text-white',
+    class: 'relative isolate block border-b border-borde bg-cabecera-medio text-white',
   },
   template: `
-    <svg class="absolute inset-0 -z-10 size-full" aria-hidden="true">
-      <defs>
-        <pattern id="cabecera-olas" width="64" height="20" patternUnits="userSpaceOnUse">
-          <path
-            d="M0 10c8 0 8-6 16-6s8 6 16 6 8-6 16-6 8 6 16 6"
-            fill="none"
-            class="stroke-primary-300"
-            stroke-width="1.5"
-            opacity="0.18"
-          />
-        </pattern>
-      </defs>
-      <rect width="100%" height="100%" fill="url(#cabecera-olas)" />
-    </svg>
     <div
-      class="flex items-center justify-between gap-2 px-seguro pt-seguro pb-3 sm:gap-3 lg:px-8"
-      [class]="completo() ? '' : 'mx-auto w-full max-w-7xl'"
+      class="flex w-full items-center justify-between gap-2 px-seguro pt-seguro pb-3 sm:gap-3 sm:px-6 lg:px-8"
     >
       <div class="flex min-w-0 shrink items-center gap-2.5 overflow-hidden sm:gap-3.5">
         <app-marca />

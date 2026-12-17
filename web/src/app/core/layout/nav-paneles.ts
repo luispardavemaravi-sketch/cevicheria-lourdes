@@ -26,7 +26,7 @@ const PANELES_ADMIN: readonly { ruta: string; texto: string; icono: IconoPanel }
       aria-label="Paneles"
       [class]="
         variante() === 'barra'
-          ? 'border-b border-borde bg-superficie shadow-tarjeta'
+          ? 'border-b border-borde bg-superficie'
           : ''
       "
     >
@@ -71,7 +71,7 @@ export class NavPaneles {
         : 'border-b-3 border-transparent px-4 text-texto-suave hover:text-texto';
     }
     return activo
-      ? 'rounded-xl bg-vidrio px-4 text-white ring-1 ring-vidrio-borde'
-      : 'rounded-xl px-4 text-primary-100 hover:bg-vidrio hover:text-white';
+      ? 'rounded-lg bg-vidrio px-3.5 text-white ring-1 ring-vidrio-borde'
+      : 'rounded-lg px-3.5 text-primary-100 hover:bg-vidrio hover:text-white';
   }
 }

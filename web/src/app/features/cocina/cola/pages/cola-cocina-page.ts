@@ -98,7 +98,7 @@ interface PedidoAnuladoAviso {
         @if (pedidosAnulados().length > 0) {
           <section
             role="alert"
-            class="flex flex-col gap-3 rounded-2xl bg-tinte-peligro p-4 ring-2 ring-trazo-peligro"
+            class="flex flex-col gap-3 rounded-xl bg-tinte-peligro p-4 ring-2 ring-trazo-peligro"
             data-testid="avisos-anulados"
           >
             <h2 class="inline-flex items-center gap-2 text-xl font-bold text-tinta-peligro">
@@ -178,7 +178,7 @@ interface PedidoAnuladoAviso {
 
       <aside
         aria-labelledby="t-avisos"
-        class="w-full shrink-0 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde lg:w-88 xl:w-96"
+        class="w-full shrink-0 rounded-xl bg-superficie p-4 ring-1 ring-borde lg:w-88 xl:w-96"
       >
         <app-cuadricula-avisos modo="atender" />
       </aside>

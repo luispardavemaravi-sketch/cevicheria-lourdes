@@ -13,15 +13,21 @@ interface Estilo {
   readonly texto: string;
 }
 
-/** Colores solo por token (aviso-*): gris, rojo, ambar y verde, cada uno con su texto AA. */
+/** Tintes semanticos AA con borde claro: destacan sin saturacion agresiva en turnos largos. */
 const ESTILOS: Record<EstadoBoton, Estilo> = {
-  nada: { clases: 'bg-aviso-nada text-sobre-aviso-nada', texto: 'Sin aviso' },
-  pendiente: { clases: 'bg-aviso-pendiente text-sobre-aviso-pendiente', texto: 'Pedido a cocina' },
+  nada: { clases: 'bg-superficie-alta text-texto ring-1 ring-borde', texto: 'Sin aviso' },
+  pendiente: {
+    clases: 'bg-tinte-peligro text-tinta-peligro ring-2 ring-trazo-peligro',
+    texto: 'Pedido a cocina',
+  },
   preparando: {
-    clases: 'bg-aviso-preparando text-sobre-aviso-preparando',
+    clases: 'bg-tinte-atencion text-tinta-atencion ring-2 ring-trazo-atencion',
     texto: 'Cocina preparando',
   },
-  listo: { clases: 'bg-aviso-listo text-sobre-aviso-listo', texto: 'Listo' },
+  listo: {
+    clases: 'bg-tinte-exito text-tinta-exito ring-2 ring-trazo-exito',
+    texto: 'Listo',
+  },
 };
 
 /**
@@ -37,38 +43,38 @@ const ESTILOS: Record<EstadoBoton, Estilo> = {
   template: `
     <button
       type="button"
-      class="press flex h-full min-h-24 w-full flex-col items-start justify-between gap-2 rounded-xl p-3 text-left ring-1 ring-borde disabled:cursor-wait"
+      class="press flex h-full min-h-24 w-full flex-col items-start justify-between gap-2 rounded-xl p-3 text-left disabled:cursor-wait"
       [class]="estilo().clases"
       [disabled]="bloqueado()"
       [attr.aria-busy]="bloqueado() || null"
       (click)="tocar.emit()"
     >
-      <span class="flex w-full flex-wrap items-start justify-between gap-2">
-        <span class="min-w-0 text-lg font-bold leading-tight">{{ nombre() }}</span>
+      <span class="flex w-full flex-wrap items-start justify-between gap-1.5">
+        <span class="min-w-0 text-base font-bold leading-snug">{{ nombre() }}</span>
         @if (vista().urgente && vista().estado !== 'listo' && vista().estado !== 'nada') {
           <span
-            class="inline-flex shrink-0 items-center gap-1 rounded-full bg-coral-500 px-2 py-0.5 text-sm font-bold text-neutral-900"
+            class="inline-flex shrink-0 items-center gap-1 rounded-full bg-tinte-coral px-2 py-0.5 text-xs font-bold text-tinta-coral ring-1 ring-trazo-coral"
             [class.animate-parpadeo]="vista().estado === 'pendiente'"
             data-testid="chip-urgente"
           >
-            <svg lucideFlame class="size-4" aria-hidden="true"></svg>
+            <svg lucideFlame class="size-3.5" aria-hidden="true"></svg>
             URGENTE
           </span>
         }
       </span>
-      <span class="inline-flex items-center gap-1.5 text-base font-semibold">
+      <span class="inline-flex items-center gap-1.5 text-sm font-semibold">
         @switch (vista().estado) {
           @case ('pendiente') {
-            <svg lucideClock class="size-5 shrink-0" aria-hidden="true"></svg>
+            <svg lucideClock class="size-4 shrink-0" aria-hidden="true"></svg>
           }
           @case ('preparando') {
-            <svg lucideChefHat class="size-5 shrink-0" aria-hidden="true"></svg>
+            <svg lucideChefHat class="size-4 shrink-0" aria-hidden="true"></svg>
           }
           @case ('listo') {
-            <svg lucideCircleCheck class="size-5 shrink-0" aria-hidden="true"></svg>
+            <svg lucideCircleCheck class="size-4 shrink-0" aria-hidden="true"></svg>
           }
           @default {
-            <svg lucideCircleDot class="size-5 shrink-0" aria-hidden="true"></svg>
+            <svg lucideCircleDot class="size-4 shrink-0" aria-hidden="true"></svg>
           }
         }
         {{ estilo().texto }}

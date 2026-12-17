@@ -187,6 +187,15 @@
   }
 }
 
+/* Barra horizontal desplazable en movil sin mostrar el scrollbar nativo. */
+@utility sin-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* Impresion termica de 80 mm para Precuenta / Constancia interna (F-25). */
 @page {
   size: 80mm auto;

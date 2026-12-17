@@ -42,17 +42,17 @@ const LONGITUD_PIN = 4;
   selector: 'app-login-vista',
   imports: [Boton, BotonTema, IndicadorPin, Marca, TecladoNumerico, PanelOceano, LucideCircleAlert],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex min-h-dvh flex-col bg-fondo lg:grid lg:grid-cols-5' },
+  host: { class: 'flex min-h-dvh flex-col bg-fondo lg:grid lg:grid-cols-12' },
   template: `
     <app-panel-oceano class="block lg:hidden" [compacto]="true"
       ><app-boton-tema
     /></app-panel-oceano>
 
     <main
-      class="relative -mt-6 flex flex-1 flex-col rounded-t-3xl bg-fondo px-seguro pt-5 pb-seguro-holgado lg:col-span-2 lg:mt-0 lg:justify-center lg:rounded-none lg:px-12"
+      class="relative -mt-6 flex flex-1 flex-col rounded-t-3xl bg-fondo px-seguro pt-5 pb-seguro-holgado lg:col-span-5 lg:mt-0 lg:items-center lg:justify-center lg:rounded-none lg:px-10"
     >
       <div
-        class="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-5 bajo:gap-3 sm:gap-6 lg:flex-none"
+        class="mx-auto flex w-full max-w-teclado flex-1 flex-col justify-center gap-4 bajo:gap-3 sm:gap-5 lg:flex-none"
       >
         <div class="hidden lg:block"><app-marca [sobreFondoClaro]="true" /></div>
         <div>
@@ -86,7 +86,7 @@ const LONGITUD_PIN = 4;
 
         @if (cambiando()) {
           <div class="flex flex-col gap-2">
-            <label for="login-usuario" class="font-semibold text-texto">Usuario</label>
+            <label for="login-usuario" class="text-sm font-semibold text-texto">Usuario</label>
             <input
               #campoUsuario
               id="login-usuario"
@@ -98,7 +98,7 @@ const LONGITUD_PIN = 4;
               spellcheck="false"
               enterkeyhint="next"
               maxlength="30"
-              class="min-h-toque rounded-2xl bg-superficie px-4 text-lg text-texto shadow-tarjeta ring-1 ring-borde-fuerte outline-none placeholder:text-texto-suave focus:ring-2 focus:ring-accion"
+              class="min-h-toque rounded-xl bg-superficie px-4 text-lg text-texto ring-1 ring-borde-fuerte outline-none placeholder:text-texto-suave focus:ring-2 focus:ring-accion"
               placeholder="p. ej. mama"
               [value]="usuario()"
               [disabled]="cargando()"
@@ -130,13 +130,24 @@ const LONGITUD_PIN = 4;
           </div>
         }
 
-        <app-indicador-pin class="py-1" [cantidad]="pin().length" [errores]="errores()" />
-        <app-teclado-numerico
-          [deshabilitado]="!hayUsuario() || cargando()"
-          (digito)="escribir($event)"
-          (borrar)="pin.set(pin().slice(0, -1))"
-          (limpiar)="pin.set('')"
-        />
+        <div class="flex flex-col gap-3 rounded-xl bg-superficie p-3.5 ring-1 ring-borde">
+          @if (cambiando() && !hayUsuario()) {
+            <p class="text-center text-xs font-medium text-texto-suave">
+              Primero escribe tu usuario para habilitar el teclado PIN
+            </p>
+          } @else {
+            <p class="text-center text-xs font-semibold tracking-wide text-texto-suave uppercase">
+              PIN de 4 dígitos
+            </p>
+          }
+          <app-indicador-pin class="py-0.5" [cantidad]="pin().length" [errores]="errores()" />
+          <app-teclado-numerico
+            [deshabilitado]="!hayUsuario() || cargando()"
+            (digito)="escribir($event)"
+            (borrar)="pin.set(pin().slice(0, -1))"
+            (limpiar)="pin.set('')"
+          />
+        </div>
         <button
           appBoton
           type="button"
@@ -152,7 +163,7 @@ const LONGITUD_PIN = 4;
       </div>
     </main>
 
-    <app-panel-oceano class="hidden lg:col-span-3 lg:block"><app-boton-tema /></app-panel-oceano>
+    <app-panel-oceano class="hidden lg:col-span-7 lg:block"><app-boton-tema /></app-panel-oceano>
   `,
 })
 export class LoginVista {

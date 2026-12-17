@@ -98,13 +98,13 @@ type FiltroTipoCuenta = 'TODAS' | 'MESA' | 'PARA_LLEVAR';
     @if (cajaActual(); as actual) {
       <section
         aria-label="Caja abierta del día"
-        class="flex flex-col gap-3 rounded-2xl bg-superficie p-4 shadow-tarjeta ring-1 ring-borde"
+        class="flex flex-col gap-3 rounded-xl bg-superficie p-4 ring-1 ring-borde"
         data-testid="estado-caja-abierta"
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-col gap-0.5">
-            <h2 class="font-display text-xl font-bold text-texto">Caja del {{ actual.fecha }}</h2>
-            <p class="text-sm text-texto-suave cifras">
+            <h2 class="font-display text-lg font-bold text-texto sm:text-xl">Caja del {{ actual.fecha }}</h2>
+            <p class="text-xs text-texto-suave cifras sm:text-sm">
               Abierta a las {{ hora(actual.abiertaEn) }}
             </p>
           </div>
@@ -116,25 +116,25 @@ type FiltroTipoCuenta = 'TODAS' | 'MESA' | 'PARA_LLEVAR';
           </div>
         </div>
 
-        <dl class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <div class="flex flex-col gap-0.5 rounded-xl bg-superficie-alta p-3">
-            <dt class="text-sm font-medium text-texto-suave">Sencillo inicial</dt>
-            <dd class="font-display text-xl font-bold text-texto cifras">
-              {{ soles(actual.montoInicial) }}
-            </dd>
-          </div>
-          <div class="flex flex-col gap-0.5 rounded-xl bg-superficie-alta p-3">
-            <dt class="text-sm font-medium text-texto-suave">Ventas del día</dt>
+        <dl class="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div class="col-span-2 flex flex-col gap-0.5 rounded-xl bg-superficie-alta px-3 py-2.5 sm:col-span-1 sm:p-3">
+            <dt class="text-xs font-semibold tracking-wide text-texto-suave uppercase">Ventas del día</dt>
             <dd class="font-display text-xl font-bold text-texto cifras">
               {{ soles(actual.totalVentas) }}
             </dd>
-            <dd class="text-sm text-texto-suave cifras">
+            <dd class="text-xs text-texto-suave cifras">
               Efectivo {{ soles(actual.efectivo) }} · Yape {{ soles(actual.yape) }}
             </dd>
           </div>
-          <div class="flex flex-col gap-0.5 rounded-xl bg-superficie-alta p-3">
-            <dt class="text-sm font-medium text-texto-suave">Efectivo esperado</dt>
-            <dd class="font-display text-xl font-bold text-tinta-exito cifras">
+          <div class="flex flex-col gap-0.5 rounded-xl bg-superficie-alta px-3 py-2.5 sm:p-3">
+            <dt class="text-xs font-semibold tracking-wide text-texto-suave uppercase">Sencillo inicial</dt>
+            <dd class="font-display text-lg font-bold text-texto cifras sm:text-xl">
+              {{ soles(actual.montoInicial) }}
+            </dd>
+          </div>
+          <div class="flex flex-col gap-0.5 rounded-xl bg-superficie-alta px-3 py-2.5 sm:p-3">
+            <dt class="text-xs font-semibold tracking-wide text-texto-suave uppercase">Efectivo esperado</dt>
+            <dd class="font-display text-lg font-bold text-tinta-exito cifras sm:text-xl">
               {{ soles(actual.efectivoEsperado) }}
             </dd>
           </div>
@@ -162,8 +162,8 @@ type FiltroTipoCuenta = 'TODAS' | 'MESA' | 'PARA_LLEVAR';
                   class="press inline-flex min-h-toque items-center justify-center rounded-xl px-4 text-sm font-semibold ring-1"
                   [class]="
                     filtroTipo() === f.valor
-                      ? 'bg-accion text-sobre-accion ring-accion'
-                      : 'bg-superficie text-texto ring-borde-fuerte hover:bg-superficie-alta'
+                      ? 'bg-superficie-alta text-texto ring-2 ring-enlace'
+                      : 'bg-superficie text-texto-suave ring-borde hover:bg-superficie-alta hover:text-texto'
                   "
                   [attr.aria-pressed]="filtroTipo() === f.valor"
                   (click)="filtroTipo.set(f.valor)"
@@ -216,27 +216,30 @@ type FiltroTipoCuenta = 'TODAS' | 'MESA' | 'PARA_LLEVAR';
               descripcion="Ninguna cuenta coincide con el filtro o la búsqueda."
             />
           } @else {
-            <ul class="grid grid-cols-1 gap-2" data-testid="lista-cuentas-cobrar">
+            <ul
+              class="divide-y divide-borde overflow-hidden rounded-xl bg-superficie ring-1 ring-borde"
+              data-testid="lista-cuentas-cobrar"
+            >
               @for (c of visibles(); track c.id) {
-                <li
-                  class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-superficie px-4 py-3 shadow-tarjeta ring-1 ring-borde"
-                >
-                  <div class="flex min-w-0 flex-col gap-1">
-                    <span class="inline-flex items-center gap-2 text-lg font-bold text-texto">
+                <li class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <div class="flex min-w-0 flex-col gap-0.5">
+                    <span class="inline-flex items-center gap-2 text-base font-bold text-texto sm:text-lg">
                       @if (c.tipo === 'MESA') {
-                        <svg lucideUtensils class="size-5 shrink-0 text-enlace" aria-hidden="true"></svg>
+                        <svg lucideUtensils class="size-4 shrink-0 text-enlace sm:size-5" aria-hidden="true"></svg>
                       } @else {
-                        <svg lucideShoppingBag class="size-5 shrink-0 text-tinta-coral" aria-hidden="true"></svg>
+                        <svg lucideShoppingBag class="size-4 shrink-0 text-tinta-coral sm:size-5" aria-hidden="true"></svg>
                       }
                       <span class="truncate">{{ etiqueta(c) }}</span>
                     </span>
-                    <span class="text-sm text-texto-suave cifras">
+                    <span class="text-xs text-texto-suave cifras sm:text-sm">
                       Hace {{ minutos(c.abiertaEn) }} min
                     </span>
                   </div>
 
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="mr-1 font-display text-xl font-bold text-texto cifras">
+                    <span
+                      class="rounded-lg bg-superficie-alta px-2.5 py-1 font-display text-lg font-bold text-texto cifras sm:text-xl"
+                    >
                       {{ soles(c.total) }}
                     </span>
                     <a
@@ -426,7 +429,7 @@ type FiltroTipoCuenta = 'TODAS' | 'MESA' | 'PARA_LLEVAR';
 
     <aside
       aria-label="Avisos a cocina"
-      class="rounded-2xl bg-superficie p-4 ring-1 ring-borde lg:sticky lg:top-4 lg:col-span-4"
+      class="rounded-xl bg-superficie p-4 ring-1 ring-borde lg:sticky lg:top-4 lg:col-span-4"
     >
       <app-cuadricula-avisos />
     </aside>

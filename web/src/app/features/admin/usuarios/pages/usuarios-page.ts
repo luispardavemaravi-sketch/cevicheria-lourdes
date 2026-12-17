@@ -249,15 +249,20 @@ type FiltroUsuarios = 'TODOS' | 'ACTIVOS' | 'INACTIVOS';
                   <button
                     appBoton
                     type="button"
-                    variante="secundario"
+                    [variante]="u.id === miId() ? 'fantasma' : 'secundario'"
                     class="min-w-toque shrink-0 whitespace-nowrap lg:px-3"
-                    title="Desactivar"
+                    [attr.title]="u.id === miId() ? 'Tu cuenta activa' : 'Desactivar'"
                     [attr.aria-label]="'Desactivar a ' + u.nombre"
                     [cargando]="cambiandoEstado() === u.id"
                     [deshabilitado]="cambiandoEstado() !== null && cambiandoEstado() !== u.id"
                     (click)="cambiarActivo(u, false)"
                   >
-                    <svg lucidePowerOff class="size-4 shrink-0 text-tinta-peligro" aria-hidden="true"></svg>
+                    <svg
+                      lucidePowerOff
+                      class="size-4 shrink-0"
+                      [class]="u.id === miId() ? 'text-texto-suave' : 'text-tinta-peligro'"
+                      aria-hidden="true"
+                    ></svg>
                     <span class="lg:sr-only xl:not-sr-only">Desactivar</span>
                   </button>
                 } @else {

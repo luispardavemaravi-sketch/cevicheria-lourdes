@@ -130,13 +130,17 @@ const LONGITUD_PIN = 4;
           </div>
         }
 
-        <div class="flex flex-col gap-3 rounded-xl bg-superficie p-3.5 ring-1 ring-borde">
+        <div
+          class="flex flex-col gap-2.5 lg:gap-3 lg:rounded-xl lg:bg-superficie lg:p-4 lg:ring-1 lg:ring-borde"
+        >
           @if (cambiando() && !hayUsuario()) {
-            <p class="text-center text-xs font-medium text-texto-suave">
+            <p class="hidden text-center text-xs font-medium text-texto-suave lg:block">
               Primero escribe tu usuario para habilitar el teclado PIN
             </p>
           } @else {
-            <p class="text-center text-xs font-semibold tracking-wide text-texto-suave uppercase">
+            <p
+              class="hidden text-center text-xs font-semibold tracking-wide text-texto-suave uppercase lg:block"
+            >
               PIN de 4 dígitos
             </p>
           }
